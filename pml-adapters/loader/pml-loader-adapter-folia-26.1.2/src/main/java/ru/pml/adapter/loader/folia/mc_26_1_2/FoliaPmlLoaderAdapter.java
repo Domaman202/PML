@@ -61,6 +61,7 @@ public final class FoliaPmlLoaderAdapter {
             }
         };
 
+        MixinService mixinService = new ReflectiveMixinService();
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -72,10 +73,10 @@ public final class FoliaPmlLoaderAdapter {
                         .registerRecipes(false)
                         .clientRendering(false)
                         .regionScheduler(true)
-                        .bytecodeTransform(false)
+                        .bytecodeTransform(mixinService.supported())
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
-                .service(MixinService.class, new ReflectiveMixinService())
+                .service(MixinService.class, mixinService)
                 .nativeHandle(plugin)
                 .build();
 
@@ -106,6 +107,7 @@ public final class FoliaPmlLoaderAdapter {
         if (loader != null) {
             try {
                 loader.shutdown();
+                System.out.println("[PML] Folia loader adapter shutdown complete");
             } catch (Throwable t) {
                 System.err.println("[PML] shutdown error: " + t);
             }

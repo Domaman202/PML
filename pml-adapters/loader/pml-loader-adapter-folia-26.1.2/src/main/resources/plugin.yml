@@ -8,8 +8,8 @@ description: PML loader adapter for Folia/Paper
 authors: [PML]
 commands:
   pml:
-    description: PML loader status/management
-    usage: /pml [help|list|info|status|perms|reload|commands|about]
+    description: PML loader management
+    usage: /pml [help|mods|status|perms|reload|commands]
     permission: pml.command
 permissions:
   pml.command:

@@ -1,13 +1,19 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.config.v1.ConfigFactory;
+import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.lifecycle.v1.LifecycleEvents;
+import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
+import ru.pml.core.lifecycle.v1.SimpleEventBus;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.ReflectiveMixinService;
 import ru.pml.loader.api.Capabilities;
@@ -34,6 +40,7 @@ public final class FabricPmlLoaderAdapter {
 
     private volatile @Nullable PlatformContext context;
     private volatile @Nullable ModLoader modLoader;
+    private volatile @Nullable FabricSchedulerService schedulerService;
 
     /**
      * @return текущий адаптер (может быть {@code null} до инициализации)
@@ -62,6 +69,10 @@ public final class FabricPmlLoaderAdapter {
                 ? Side.CLIENT : Side.SERVER;
         Path configDir = FabricLoader.getInstance().getConfigDir().resolve("pml");
 
+        EventBus eventBus = new SimpleEventBus();
+        FabricSchedulerService schedulerService = new FabricSchedulerService();
+        this.schedulerService = schedulerService;
+
         PlatformContext ctx = new ContextBuilder()
                 .platform("fabric")
                 .mcVersion("26.1.2")
@@ -76,12 +87,16 @@ public final class FabricPmlLoaderAdapter {
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
                 .service(MixinService.class, new ReflectiveMixinService())
+                .service(EventBus.class, eventBus)
+                .service(Scheduler.class, schedulerService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
         this.context = ctx;
 
         Logger log = Logger.of(ctx);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
+
+        eventBus.post(new LifecycleEvents.Init(ctx));
 
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
@@ -99,8 +114,30 @@ public final class FabricPmlLoaderAdapter {
             throw new RuntimeException("PML bootstrap failed", e);
         }
 
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            schedulerService.onServerTick();
+            try {
+                eventBus.post(new ServerEvents.Tick(ctx, schedulerService.currentTick()));
+            } catch (Throwable t) {
+                log.error("[PML] Server tick event dispatch failed", t);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            try {
+                eventBus.post(new ServerEvents.Ready(ctx));
+            } catch (Throwable t) {
+                log.error("[PML] Server ready event dispatch failed", t);
+            }
+        });
         // Server lifecycle covers dedicated server and integrated server.
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> shutdown());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            try {
+                eventBus.post(new ServerEvents.Stopping());
+            } catch (Throwable t) {
+                log.error("[PML] Server stopping event dispatch failed", t);
+            }
+            shutdown();
+        });
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
     }
 
@@ -113,16 +150,34 @@ public final class FabricPmlLoaderAdapter {
         }
         PlatformContext ctx = this.context;
         ModLoader loader = this.modLoader;
+        FabricSchedulerService scheduler = this.schedulerService;
         if (ctx == null || loader == null) {
+            if (scheduler != null) {
+                scheduler.shutdown();
+                this.schedulerService = null;
+            }
             return;
         }
         Logger log = Logger.of(ctx);
         try {
+            EventBus eventBus = ctx.optionalService(EventBus.class).orElse(null);
+            if (eventBus != null) {
+                try {
+                    eventBus.post(new LifecycleEvents.Shutdown());
+                } catch (Throwable t) {
+                    log.error("[PML] Shutdown event dispatch failed", t);
+                }
+            }
             log.info("[PML] Shutting down mods...");
             loader.shutdown();
             log.info("[PML] Shutdown complete");
         } catch (Throwable t) {
             log.error("[PML] Shutdown failed", t);
+        } finally {
+            if (scheduler != null) {
+                scheduler.shutdown();
+                this.schedulerService = null;
+            }
         }
     }
 }

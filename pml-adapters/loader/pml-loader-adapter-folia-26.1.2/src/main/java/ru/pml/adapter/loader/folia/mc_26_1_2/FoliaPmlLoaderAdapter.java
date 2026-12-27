@@ -4,10 +4,14 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.pml.api.config.v1.ConfigFactory;
+import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.lifecycle.v1.LifecycleEvents;
+import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
+import ru.pml.core.lifecycle.v1.SimpleEventBus;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.ReflectiveMixinService;
 import ru.pml.loader.api.Capabilities;
@@ -73,6 +77,7 @@ public final class FoliaPmlLoaderAdapter {
         MixinService mixinService = new ReflectiveMixinService();
         FoliaSchedulerBridge scheduler = new FoliaSchedulerBridge(plugin);
         FoliaSchedulerService schedulerService = new FoliaSchedulerService(plugin);
+        EventBus eventBus = new SimpleEventBus();
         this.scheduler = scheduler;
         this.schedulerService = schedulerService;
         PlatformContext ctx = new ContextBuilder()
@@ -90,6 +95,7 @@ public final class FoliaPmlLoaderAdapter {
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
                 .service(MixinService.class, mixinService)
+                .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
@@ -99,6 +105,7 @@ public final class FoliaPmlLoaderAdapter {
         log.info("[PML] Folia loader adapter bootstrap (platform=folia, mc=26.1.2, side=SERVER)");
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
         log.info("[PML] config dir: " + configDir.toAbsolutePath());
+        eventBus.post(new LifecycleEvents.Init(ctx));
 
         // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
         tryInitMixinAgent(log);
@@ -116,6 +123,11 @@ public final class FoliaPmlLoaderAdapter {
             loader.start();
             log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
             log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
+            try {
+                eventBus.post(new ServerEvents.Ready(ctx));
+            } catch (Throwable t) {
+                log.error("[PML] Failed to post ServerEvents.Ready", t);
+            }
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
@@ -188,8 +200,16 @@ public final class FoliaPmlLoaderAdapter {
             this.schedulerService = null;
         }
         ModLoader loader = this.modLoader;
+        PlatformContext ctx = this.context;
         if (loader != null) {
             try {
+                if (ctx != null) {
+                    EventBus bus = ctx.optionalService(EventBus.class).orElse(null);
+                    if (bus != null) {
+                        try { bus.post(new ServerEvents.Stopping()); } catch (Throwable ignored) {}
+                        try { bus.post(new LifecycleEvents.Shutdown()); } catch (Throwable ignored) {}
+                    }
+                }
                 loader.shutdown();
                 System.out.println("[PML] Folia loader adapter shutdown complete");
             } catch (Throwable t) {
@@ -197,5 +217,6 @@ public final class FoliaPmlLoaderAdapter {
             }
             this.modLoader = null;
         }
+        this.context = null;
     }
 }

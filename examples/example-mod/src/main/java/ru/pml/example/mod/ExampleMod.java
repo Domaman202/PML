@@ -34,11 +34,12 @@ public final class ExampleMod implements UniversalMod {
 
         // Пример регистрации permission-ноды и команды.
         ctx.optionalService(PermissionService.class).ifPresent(perms -> {
-            perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Use /pmlhello example command"));
+            perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Use /pml hello example command"));
         });
+
         ctx.optionalService(CommandService.class).ifPresent(commands -> {
-            commands.register(CommandSpec.builder("pmlhello")
-                    .description("Example PML mod command")
+            CommandSpec hello = CommandSpec.builder("hello")
+                    .description("Example PML mod subcommand")
                     .permission("pml.example.hello")
                     .executes(c -> {
                         PermissionService perms = ctx.optionalService(PermissionService.class).orElse(null);
@@ -52,8 +53,28 @@ public final class ExampleMod implements UniversalMod {
                         c.reply("[ExampleMod] Hello, " + c.sender().name() + "!");
                         c.reply("[ExampleMod] platform=" + ctx.platform() + " side=" + ctx.side().name());
                     })
-                    .build());
-            log.info("[ExampleMod] Registered /pmlhello command");
+                    .build();
+
+            commands.get("pml").ifPresent(root -> {
+                if (root.child("hello") != null) {
+                    log.info("[ExampleMod] /pml hello already registered");
+                    return;
+                }
+                CommandSpec.Builder b = CommandSpec.builder(root.name())
+                        .description(root.description())
+                        .permission(root.permission())
+                        .hidden(root.hidden());
+                for (String a : root.aliases()) b.aliases(a);
+                for (CommandSpec ch : root.children()) b.then(ch);
+                b.then(hello);
+                if (root.handler() != null) b.executes(root.handler());
+                // args (root currently has none, but preserve)
+                try {
+                    for (ru.pml.api.command.v1.CommandArg arg : root.args()) b.arg(arg);
+                } catch (Throwable ignored) {}
+                commands.register(b.build());
+                log.info("[ExampleMod] Registered /pml hello subcommand");
+            });
         });
     }
 

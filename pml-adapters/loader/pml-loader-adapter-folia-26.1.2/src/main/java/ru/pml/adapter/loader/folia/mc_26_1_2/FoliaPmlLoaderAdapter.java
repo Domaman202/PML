@@ -257,7 +257,7 @@ public final class FoliaPmlLoaderAdapter {
                 .executes(ctx -> {
                     // default: show help-like summary
                     ctx.reply("§6[PML] §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Доступно: §flist, info, status, reload, commands, help");
+                    ctx.reply("§7Доступно: §flist, info, status, reload, commands, help §8(+ подкоманды модов)");
                 })
                 .build());
     }

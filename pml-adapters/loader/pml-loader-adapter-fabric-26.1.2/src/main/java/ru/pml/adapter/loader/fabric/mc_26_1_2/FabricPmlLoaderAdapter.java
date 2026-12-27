@@ -230,7 +230,7 @@ public final class FabricPmlLoaderAdapter {
                         }).build())
                 .executes(ctx -> {
                     ctx.reply("[PML] Use /pml help for subcommands.");
-                    ctx.reply("Available: list, info, status, reload, commands, help");
+                    ctx.reply("Available: list, info, status, reload, commands, help (+ mod subcommands)");
                 })
                 .build());
     }

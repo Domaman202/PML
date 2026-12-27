@@ -1,0 +1,131 @@
+package ru.pml.api.config.v1;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.AnyThread;
+import ru.pml.api.base.Stable;
+import ru.pml.loader.api.PlatformContext;
+
+import java.util.Map;
+import java.util.Optional;
+
+/** Простой конфиг без привязки к формату платформы. */
+@Stable
+@AnyThread
+public interface ConfigFactory {
+
+    /**
+     * Получает обязательный сервис конфигурации.
+     *
+     * @param ctx контекст платформы (не {@code null})
+     * @return фабрика конфигов (не {@code null})
+     */
+    static @NotNull ConfigFactory of(@NotNull PlatformContext ctx) {
+        return ctx.service(ConfigFactory.class);
+    }
+
+    /** Сервиса может не быть на этой платформе. */
+    static @NotNull Optional<ConfigFactory> optional(@NotNull PlatformContext ctx) {
+        return ctx.optionalService(ConfigFactory.class);
+    }
+
+    /**
+     * Открывает/создаёт конфиг по имени.
+     *
+     * @param name имя конфига (не {@code null})
+     * @return конфиг (не {@code null})
+     */
+    @NotNull
+    Config config(@NotNull String name);
+
+    /** Создать конфиг и заполнить отсутствующие ключи дефолтами из спецификации. */
+    default @NotNull Config config(@NotNull String name, @Nullable ConfigSpec spec) {
+        Config config = config(name);
+        if (spec == null) {
+            return config;
+        }
+        Map<String, ConfigEntry> entries = spec.entries();
+        if (entries == null || entries.isEmpty()) {
+            return config;
+        }
+        for (ConfigEntry entry : entries.values()) {
+            if (entry == null || entry.key() == null) {
+                continue;
+            }
+            if (!config.has(entry.key())) {
+                config.set(entry.key(), entry.defaultValue());
+            }
+        }
+        return config;
+    }
+
+    /** Интерфейс конфигурации. */
+    interface Config {
+        /**
+         * @param key ключ (не {@code null})
+         * @param fallback значение по умолчанию (может быть {@code null})
+         * @return строковое значение или fallback
+         */
+        @Nullable
+        String getString(@NotNull String key, @Nullable String fallback);
+
+        /**
+         * @param key ключ (не {@code null})
+         * @param fallback значение по умолчанию
+         * @return int-значение или fallback
+         */
+        int getInt(@NotNull String key, int fallback);
+
+        /**
+         * @param key ключ (не {@code null})
+         * @param fallback значение по умолчанию
+         * @return bool-значение или fallback
+         */
+        boolean getBool(@NotNull String key, boolean fallback);
+
+        /** Дефолтная реализация через {@link #getString}; реализация может переопределить. */
+        default long getLong(@NotNull String key, long fallback) {
+            String value = getString(key, null);
+            if (value == null) {
+                return fallback;
+            }
+            try {
+                return Long.parseLong(value.trim());
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+
+        /** Дефолтная реализация через {@link #getString}; реализация может переопределить. */
+        default double getDouble(@NotNull String key, double fallback) {
+            String value = getString(key, null);
+            if (value == null) {
+                return fallback;
+            }
+            try {
+                return Double.parseDouble(value.trim());
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+
+        /**
+         * @param key ключ (не {@code null})
+         * @return {@code true}, если ключ присутствует
+         */
+        boolean has(@NotNull String key);
+
+        /**
+         * Устанавливает значение (null удаляет ключ).
+         *
+         * @param key ключ (не {@code null})
+         * @param value значение (может быть {@code null})
+         */
+        void set(@NotNull String key, @Nullable Object value);
+
+        /**
+         * Сохраняет конфиг.
+         */
+        void save();
+    }
+}

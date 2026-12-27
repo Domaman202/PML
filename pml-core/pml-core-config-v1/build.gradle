@@ -1,0 +1,6 @@
+/*
+ * Реализация конфигурации (файловая, properties).
+ */
+dependencies {
+    api project(':pml-api:pml-api-config-v1')
+}

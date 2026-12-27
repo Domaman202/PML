@@ -26,8 +26,13 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         ensureInitialized();
     }
 
+    /** Test/smoke constructor: no Bukkit channel registration. */
+    FoliaNetworkService() {
+        this.plugin = null;
+    }
+
     private synchronized void ensureInitialized() {
-        if (initialized) return;
+        if (initialized || plugin == null) return;
         Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL);
         Bukkit.getMessenger().registerIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL, this);
         initialized = true;
@@ -57,10 +62,15 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
         if (!PmlNetWire.WIRE_CHANNEL.equals(channel)) return;
         PmlNetWire.Decoded decoded = PmlNetWire.decode(message);
-        dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, player.getName(), player.getUniqueId(), NetworkSide.SERVER));
+        String senderName = null;
+        java.util.UUID senderId = null;
+        try { senderName = player == null ? null : player.getName(); } catch (Throwable ignored) {}
+        try { senderId = player == null ? null : player.getUniqueId(); } catch (Throwable ignored) {}
+        dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
     }
 
     void shutdown() {
+        if (plugin == null) return;
         try { Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL); } catch (Throwable ignored) {}
         try { Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL, this); } catch (Throwable ignored) {}
         initialized = false;

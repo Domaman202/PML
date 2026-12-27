@@ -1,0 +1,6 @@
+/*
+ * API команд.
+ */
+dependencies {
+    api project(':pml-loader:pml-loader-api')
+}

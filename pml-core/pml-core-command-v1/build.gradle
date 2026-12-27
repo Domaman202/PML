@@ -1,0 +1,6 @@
+/*
+ * Универсальная реализация команд.
+ */
+dependencies {
+    api project(':pml-api:pml-api-command-v1')
+}

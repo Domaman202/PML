@@ -1,0 +1,402 @@
+package ru.pml.core.command.v1;
+
+import org.jetbrains.annotations.NotNull;
+import ru.pml.api.command.v1.CommandArg;
+import ru.pml.api.command.v1.CommandContext;
+import ru.pml.api.command.v1.CommandSender;
+import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.command.v1.CommandSpec;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Portable command dispatcher with help and tab-completion.
+ */
+public final class SimpleCommandService implements CommandService {
+
+    private final Map<String, CommandSpec> byName = new LinkedHashMap<String, CommandSpec>();
+    private final List<CommandSpec> roots = new ArrayList<CommandSpec>();
+    private final Object lock = new Object();
+
+    @Override
+    public void register(@NotNull CommandSpec command) {
+        if (command == null) throw new IllegalArgumentException("command must not be null");
+        synchronized (lock) {
+            unregisterLocked(command.name());
+            roots.add(command);
+            index(command.name(), command);
+            for (String a : command.aliases()) index(a, command);
+        }
+    }
+
+    @Override
+    public boolean unregister(@NotNull String name) {
+        if (name == null) return false;
+        synchronized (lock) {
+            return unregisterLocked(name);
+        }
+    }
+
+    private boolean unregisterLocked(String name) {
+        CommandSpec existing = byName.get(norm(name));
+        if (existing == null) return false;
+        roots.remove(existing);
+        List<String> keys = new ArrayList<String>();
+        for (Map.Entry<String, CommandSpec> e : byName.entrySet()) {
+            if (e.getValue() == existing) keys.add(e.getKey());
+        }
+        for (String k : keys) byName.remove(k);
+        return true;
+    }
+
+    private void index(String name, CommandSpec command) {
+        if (name == null) return;
+        String k = norm(name);
+        if (k.isEmpty()) return;
+        byName.put(k, command);
+    }
+
+    @Override
+    public @NotNull Collection<CommandSpec> commands() {
+        synchronized (lock) {
+            return Collections.unmodifiableList(new ArrayList<CommandSpec>(roots));
+        }
+    }
+
+    @Override
+    public @NotNull Optional<CommandSpec> get(@NotNull String name) {
+        synchronized (lock) {
+            return Optional.ofNullable(byName.get(norm(name)));
+        }
+    }
+
+    @Override
+    public boolean dispatch(@NotNull CommandSender sender, @NotNull String label, @NotNull List<String> args) {
+        if (sender == null) throw new IllegalArgumentException("sender must not be null");
+        if (label == null) throw new IllegalArgumentException("label must not be null");
+        List<String> safeArgs = safeArgs(args);
+        CommandSpec root;
+        synchronized (lock) {
+            root = byName.get(norm(label));
+        }
+        if (root == null) {
+            // Try to treat label as command name when dispatcher is called generically.
+            if (!safeArgs.isEmpty()) {
+                synchronized (lock) { root = byName.get(norm(label)); }
+            }
+            if (root == null) return false;
+        }
+        if (!hasPermission(sender, root.permission())) {
+            sender.sendMessage("§cНет прав: " + root.permission());
+            return true;
+        }
+
+        Match match = resolve(root, safeArgs);
+        CommandSpec target = match.command;
+        List<String> tail = match.remaining;
+
+        // Built-in help
+        if (!tail.isEmpty() && isHelpToken(tail.get(0))) {
+            // /cmd help <subcommand>
+            if (tail.size() > 1 && !target.children().isEmpty()) {
+                CommandSpec helpTarget = target.child(tail.get(1));
+                if (helpTarget != null) {
+                    List<String> helpPath = new ArrayList<String>(match.path);
+                    helpPath.add(helpTarget.name());
+                    sendHelp(sender, label, helpPath, helpTarget);
+                    return true;
+                }
+            }
+            sendHelp(sender, label, match.path, target);
+            return true;
+        }
+
+        // Unknown subcommand (when command group has children but token didn't match any child)
+        if (!target.children().isEmpty() && !tail.isEmpty() && target.child(tail.get(0)) == null) {
+            // If command also accepts positional args, prefer handler; otherwise treat as unknown subcommand.
+            if (target.args().isEmpty()) {
+                sender.sendMessage("§cНеизвестная подкоманда: §f" + tail.get(0));
+                sendHelp(sender, label, match.path, target);
+                return true;
+            }
+        }
+
+        if (target.handler() == null) {
+            if (!target.children().isEmpty()) {
+                if (!tail.isEmpty()) {
+                    sender.sendMessage("§cНеизвестная подкоманда: §f" + tail.get(0));
+                }
+                sendHelp(sender, label, match.path, target);
+                return true;
+            }
+            sendHelp(sender, label, match.path, target);
+            return true;
+        }
+
+        if (!hasPermission(sender, target.permission())) {
+            sender.sendMessage("§cНет прав: " + target.permission());
+            return true;
+        }
+
+        // Basic required-arg validation
+        int required = 0;
+        for (CommandArg arg : target.args()) {
+            if (arg.isRequired()) required++;
+        }
+        if (tail.size() < required) {
+            sender.sendMessage("§cНедостаточно аргументов.");
+            sender.sendMessage("§7Использование: §f" + target.usage(joinPath(label, match.path)));
+            return true;
+        }
+
+        CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail);
+        try {
+            target.handler().execute(ctx);
+        } catch (Exception e) {
+            sender.sendMessage("§cОшибка выполнения команды: §f" + safeMessage(e));
+        } catch (Throwable t) {
+            sender.sendMessage("§cОшибка выполнения команды: §f" + String.valueOf(t));
+        }
+        return true;
+    }
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull CommandSender sender, @NotNull String label, @NotNull List<String> args) {
+        if (sender == null || label == null) return Collections.emptyList();
+        List<String> safeArgs = safeArgs(args);
+        CommandSpec root;
+        synchronized (lock) {
+            root = byName.get(norm(label));
+        }
+        if (root == null) {
+            // Suggest root command names when label is empty/unknown context.
+            return suggestRoots(sender, label == null ? "" : label);
+        }
+        if (!hasPermission(sender, root.permission())) return Collections.emptyList();
+
+        // If completing first token, also include children.
+        String prefix = safeArgs.isEmpty() ? "" : safeArgs.get(safeArgs.size() - 1);
+        List<String> tokens = safeArgs.isEmpty() ? Collections.<String>emptyList() : safeArgs.subList(0, safeArgs.size() - 1);
+
+        Match match = resolve(root, tokens);
+        CommandSpec target = match.command;
+        List<String> remaining = match.remaining;
+
+        Set<String> out = new LinkedHashSet<String>();
+
+        // Suggest child subcommands at current position (when no positional args consumed yet)
+        if (remaining.isEmpty()) {
+            for (CommandSpec child : target.children()) {
+                if (child.hidden()) continue;
+                if (!hasPermission(sender, child.permission())) continue;
+                addIfStarts(out, child.name(), prefix);
+                for (String a : child.aliases()) addIfStarts(out, a, prefix);
+            }
+            // built-in help
+            addIfStarts(out, "help", prefix);
+        }
+
+        // Suggest args for the target command if user is in its arg area (or it has no children matching)
+        if (target.handler() != null && hasPermission(sender, target.permission())) {
+            int argIndex = remaining.size(); // completing this index
+            if (argIndex >= 0 && argIndex < target.args().size()) {
+                CommandArg arg = target.args().get(argIndex);
+                CommandContext ctx = new SimpleCommandContext(sender, label, match.path, appendToken(remaining, prefix));
+                for (String s : arg.suggest(ctx)) addIfStarts(out, s, prefix);
+            } else if (argIndex == 0 && target.args().isEmpty() && !target.children().isEmpty()) {
+                // nothing
+            }
+        }
+
+        // If no child suggestions and target has handler but no arg suggestions, suggest nothing.
+        // Also if user typed unknown partial subcommand, out already contains filtered child names.
+
+        // Fallback: if resolving consumed into a child but remaining has tokens beyond args, no suggestions.
+        return new ArrayList<String>(out);
+    }
+
+    private List<String> suggestRoots(CommandSender sender, String prefix) {
+        Set<String> out = new LinkedHashSet<String>();
+        synchronized (lock) {
+            for (CommandSpec cmd : roots) {
+                if (cmd.hidden()) continue;
+                if (!hasPermission(sender, cmd.permission())) continue;
+                addIfStarts(out, cmd.name(), prefix);
+                for (String a : cmd.aliases()) addIfStarts(out, a, prefix);
+            }
+        }
+        return new ArrayList<String>(out);
+    }
+
+    private static void addIfStarts(Set<String> out, String value, String prefix) {
+        if (value == null) return;
+        if (prefix == null || prefix.isEmpty() || value.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
+            out.add(value);
+        }
+    }
+
+    private static boolean hasPermission(CommandSender sender, String permission) {
+        if (permission == null || permission.trim().isEmpty()) return true;
+        return sender.hasPermission(permission);
+    }
+
+    private static boolean isHelpToken(String token) {
+        if (token == null) return false;
+        String t = token.trim().toLowerCase(Locale.ROOT);
+        return "help".equals(t) || "?".equals(t) || "--help".equals(t) || "-h".equals(t);
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static List<String> safeArgs(List<String> args) {
+        if (args == null || args.isEmpty()) return Collections.emptyList();
+        List<String> out = new ArrayList<String>(args.size());
+        for (String a : args) out.add(a == null ? "" : a);
+        return out;
+    }
+
+    private static List<String> appendToken(List<String> base, String token) {
+        List<String> out = new ArrayList<String>(base.size() + 1);
+        out.addAll(base);
+        out.add(token == null ? "" : token);
+        return out;
+    }
+
+    private static String safeMessage(Throwable t) {
+        if (t == null) return "unknown";
+        String m = t.getMessage();
+        if (m == null || m.trim().isEmpty()) return t.getClass().getSimpleName();
+        return m;
+    }
+
+    private Match resolve(CommandSpec root, List<String> args) {
+        CommandSpec current = root;
+        List<String> path = new ArrayList<String>();
+        int i = 0;
+        while (i < args.size()) {
+            String token = args.get(i);
+            CommandSpec child = current.child(token);
+            if (child == null) break;
+            if (!hasPermissionDummySafe(child)) {
+                // permission checked later during help/exec; but keep traversal
+            }
+            path.add(child.name());
+            current = child;
+            i++;
+            // If this child has no children and has handler, remaining are args for it.
+            if (current.children().isEmpty()) break;
+            // If next token is help, stop here.
+            if (i < args.size() && isHelpToken(args.get(i))) break;
+            // Continue to allow deeper subcommands.
+        }
+        List<String> remaining = new ArrayList<String>();
+        for (int j = i; j < args.size(); j++) remaining.add(args.get(j));
+        return new Match(current, path, remaining);
+    }
+
+    private static boolean hasPermissionDummySafe(CommandSpec spec) {
+        return spec != null;
+    }
+
+    private void sendHelp(CommandSender sender, String label, List<String> path, CommandSpec cmd) {
+        String full = joinPath(label, path);
+        sender.sendMessage("§6§l" + full + "§r" + (cmd.description().isEmpty() ? "" : " §7- §f" + cmd.description()));
+        sender.sendMessage("§7Использование: §f" + cmd.usage(full));
+        if (!cmd.aliases().isEmpty()) {
+            sender.sendMessage("§7Алиасы: §f" + join(cmd.aliases(), ", "));
+        }
+        if (!cmd.args().isEmpty()) {
+            sender.sendMessage("§7Аргументы:");
+            for (CommandArg arg : cmd.args()) {
+                String desc = arg.description() == null || arg.description().trim().isEmpty() ? "" : " §7- §f" + arg.description();
+                sender.sendMessage("  §e" + arg.usageToken() + desc);
+            }
+        }
+        if (!cmd.children().isEmpty()) {
+            sender.sendMessage("§7Подкоманды:");
+            for (CommandSpec child : cmd.children()) {
+                if (child.hidden()) continue;
+                if (!hasPermission(sender, child.permission())) continue;
+                String desc = child.description() == null || child.description().trim().isEmpty() ? "" : " §7- §f" + child.description();
+                sender.sendMessage("  §e" + child.name() + formatAliases(child.aliases()) + desc);
+            }
+            sender.sendMessage("§7Подсказка: §f/" + full + " help");
+        }
+    }
+
+    private static String formatAliases(List<String> aliases) {
+        if (aliases == null || aliases.isEmpty()) return "";
+        return " §8(" + join(aliases, ", ") + ")";
+    }
+
+    private static String joinPath(String label, List<String> path) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(label == null ? "" : label);
+        if (path != null) {
+            for (String p : path) {
+                if (p == null || p.trim().isEmpty()) continue;
+                sb.append(' ').append(p);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String join(List<String> items, String sep) {
+        StringBuilder sb = new StringBuilder();
+        if (items == null) return "";
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append(sep);
+            sb.append(items.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static final class Match {
+        final CommandSpec command;
+        final List<String> path;
+        final List<String> remaining;
+        Match(CommandSpec command, List<String> path, List<String> remaining) {
+            this.command = command;
+            this.path = path;
+            this.remaining = remaining;
+        }
+    }
+
+    private static final class SimpleCommandContext implements CommandContext {
+        private final CommandSender sender;
+        private final String label;
+        private final List<String> path;
+        private final List<String> args;
+        private final String rawArgs;
+
+        private SimpleCommandContext(CommandSender sender, String label, List<String> path, List<String> args) {
+            this.sender = sender;
+            this.label = label;
+            this.path = Collections.unmodifiableList(new ArrayList<String>(path));
+            this.args = Collections.unmodifiableList(new ArrayList<String>(args));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < args.size(); i++) {
+                if (i > 0) sb.append(' ');
+                sb.append(args.get(i));
+            }
+            this.rawArgs = sb.toString();
+        }
+
+        @Override public @NotNull CommandSender sender() { return sender; }
+        @Override public @NotNull String label() { return label; }
+        @Override public @NotNull List<String> path() { return path; }
+        @Override public @NotNull List<String> args() { return args; }
+        @Override public @NotNull String rawArgs() { return rawArgs; }
+    }
+}

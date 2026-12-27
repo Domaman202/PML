@@ -3,12 +3,16 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
+import ru.pml.api.command.v1.CommandArg;
+import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.scheduler.v1.Scheduler;
+import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
 import ru.pml.core.lifecycle.v1.SimpleEventBus;
@@ -24,13 +28,15 @@ import ru.pml.loader.core.ModLoader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Minimal PML loader adapter for Folia/Paper 26.1.2.
  *
- * <p>Provides basic PML bootstrap, mod discovery/load lifecycle, mixin
- * bootstrap hook and minimal Folia service/command bridges.</p>
+ * <p>Provides PML bootstrap, mod discovery/load lifecycle, mixin bootstrap hook,
+ * Folia scheduler bridge/service, EventBus wiring and command dispatch.</p>
  */
 public final class FoliaPmlLoaderAdapter {
 
@@ -38,6 +44,7 @@ public final class FoliaPmlLoaderAdapter {
     private PlatformContext context;
     private FoliaSchedulerBridge scheduler;
     private FoliaSchedulerService schedulerService;
+    private CommandService commandService;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -78,8 +85,10 @@ public final class FoliaPmlLoaderAdapter {
         FoliaSchedulerBridge scheduler = new FoliaSchedulerBridge(plugin);
         FoliaSchedulerService schedulerService = new FoliaSchedulerService(plugin);
         EventBus eventBus = new SimpleEventBus();
+        CommandService commandService = new SimpleCommandService();
         this.scheduler = scheduler;
         this.schedulerService = schedulerService;
+        this.commandService = commandService;
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -97,6 +106,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(MixinService.class, mixinService)
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
+                .service(CommandService.class, commandService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
@@ -108,6 +118,8 @@ public final class FoliaPmlLoaderAdapter {
 
         // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
         tryInitMixinAgent(log);
+
+        registerBuiltinCommands(commandService, plugin);
 
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
@@ -142,37 +154,90 @@ public final class FoliaPmlLoaderAdapter {
         }
     }
 
+    private void registerBuiltinCommands(CommandService commands, JavaPlugin plugin) {
+        commands.register(CommandSpec.builder("pml")
+                .description("PML loader management")
+                .permission("pml.command")
+                .then(CommandSpec.builder("list")
+                        .description("Show loaded mods")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            ModLoader loader = this.modLoader;
+                            if (loader == null) {
+                                ctx.reply("§c[PML] loader not initialized");
+                                return;
+                            }
+                            ctx.reply("§6[PML] §fLoaded mods: §e" + loader.mods().size());
+                            for (ModContainer c : loader.mods()) {
+                                ctx.reply(" §7- §f" + c.metadata().id() + " §8v" + c.metadata().version());
+                            }
+                        })
+                        .build())
+                .then(CommandSpec.builder("info")
+                        .description("Show PML platform/runtime info")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            PlatformContext c = this.context;
+                            ctx.reply("§6[PML] §fplatform=§e" + (c == null ? "unknown" : c.platform())
+                                    + " §fmc=§e" + (c == null ? "unknown" : c.mcVersion())
+                                    + " §fside=§e" + (c == null ? "unknown" : c.side().name()));
+                            ctx.reply("§6[PML] §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " §fcommands=§e" + commands.commands().size());
+                        })
+                        .build())
+                .then(CommandSpec.builder("reload")
+                        .description("Soft-reload loaded PML mods")
+                        .permission("pml.command.reload")
+                        .executes(ctx -> {
+                            ModLoader loader = this.modLoader;
+                            if (loader == null) {
+                                ctx.reply("§c[PML] loader not initialized");
+                                return;
+                            }
+                            try {
+                                loader.softReload();
+                                ctx.reply("§a[PML] §fSoft reload complete (" + loader.mods().size() + " mods)");
+                            } catch (Throwable t) {
+                                ctx.reply("§c[PML] Reload failed: §f" + t);
+                            }
+                        })
+                        .build())
+                .then(CommandSpec.builder("commands")
+                        .description("List registered PML root commands")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            ctx.reply("§6[PML] §fRegistered commands:");
+                            for (CommandSpec spec : commands.commands()) {
+                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " §7- §f" + spec.description();
+                                ctx.reply(" §7- §e/" + spec.name() + desc);
+                            }
+                        })
+                        .build())
+                .executes(ctx -> {
+                    // default: show help-like summary
+                    ctx.reply("§6[PML] §fИспользуй §e/pml help §fдля списка подкоманд.");
+                    ctx.reply("§7Доступно: §flist, info, reload, commands, help");
+                })
+                .build());
+    }
+
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!"pml".equalsIgnoreCase(command.getName())) return false;
-        String sub = args.length > 0 ? args[0].toLowerCase() : "list";
-        if ("list".equals(sub)) {
-            ModLoader loader = this.modLoader;
-            if (loader == null) {
-                sender.sendMessage("[PML] loader not initialized");
-                return true;
-            }
-            sender.sendMessage("[PML] mods=" + loader.mods().size());
-            for (ModContainer c : loader.mods()) {
-                sender.sendMessage(" - " + c.metadata().id() + " v" + c.metadata().version());
-            }
+        CommandService service = this.commandService;
+        if (service == null) {
+            sender.sendMessage("[PML] command service not initialized");
             return true;
         }
-        if ("reload".equals(sub)) {
-            ModLoader loader = this.modLoader;
-            if (loader == null) {
-                sender.sendMessage("[PML] loader not initialized");
-                return true;
-            }
-            try {
-                loader.softReload();
-                sender.sendMessage("[PML] soft reload complete (" + loader.mods().size() + " mods)");
-            } catch (Throwable t) {
-                sender.sendMessage("[PML] reload failed: " + t);
-            }
-            return true;
-        }
-        sender.sendMessage("[PML] usage: /pml [list|reload]");
-        return true;
+        List<String> argList = args == null ? Collections.<String>emptyList() : Arrays.asList(args);
+        return service.dispatch(new FoliaCommandSender(sender), label == null ? command.getName() : label, argList);
+    }
+
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!"pml".equalsIgnoreCase(command.getName())) return Collections.emptyList();
+        CommandService service = this.commandService;
+        if (service == null) return Collections.emptyList();
+        List<String> argList = args == null ? Collections.<String>emptyList() : Arrays.asList(args);
+        return service.suggest(new FoliaCommandSender(sender), alias == null ? command.getName() : alias, argList);
     }
 
     private static void tryInitMixinAgent(Logger log) {
@@ -226,5 +291,6 @@ public final class FoliaPmlLoaderAdapter {
             this.modLoader = null;
         }
         this.context = null;
+        this.commandService = null;
     }
 }

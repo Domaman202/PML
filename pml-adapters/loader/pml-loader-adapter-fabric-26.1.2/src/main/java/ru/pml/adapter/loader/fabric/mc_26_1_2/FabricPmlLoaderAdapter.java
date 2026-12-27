@@ -5,12 +5,15 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.scheduler.v1.Scheduler;
+import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
 import ru.pml.core.lifecycle.v1.SimpleEventBus;
@@ -41,6 +44,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable PlatformContext context;
     private volatile @Nullable ModLoader modLoader;
     private volatile @Nullable FabricSchedulerService schedulerService;
+    private volatile @Nullable CommandService commandService;
 
     /**
      * @return текущий адаптер (может быть {@code null} до инициализации)
@@ -71,7 +75,9 @@ public final class FabricPmlLoaderAdapter {
 
         EventBus eventBus = new SimpleEventBus();
         FabricSchedulerService schedulerService = new FabricSchedulerService();
+        CommandService commandService = new SimpleCommandService();
         this.schedulerService = schedulerService;
+        this.commandService = commandService;
 
         PlatformContext ctx = new ContextBuilder()
                 .platform("fabric")
@@ -89,12 +95,16 @@ public final class FabricPmlLoaderAdapter {
                 .service(MixinService.class, new ReflectiveMixinService())
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
+                .service(CommandService.class, commandService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
         this.context = ctx;
 
         Logger log = Logger.of(ctx);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
+
+        registerBuiltinCommands(commandService);
+        new FabricCommandBridge(commandService).register();
 
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
@@ -130,6 +140,62 @@ public final class FabricPmlLoaderAdapter {
             shutdown();
         });
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
+    }
+
+    private void registerBuiltinCommands(CommandService commands) {
+        commands.register(CommandSpec.builder("pml")
+                .description("PML loader management")
+                .permission("pml.command")
+                .then(CommandSpec.builder("list")
+                        .description("Show loaded mods")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            ModLoader loader = this.modLoader;
+                            if (loader == null) { ctx.reply("[PML] loader not initialized"); return; }
+                            ctx.reply("[PML] Loaded mods: " + loader.mods().size());
+                            for (ModContainer c : loader.mods()) {
+                                ctx.reply(" - " + c.metadata().id() + " v" + c.metadata().version());
+                            }
+                        }).build())
+                .then(CommandSpec.builder("info")
+                        .description("Show PML platform/runtime info")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            PlatformContext c = this.context;
+                            ctx.reply("[PML] platform=" + (c == null ? "unknown" : c.platform())
+                                    + " mc=" + (c == null ? "unknown" : c.mcVersion())
+                                    + " side=" + (c == null ? "unknown" : c.side().name()));
+                            ctx.reply("[PML] mods=" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " commands=" + commands.commands().size());
+                        }).build())
+                .then(CommandSpec.builder("reload")
+                        .description("Soft-reload loaded PML mods")
+                        .permission("pml.command.reload")
+                        .executes(ctx -> {
+                            ModLoader loader = this.modLoader;
+                            if (loader == null) { ctx.reply("[PML] loader not initialized"); return; }
+                            try {
+                                loader.softReload();
+                                ctx.reply("[PML] Soft reload complete (" + loader.mods().size() + " mods)");
+                            } catch (Throwable t) {
+                                ctx.reply("[PML] Reload failed: " + t);
+                            }
+                        }).build())
+                .then(CommandSpec.builder("commands")
+                        .description("List registered PML root commands")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            ctx.reply("[PML] Registered commands:");
+                            for (CommandSpec spec : commands.commands()) {
+                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " - " + spec.description();
+                                ctx.reply(" - /" + spec.name() + desc);
+                            }
+                        }).build())
+                .executes(ctx -> {
+                    ctx.reply("[PML] Use /pml help for subcommands.");
+                    ctx.reply("Available: list, info, reload, commands, help");
+                })
+                .build());
     }
 
     /**

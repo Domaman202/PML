@@ -9,8 +9,10 @@ authors: [PML]
 commands:
   pml:
     description: PML loader status/management
-    usage: /pml [list|reload]
+    usage: /pml [help|list|info|reload|commands]
     permission: pml.command
 permissions:
   pml.command:
+    default: op
+  pml.command.reload:
     default: op

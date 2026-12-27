@@ -57,6 +57,27 @@ final class FoliaPermissionService implements PermissionService {
     @Override
     public void register(@NotNull PermissionNode node) {
         registry.register(node);
+        registerBukkitPermission(node);
+    }
+
+    private static void registerBukkitPermission(PermissionNode node) {
+        try {
+            org.bukkit.plugin.PluginManager pm = org.bukkit.Bukkit.getPluginManager();
+            if (pm == null) return;
+            if (pm.getPermission(node.node()) != null) return;
+            org.bukkit.permissions.PermissionDefault def;
+            switch (node.defaultValue()) {
+                case TRUE: def = org.bukkit.permissions.PermissionDefault.TRUE; break;
+                case FALSE: def = org.bukkit.permissions.PermissionDefault.FALSE; break;
+                case NOT_OP: def = org.bukkit.permissions.PermissionDefault.NOT_OP; break;
+                case OP:
+                default: def = org.bukkit.permissions.PermissionDefault.OP; break;
+            }
+            Permission perm = new Permission(node.node(), node.description(), def);
+            pm.addPermission(perm);
+        } catch (Throwable ignored) {
+            // Permission may already exist or plugin manager not ready.
+        }
     }
 
     @Override

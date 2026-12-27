@@ -55,26 +55,11 @@ public final class ExampleMod implements UniversalMod {
                     })
                     .build();
 
-            commands.get("pml").ifPresent(root -> {
-                if (root.child("hello") != null) {
-                    log.info("[ExampleMod] /pml hello already registered");
-                    return;
-                }
-                CommandSpec.Builder b = CommandSpec.builder(root.name())
-                        .description(root.description())
-                        .permission(root.permission())
-                        .hidden(root.hidden());
-                for (String a : root.aliases()) b.aliases(a);
-                for (CommandSpec ch : root.children()) b.then(ch);
-                b.then(hello);
-                if (root.handler() != null) b.executes(root.handler());
-                // args (root currently has none, but preserve)
-                try {
-                    for (ru.pml.api.command.v1.CommandArg arg : root.args()) b.arg(arg);
-                } catch (Throwable ignored) {}
-                commands.register(b.build());
+            if (commands.registerSubcommand("pml", hello)) {
                 log.info("[ExampleMod] Registered /pml hello subcommand");
-            });
+            } else {
+                log.warn("[ExampleMod] Could not register /pml hello (root command missing)");
+            }
         });
     }
 

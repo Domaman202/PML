@@ -53,4 +53,34 @@ public interface CommandService {
      * @return suggestions (never {@code null})
      */
     @NotNull List<String> suggest(@NotNull CommandSender sender, @NotNull String label, @NotNull List<String> args);
+
+    /**
+     * Adds/replaces a child subcommand on an existing root command.
+     *
+     * @return {@code true} if root command existed and was updated
+     */
+    default boolean registerSubcommand(@NotNull String rootName, @NotNull CommandSpec child) {
+        java.util.Optional<CommandSpec> rootOpt = get(rootName);
+        if (!rootOpt.isPresent()) return false;
+        CommandSpec root = rootOpt.get();
+        CommandSpec.Builder b = CommandSpec.builder(root.name())
+                .description(root.description())
+                .permission(root.permission())
+                .hidden(root.hidden());
+        for (String alias : root.aliases()) b.aliases(alias);
+        for (CommandArg arg : root.args()) b.arg(arg);
+        if (root.handler() != null) b.executes(root.handler());
+        boolean replaced = false;
+        for (CommandSpec existing : root.children()) {
+            if (existing.matches(child.name())) {
+                b.then(child);
+                replaced = true;
+            } else {
+                b.then(existing);
+            }
+        }
+        if (!replaced) b.then(child);
+        register(b.build());
+        return true;
+    }
 }

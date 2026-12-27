@@ -61,6 +61,27 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 
+def exampleModJar = project(':examples:example-mod').tasks.named('jar')
+tasks.register('syncExampleModToRunDirs') {
+    group = 'pml'
+    description = 'Copies example-mod jar into Fabric run client/server pml-mods dirs.'
+    dependsOn(exampleModJar)
+    doLast {
+        copy {
+            from(exampleModJar)
+            into(layout.projectDirectory.dir('run/client/pml-mods'))
+        }
+        copy {
+            from(exampleModJar)
+            into(layout.projectDirectory.dir('run/server/pml-mods'))
+        }
+    }
+}
+
+tasks.matching { it.name == 'runClient' || it.name == 'runServer' }.configureEach {
+    dependsOn('syncExampleModToRunDirs')
+}
+
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()

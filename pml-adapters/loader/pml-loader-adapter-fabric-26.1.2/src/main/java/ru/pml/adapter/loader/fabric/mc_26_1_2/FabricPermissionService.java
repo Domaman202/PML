@@ -6,7 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.permission.v1.PermissionDecision;
+import PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
@@ -105,30 +105,30 @@ final class FabricPermissionService implements PermissionService {
     }
 
     @Override
-    public @NotNull ru.pml.api.permission.v1.PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+    public @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) {
-            return new ru.pml.api.permission.v1.PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
+            return new PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
         }
         String n = node.trim();
         CommandSourceStack source = asCommandSource(subject);
         if (source != null) {
             TriState tri = Permissions.getPermissionValue(source, n);
             if (tri != TriState.DEFAULT) {
-                return new ru.pml.api.permission.v1.PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
+                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
             }
             boolean allowed = checkSource(source, n, defaultValue);
-            return new ru.pml.api.permission.v1.PermissionDecision(allowed, "vanilla", defaultValue, n);
+            return new PermissionDecision(allowed, "vanilla", defaultValue, n);
         }
         Entity entity = asEntity(subject);
         if (entity != null) {
             TriState tri = Permissions.getPermissionValue(entity, n);
             if (tri != TriState.DEFAULT) {
-                return new ru.pml.api.permission.v1.PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
+                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
             }
             boolean allowed = checkEntity(entity, n, defaultValue);
-            return new ru.pml.api.permission.v1.PermissionDecision(allowed, "vanilla", defaultValue, n);
+            return new PermissionDecision(allowed, "vanilla", defaultValue, n);
         }
         boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-        return new ru.pml.api.permission.v1.PermissionDecision(allowed, "default", defaultValue, n);
+        return new PermissionDecision(allowed, "default", defaultValue, n);
     }
 }

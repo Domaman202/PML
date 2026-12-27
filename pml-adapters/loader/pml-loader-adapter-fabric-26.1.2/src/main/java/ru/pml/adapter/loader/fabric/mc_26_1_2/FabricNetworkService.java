@@ -61,6 +61,7 @@ final class FabricNetworkService extends SimpleNetworkService {
             final byte[] data = payload.data();
             context.server().execute(() -> dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER)));
         });
+        System.out.println("[PML][NET] Fabric server network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
     synchronized void initClientSide() {
@@ -68,6 +69,7 @@ final class FabricNetworkService extends SimpleNetworkService {
         clientInitialized = true;
         registerPayloadTypes();
         ClientNet.init(this);
+        System.out.println("[PML][NET] Fabric client network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
     private static synchronized void registerPayloadTypes() {

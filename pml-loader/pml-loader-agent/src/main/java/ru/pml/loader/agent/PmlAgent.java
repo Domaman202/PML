@@ -98,12 +98,38 @@ public final class PmlAgent {
             return;
         }
         LOG.info("Mixin bootstrapped via MixinBootstrap (" + boot.detail() + ")");
+        ensureActiveTransformer(LOG);
         installMixinTransformer(inst, LOG);
 
         List<String> configs = MixinConfigRegistrar.discover(loader, LOG);
         MixinDiscoveryResult discovery = MixinAgentBootstrap.register(configs, LOG);
         LOG.info("mixin configs: " + discovery);
+        gotoPhaseDefault();
         started = true;
+    }
+
+    private static void ensureActiveTransformer(@NotNull Logger log) {
+        try {
+            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
+            Method getCurrent = envClass.getMethod("getCurrentEnvironment");
+            Object env = getCurrent.invoke(null);
+            Method getTransformer = env.getClass().getMethod("getActiveTransformer");
+            Object existing = getTransformer.invoke(env);
+            if (existing != null) {
+                log.info("PML: Mixin active transformer already present: " + existing.getClass().getName());
+                return;
+            }
+            Class<?> transformerClass = Class.forName("org.spongepowered.asm.mixin.transformer.MixinTransformer");
+            java.lang.reflect.Constructor<?> ctor = transformerClass.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            Object transformer = ctor.newInstance();
+            Class<?> iMixinTransformer = Class.forName("org.spongepowered.asm.mixin.transformer.IMixinTransformer");
+            Method setTransformer = env.getClass().getMethod("setActiveTransformer", iMixinTransformer);
+            setTransformer.invoke(env, transformer);
+            log.info("PML: created and set active MixinTransformer");
+        } catch (Throwable t) {
+            log.warn("PML: failed to ensure active transformer: " + t);
+        }
     }
 
     private static void installMixinTransformer(@Nullable Instrumentation inst, @NotNull Logger log) {
@@ -130,7 +156,15 @@ public final class PmlAgent {
                             Object t = getTransformer.invoke(env);
                             if (t == null) return null;
                             transformer = t;
-                            transformMethod = t.getClass().getMethod("transformClassBytes", String.class, String.class, byte[].class);
+                            Method m;
+                            try {
+                                m = Class.forName("org.spongepowered.asm.mixin.transformer.IMixinTransformer")
+                                        .getMethod("transformClassBytes", String.class, String.class, byte[].class);
+                            } catch (Throwable ex) {
+                                m = t.getClass().getMethod("transformClassBytes", String.class, String.class, byte[].class);
+                                m.setAccessible(true);
+                            }
+                            transformMethod = m;
                             System.out.println("[PML agent][INFO] PML: Mixin transformer resolved lazily");
                         }
                         String dot = className.replace('/', '.');
@@ -153,6 +187,20 @@ public final class PmlAgent {
             log.info("PML: Mixin ClassFileTransformer installed (lazy)");
         } catch (Throwable t) {
             log.warn("PML: failed to install Mixin transformer: " + t);
+        }
+    }
+
+    private static void gotoPhaseDefault() {
+        try {
+            Class<?> env = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
+            Class<?> phaseClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment$Phase");
+            Object phaseDefault = phaseClass.getField("DEFAULT").get(null);
+            Method goto = env.getDeclaredMethod("gotoPhase", phaseClass);
+            goto.setAccessible(true);
+            goto.invoke(null, phaseDefault);
+            LOG.info("PML: Mixin phase -> DEFAULT");
+        } catch (Throwable t) {
+            LOG.warn("PML: failed to goto DEFAULT phase: " + t);
         }
     }
 

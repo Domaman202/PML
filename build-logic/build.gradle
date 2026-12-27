@@ -1,0 +1,13 @@
+plugins {
+    id 'groovy-gradle-plugin'
+}
+
+repositories {
+    mavenCentral()
+    gradlePluginPortal()
+}
+
+dependencies {
+    // Convention-плагин для адаптеров/агентов: Shadow + релокация Gson.
+    implementation 'com.gradleup.shadow:com.gradleup.shadow.gradle.plugin:9.0.0'
+}

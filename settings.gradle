@@ -1,0 +1,36 @@
+pluginManagement {
+    // Общие соглашения сборки.
+    includeBuild('build-logic')
+
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        mavenLocal()
+        maven {
+            name = "Fabric"
+            url = uri("https://maven.fabricmc.net/")
+        }
+        maven {
+            name = "NeoForged"
+            url = uri("https://maven.neoforged.net/releases/")
+        }
+        maven {
+            name = "Forge"
+            url = uri("https://maven.minecraftforge.net/")
+        }
+    }
+}
+
+rootProject.name = 'pml'
+
+// --- API (контракты) ---
+include ':pml-api:pml-api-base'
+include ':pml-api:pml-api-lifecycle-v1'
+
+// --- Loader ---
+include ':pml-loader:pml-loader-api'
+include ':pml-loader:pml-loader-core'
+
+// --- Core (универсальные реализации) ---
+include ':pml-core:pml-core-runtime'
+include ':pml-core:pml-core-lifecycle-v1'

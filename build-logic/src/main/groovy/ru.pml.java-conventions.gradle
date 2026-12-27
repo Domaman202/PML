@@ -1,0 +1,47 @@
+plugins {
+    id 'java-library'
+}
+
+// Группы по слоям. Одинаковые имена модулей в разных слоях получают разные
+// Maven-capability, поэтому Gradle не подменяет одну проектную зависимость другой.
+if (project.path.startsWith(':pml-core:')) {
+    group = 'ru.pml.core'
+} else if (project.path.startsWith(':pml-api:')) {
+    group = 'ru.pml.api'
+} else if (project.path.startsWith(':pml-loader:')) {
+    group = 'ru.pml.loader'
+} else if (project.path.startsWith(':pml-adapters:')) {
+    group = 'ru.pml.adapter'
+} else {
+    group = 'ru.pml'
+}
+
+base {
+    // Имя модуля задаётся явно в settings.gradle/include (например pml-api-base),
+    // поэтому используем его как имя артефакта.
+    archivesName = project.name
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // --release 8 ограничивает и байткод, и API JDK (source/target этого не делают).
+    options.release.set(8)
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    // Единая библиотека nullability-аннотаций для всех модулей PML.
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+    testCompileOnly 'org.jetbrains:annotations:26.0.2'
+}
+
+// Базовые типы/аннотации доступны всем API-модулям; сам pml-api-base ничего не зависит.
+if (project.path.startsWith(':pml-api:') && project.path != ':pml-api:pml-api-base') {
+    dependencies {
+        api project(':pml-api:pml-api-base')
+    }
+}

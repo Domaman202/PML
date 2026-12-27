@@ -1,0 +1,6 @@
+/*
+ * API жизненного цикла/событий.
+ */
+dependencies {
+    api project(':pml-loader:pml-loader-api')
+}

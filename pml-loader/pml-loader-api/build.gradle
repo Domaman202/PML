@@ -1,0 +1,18 @@
+/*
+ * Контракты/SPI загрузчика PML.
+ */
+dependencies {
+    api project(':pml-api:pml-api-base')
+}
+
+// Единственный источник версии — Gradle. Класс Pml читает этот ресурс в рантайме.
+def generatedResources = layout.buildDirectory.dir('generated/pml-resources')
+tasks.register('generateBuildInfo', WriteProperties) {
+    destinationFile = layout.buildDirectory.file(
+            'generated/pml-resources/ru/pml/loader/pml-build.properties')
+    property('version', project.version.toString())
+}
+sourceSets.main.resources.srcDir(generatedResources)
+tasks.named('processResources') {
+    dependsOn tasks.named('generateBuildInfo')
+}

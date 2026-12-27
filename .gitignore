@@ -1,0 +1,14 @@
+.gradle/
+**/build/
+**/.DS_Store
+*.iml
+.idea/
+.local/
+session-*.md
+
+# Логи и рабочие каталоги серверов — артефакты прогонов, не исходники.
+scripts/logs/
+**/run/
+
+# Local reference base (not part of new project)
+PML-OLD-BROCKEN/

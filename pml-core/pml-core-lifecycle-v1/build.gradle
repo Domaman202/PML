@@ -1,0 +1,6 @@
+/*
+ * Реализация EventBus.
+ */
+dependencies {
+    api project(':pml-api:pml-api-lifecycle-v1')
+}

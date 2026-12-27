@@ -1,0 +1,47 @@
+package ru.pml.api.lifecycle.v1;
+
+import org.jetbrains.annotations.NotNull;
+import ru.pml.loader.api.PlatformContext;
+
+/** Серверные события — самый надёжный общий знаменатель платформ. */
+public final class ServerEvents {
+
+    private ServerEvents() {
+    }
+
+    public static final class Ready extends Event {
+        private final PlatformContext context;
+
+        public Ready(@NotNull PlatformContext context) {
+            this.context = context;
+        }
+
+        /** @return контекст платформы (не {@code null}) */
+        public @NotNull PlatformContext context() {
+            return context;
+        }
+    }
+
+    public static final class Tick extends Event {
+        private final PlatformContext context;
+        private final long tick;
+
+        public Tick(PlatformContext context, long tick) {
+            this.context = context;
+            this.tick = tick;
+        }
+
+        /** @return контекст платформы (не {@code null}) */
+        public @NotNull PlatformContext context() {
+            return context;
+        }
+
+        public long tick() {
+            return tick;
+        }
+    }
+
+    /** Отмена может отложить остановку сервера. */
+    public static final class Stopping extends CancellableEvent {
+    }
+}

@@ -1,0 +1,8 @@
+plugins {
+    id 'com.gradleup.shadow'
+}
+
+// Gson релоцируется, чтобы не конфликтовать с Gson платформы внутри итогового fat-jar.
+shadowJar {
+    relocate 'com.google.gson', 'ru.pml.shaded.gson'
+}

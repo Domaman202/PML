@@ -1,0 +1,8 @@
+/*
+ * Ядро загрузчика: discovery, metadata, dependency graph, lifecycle, service registry, classloading.
+ */
+dependencies {
+    api project(':pml-loader:pml-loader-api')
+    implementation project(':pml-api:pml-api-lifecycle-v1')
+    implementation project(':pml-core:pml-core-lifecycle-v1')
+}

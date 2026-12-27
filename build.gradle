@@ -1,0 +1,60 @@
+plugins {
+    // Резолвим соглашение из build-logic, чтобы применять его к подпроектам.
+    id 'ru.pml.java-conventions' apply false
+}
+
+allprojects {
+    group = 'ru.pml'
+    version = '0.1.0-SNAPSHOT'
+
+    repositories {
+        mavenCentral()
+    }
+}
+
+def forbiddenPlatformImportPattern = ~/^\s*import\s+(?:static\s+)?(net\.minecraft|org\.bukkit|net\.fabricmc|net\.neoforged|net\.minecraftforge|com\.mojang)(\.|\s*;).*$/
+
+tasks.register('checkApiCoreBoundaries') {
+    group = 'verification'
+    description = 'Fails if pml-api/ or pml-core/ Java sources import MC/platform packages.'
+    doLast {
+        def roots = [file('pml-api'), file('pml-core')]
+        def violations = []
+        roots.each { root ->
+            if (!root.exists()) return
+            root.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                if (!f.name.endsWith('.java')) return
+                def normalized = f.path.replace(File.separatorChar, '/' as char)
+                if (!normalized.contains('/src/')) return
+                f.eachLine('UTF-8') { line, num ->
+                    if (line ==~ forbiddenPlatformImportPattern) {
+                        violations << "${project.relativePath(f)}:${num}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Forbidden MC/platform imports found in pml-api/pml-core boundary:\n" + violations.collect { "  - ${it}" }.join('\n'))
+        }
+    }
+}
+
+subprojects {
+    // Контейнерные директории без собственного артефакта (если появятся).
+    if (project.path in [':pml-api', ':pml-core', ':pml-loader', ':pml-adapters']) {
+        return
+    }
+
+    // Платформенные адаптеры могут настраивать toolchain/JDK сами.
+    if (project.path.startsWith(':pml-adapters:')) {
+        return
+    }
+
+    apply plugin: 'ru.pml.java-conventions'
+
+    plugins.withId('java') {
+        tasks.named('check').configure {
+            dependsOn(rootProject.tasks.named('checkApiCoreBoundaries'))
+        }
+    }
+}

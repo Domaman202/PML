@@ -41,6 +41,13 @@ dependencies {
     implementation project(':pml-core:pml-core-lifecycle-v1')
 }
 
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25

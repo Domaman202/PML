@@ -90,6 +90,7 @@ public final class FabricPmlLoaderAdapter {
             throw new RuntimeException("PML bootstrap failed", e);
         }
 
+        // Server lifecycle covers dedicated server and integrated server.
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> shutdown());
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
     }

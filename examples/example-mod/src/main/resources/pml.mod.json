@@ -11,6 +11,6 @@
     "main": ["ru.pml.example.mod.ExampleMod"]
   },
   "depends": {
-    "pml": ">=0.1.0"
+    "pml": ">=0.1.0-SNAPSHOT"
   }
 }

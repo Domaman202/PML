@@ -1,0 +1,9 @@
+/*
+ * JSON-парсинг/обнаружение модов. Единственный модуль с Gson.
+ */
+dependencies {
+    api project(':pml-loader:pml-loader-api')
+
+    // При сборке адаптера Gson следует шейдить и релокалить.
+    implementation 'com.google.code.gson:gson:2.11.0'
+}

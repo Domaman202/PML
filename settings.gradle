@@ -33,4 +33,5 @@ include ':pml-loader:pml-loader-core'
 
 // --- Core (универсальные реализации) ---
 include ':pml-core:pml-core-runtime'
+include ':pml-core:pml-core-json'
 include ':pml-core:pml-core-lifecycle-v1'

@@ -12,3 +12,6 @@ scripts/logs/
 
 # Local reference base (not part of new project)
 PML-OLD-BROCKEN/
+
+# Local secrets
+.env

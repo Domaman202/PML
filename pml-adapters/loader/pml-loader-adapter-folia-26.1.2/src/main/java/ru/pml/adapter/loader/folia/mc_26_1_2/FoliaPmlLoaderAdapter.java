@@ -5,6 +5,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.EventBus;
@@ -172,7 +173,7 @@ public final class FoliaPmlLoaderAdapter {
                 .then(CommandSpec.builder("mods")
                         .description("List loaded PML mods or show mod details")
                         .permission("pml.command")
-                        .arg(ru.pml.api.command.v1.CommandArg.word("modId").optional().description("Mod id").suggests(c -> {
+                        .arg(CommandArg.word("modId").optional().description("Mod id").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             ModLoader l = this.modLoader;
                             if (l != null) {
@@ -265,7 +266,7 @@ public final class FoliaPmlLoaderAdapter {
                                 }).build())
                         .then(CommandSpec.builder("view")
                                 .description("View config values")
-                                .arg(ru.pml.api.command.v1.CommandArg.word("name").description("Config name").suggests(c -> {
+                                .arg(CommandArg.word("name").description("Config name").suggests(c -> {
                                     java.util.List<String> out = new java.util.ArrayList<String>();
                                     PlatformContext pc = this.context;
                                     if (pc != null && pc.optionalService(ConfigFactory.class).isPresent()) out.addAll(pc.service(ConfigFactory.class).names());
@@ -297,7 +298,7 @@ public final class FoliaPmlLoaderAdapter {
                         .then(CommandSpec.builder("reload")
                                 .description("Reload config from disk")
                                 .permission("pml.command.reload")
-                                .arg(ru.pml.api.command.v1.CommandArg.word("name").description("Config name").suggests(c -> {
+                                .arg(CommandArg.word("name").description("Config name").suggests(c -> {
                                     java.util.List<String> out = new java.util.ArrayList<String>();
                                     PlatformContext pc = this.context;
                                     if (pc != null && pc.optionalService(ConfigFactory.class).isPresent()) out.addAll(pc.service(ConfigFactory.class).names());
@@ -329,7 +330,7 @@ public final class FoliaPmlLoaderAdapter {
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods (all or one mod)")
                         .permission("pml.command.reload")
-                        .arg(ru.pml.api.command.v1.CommandArg.word("modId").optional().description("Mod id or 'all'").suggests(c -> {
+                        .arg(CommandArg.word("modId").optional().description("Mod id or 'all'").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             out.add("all");
                             ModLoader l = this.modLoader;
@@ -388,7 +389,7 @@ public final class FoliaPmlLoaderAdapter {
                 .then(CommandSpec.builder("permissions")
                         .description("List registered permission nodes")
                         .permission("pml.command")
-                        .arg(ru.pml.api.command.v1.CommandArg.word("filter").optional().description("Node filter").suggests(c -> {
+                        .arg(CommandArg.word("filter").optional().description("Node filter").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             PlatformContext pc = this.context;
                             if (pc != null && pc.optionalService(PermissionService.class).isPresent()) {
@@ -413,7 +414,7 @@ public final class FoliaPmlLoaderAdapter {
                                     if (!nn.contains(f)) continue;
                                 }
                                 String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                                ru.pml.api.permission.v1.PermissionDecision d = ps.resolve(ctx.sender(), n.node(), n.defaultValue());
+                                PermissionDecision d = ps.resolve(ctx.sender(), n.node(), n.defaultValue());
                                 String res = (d.allowed() ? "§aallowed" : "§cdenied") + "§7/" + d.source() + "/default=" + d.defaultValue();
                                 ctx.reply(" §8• §d" + n.node() + " §8(" + res + "§8)" + desc);
                                 shown++;
@@ -519,8 +520,8 @@ public final class FoliaPmlLoaderAdapter {
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
         @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
         @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public java.util.List<String> suggest(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+        @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
 
         private void registerPermissions(CommandSpec spec) {
             if (spec == null || permissions == null) return;

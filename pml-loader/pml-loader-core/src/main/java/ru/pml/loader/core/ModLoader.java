@@ -214,6 +214,8 @@ public final class ModLoader {
                     continue;
                 }
                 found = true;
+                // Снимаем слушатели, зарегистрированные этим модом (owner = modId), чтобы избежать утечек при reload.
+                bus.unsubscribeAll(container.metadata().id());
                 log.info("PML: reloading " + container.metadata().id()
                         + " v" + container.metadata().version());
                 for (UniversalMod mod : container.mods()) {
@@ -306,9 +308,14 @@ public final class ModLoader {
     }
 
     private void shutdownMods(List<ModContainer> snapshot) {
+        EventBus bus = null;
+        try { bus = EventBus.of(ctx); } catch (Throwable ignored) { }
         // Deterministic disable/shutdown order: reverse of resolved start order.
         for (int i = snapshot.size() - 1; i >= 0; i--) {
             ModContainer container = snapshot.get(i);
+            if (bus != null) {
+                try { bus.unsubscribeAll(container.metadata().id()); } catch (Throwable ignored) { }
+            }
             for (int j = container.mods().size() - 1; j >= 0; j--) {
                 UniversalMod mod = container.mods().get(j);
                 try {

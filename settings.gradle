@@ -43,6 +43,7 @@ include ':pml-core:pml-core-mixin-v1'
 
 // --- Adapters (loader) ---
 include ':pml-adapters:loader:pml-loader-adapter-fabric-26.1.2'
+include ':pml-adapters:loader:pml-loader-adapter-folia-26.1.2'
 
 // --- Examples ---
 include ':examples:example-mod'

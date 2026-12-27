@@ -1,0 +1,8 @@
+name: PML
+version: '${version}'
+main: ru.pml.adapter.loader.folia.mc_26_1_2.FoliaPmlPlugin
+api-version: '1.20'
+folia-supported: true
+load: STARTUP
+description: PML loader adapter for Folia/Paper
+authors: [PML]

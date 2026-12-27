@@ -1,0 +1,21 @@
+package ru.pml.adapter.loader.folia.mc_26_1_2;
+
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Bukkit/Folia plugin entrypoint for PML.
+ */
+public final class FoliaPmlPlugin extends JavaPlugin {
+
+    private final FoliaPmlLoaderAdapter adapter = new FoliaPmlLoaderAdapter();
+
+    @Override
+    public void onEnable() {
+        adapter.onEnable(this);
+    }
+
+    @Override
+    public void onDisable() {
+        adapter.onDisable();
+    }
+}

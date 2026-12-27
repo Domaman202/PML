@@ -1,0 +1,49 @@
+plugins {
+    id 'java'
+    id 'ru.pml.shadow-conventions'
+}
+
+version = rootProject.version
+group = 'ru.pml.adapter'
+
+repositories {
+    mavenCentral()
+    maven { url 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'dev.folia:folia-api:26.1.2.build.8-stable'
+
+    // PML
+    implementation project(':pml-loader:pml-loader-api')
+    implementation project(':pml-loader:pml-loader-core')
+    implementation project(':pml-core:pml-core-json')
+    implementation project(':pml-core:pml-core-config-v1')
+    implementation project(':pml-api:pml-api-config-v1')
+    implementation project(':pml-api:pml-api-lifecycle-v1')
+    implementation project(':pml-core:pml-core-lifecycle-v1')
+    implementation project(':pml-api:pml-api-mixin-v1')
+    implementation project(':pml-core:pml-core-mixin-v1')
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('plugin.yml') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+jar {
+    archiveClassifier.set('plain')
+}
+
+shadowJar {
+    archiveClassifier.set('')
+}
+
+assemble.dependsOn shadowJar

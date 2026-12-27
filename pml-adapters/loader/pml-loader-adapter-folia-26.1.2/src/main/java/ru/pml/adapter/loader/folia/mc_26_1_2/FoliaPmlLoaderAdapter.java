@@ -11,6 +11,7 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.mixin.v1.MixinSpec;
 import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
@@ -130,6 +131,7 @@ public final class FoliaPmlLoaderAdapter {
         // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
         tryInitMixinAgent(log);
 
+        registerBuiltinMixins(mixinService, log);
         registerBuiltinCommands(commandService, plugin);
 
         ModLoader loader = new ModLoader(ctx);
@@ -165,6 +167,21 @@ public final class FoliaPmlLoaderAdapter {
         }
     }
 
+
+    private void registerBuiltinMixins(MixinService mixinService, Logger log) {
+        if (mixinService == null || !mixinService.supported()) return;
+        try {
+            mixinService.register(MixinSpec.builder(ru.pml.api.base.Identifier.of("pml", "minecraft_identifier_bridge"))
+                    .target("net.minecraft.resources.Identifier")
+                    .mixin("ru.pml.core.mixin.v1.mixins.MinecraftIdentifierMixin")
+                    .required(false)
+                    .remap(false)
+                    .build());
+            log.info("[PML] Registered builtin mixin: Minecraft Identifier -> PML Identifier");
+        } catch (Throwable t) {
+            log.warn("[PML] Could not register builtin Identifier mixin: " + t);
+        }
+    }
     private void registerBuiltinCommands(CommandService commands, JavaPlugin plugin) {
         commands.register(CommandSpec.builder("pml")
                 .description("Pihta Mod Loader management")

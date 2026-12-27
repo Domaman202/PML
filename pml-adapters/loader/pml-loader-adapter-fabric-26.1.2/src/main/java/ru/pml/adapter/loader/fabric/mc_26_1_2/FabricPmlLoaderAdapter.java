@@ -14,6 +14,7 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.mixin.v1.MixinSpec;
 import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
@@ -86,6 +87,7 @@ public final class FabricPmlLoaderAdapter {
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         CommandService commandService = new PermissionRegisteringCommandService(new SimpleCommandService(), permissionService);
+        MixinService mixinService = new ReflectiveMixinService();
         this.schedulerService = schedulerService;
         this.commandService = commandService;
 
@@ -102,7 +104,7 @@ public final class FabricPmlLoaderAdapter {
                         .bytecodeTransform(true) // Fabric имеет нативный Mixin
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
-                .service(MixinService.class, new ReflectiveMixinService())
+                .service(MixinService.class, mixinService)
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
@@ -114,6 +116,7 @@ public final class FabricPmlLoaderAdapter {
         Logger log = Logger.of(ctx);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
 
+        registerBuiltinMixins(mixinService, log);
         registerBuiltinCommands(commandService);
         new FabricCommandBridge(commandService, permissionService).register();
 
@@ -153,6 +156,21 @@ public final class FabricPmlLoaderAdapter {
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
     }
 
+
+    private void registerBuiltinMixins(MixinService mixinService, Logger log) {
+        if (mixinService == null || !mixinService.supported()) return;
+        try {
+            mixinService.register(MixinSpec.builder(ru.pml.api.base.Identifier.of("pml", "minecraft_identifier_bridge"))
+                    .target("net.minecraft.resources.Identifier")
+                    .mixin("ru.pml.core.mixin.v1.mixins.MinecraftIdentifierMixin")
+                    .required(false)
+                    .remap(false)
+                    .build());
+            log.info("[PML] Registered builtin mixin: Minecraft Identifier -> PML Identifier");
+        } catch (Throwable t) {
+            log.warn("[PML] Could not register builtin Identifier mixin: " + t);
+        }
+    }
     private void registerBuiltinCommands(CommandService commands) {
         commands.register(CommandSpec.builder("pml")
                 .description("Pihta Mod Loader management")

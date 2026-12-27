@@ -166,7 +166,7 @@ public final class FoliaPmlLoaderAdapter {
 
     private void registerBuiltinCommands(CommandService commands, JavaPlugin plugin) {
         commands.register(CommandSpec.builder("pml")
-                .description("PML loader management")
+                .description("Pihta Mod Loader management")
                 .permission("pml.command")
                 .then(CommandSpec.builder("mods")
                         .aliases("list")
@@ -191,7 +191,7 @@ public final class FoliaPmlLoaderAdapter {
                         .executes(ctx -> {
                             PlatformContext c = this.context;
                             if (c == null) { ctx.reply("§c[PML] context not initialized"); return; }
-                            ctx.reply("§6§lPML §8» §fProgrammable Mod Loader");
+                            ctx.reply("§6§lPML §8» §fPihta Mod Loader");
                             ctx.reply("§7Platform: §b" + c.platform() + " §7MC: §b" + c.mcVersion() + " §7Side: §b" + c.side().name());
                             ctx.reply("§7Mods: §e" + (modLoader == null ? 0 : modLoader.mods().size()) + " §7Commands: §e" + commands.commands().size());
                             ctx.reply("§7Capabilities: §fbytecodeTransform=§e" + c.capabilities().bytecodeTransform()
@@ -275,8 +275,8 @@ public final class FoliaPmlLoaderAdapter {
                             }
                         })
                         .build())
-                .then(CommandSpec.builder("perms")
-                        .aliases("permissions")
+                .then(CommandSpec.builder("permissions")
+                        .aliases("perms")
                         .description("List registered permission nodes")
                         .permission("pml.command")
                         .arg(ru.pml.api.command.v1.CommandArg.optional("filter").description("Node filter").suggests(c -> {
@@ -313,7 +313,7 @@ public final class FoliaPmlLoaderAdapter {
                 .executes(ctx -> {
                     // default: show help-like summary
                     ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fperms§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
+                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fpermissions§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build());
     }

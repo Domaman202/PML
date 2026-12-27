@@ -9,7 +9,7 @@ authors: [PML]
 commands:
   pml:
     description: PML loader management
-    usage: /pml [help|mods|status|perms|reload|commands]
+    usage: /pml [help|mods|status|permissions|reload|commands]
     permission: pml.command
 permissions:
   pml.command:

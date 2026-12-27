@@ -144,6 +144,11 @@ public interface ConfigFactory {
             // optional
         }
 
+        /** Регистрирует хук, вызываемый после успешной перезагрузки конфига. */
+        default @NotNull AutoCloseable onReload(@NotNull Runnable listener) {
+            return () -> { };
+        }
+
         /** Возвращает копию всех значений (если поддерживается реализацией). */
         default @NotNull java.util.Map<String, String> values() {
             return java.util.Collections.emptyMap();

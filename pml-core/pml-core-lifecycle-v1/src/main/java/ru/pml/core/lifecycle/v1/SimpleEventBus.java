@@ -29,10 +29,16 @@ public final class SimpleEventBus implements EventBus {
     /** {@inheritDoc} */
     @Override
     public <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
+        return subscribe((Object) null, type, priority, listener);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public <T extends Event> @NotNull Subscription subscribe(@NotNull Object owner, @NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
         if (type == null) throw new IllegalArgumentException("type must not be null");
         if (priority == null) throw new IllegalArgumentException("priority must not be null");
         if (listener == null) throw new IllegalArgumentException("listener must not be null");
-        final Entry entry = new Entry(priority, listener);
+        final Entry entry = new Entry(priority, listener, owner);
         synchronized (lock) {
             List<Entry> bucket = listeners.get(type);
             if (bucket == null) {
@@ -69,6 +75,25 @@ public final class SimpleEventBus implements EventBus {
                 }
             }
         };
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void unsubscribeAll(@NotNull Object owner) {
+        if (owner == null) return;
+        synchronized (lock) {
+            java.util.Iterator<Map.Entry<Class<?>, List<Entry>>> it = listeners.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<Class<?>, List<Entry>> e = it.next();
+                List<Entry> bucket = e.getValue();
+                for (int i = bucket.size() - 1; i >= 0; i--) {
+                    if (owner.equals(bucket.get(i).owner)) {
+                        bucket.remove(i);
+                    }
+                }
+                if (bucket.isEmpty()) it.remove();
+            }
+        }
     }
 
     /** {@inheritDoc} */
@@ -136,10 +161,12 @@ public final class SimpleEventBus implements EventBus {
     private static final class Entry {
         private final EventPriority priority;
         private final Listener<?> listener;
+        private final Object owner;
 
-        private Entry(EventPriority priority, Listener<?> listener) {
+        private Entry(EventPriority priority, Listener<?> listener, Object owner) {
             this.priority = priority;
             this.listener = listener;
+            this.owner = owner;
         }
     }
 }

@@ -77,6 +77,7 @@ public final class FileConfigFactory implements ConfigFactory {
         private final String name;
         private final Path file;
         private final Properties props = new Properties();
+        private final java.util.List<Runnable> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
 
         FileConfig(String name) {
             String n = safeName(name);
@@ -167,6 +168,16 @@ public final class FileConfigFactory implements ConfigFactory {
                     throw new UncheckedIOException(e);
                 }
             }
+            for (Runnable r : reloadListeners) {
+                try { r.run(); } catch (Throwable ignored) { }
+            }
+        }
+
+        @Override
+        public @NotNull AutoCloseable onReload(@NotNull Runnable listener) {
+            if (listener == null) throw new IllegalArgumentException("listener must not be null");
+            reloadListeners.add(listener);
+            return () -> reloadListeners.remove(listener);
         }
 
         @Override

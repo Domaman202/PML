@@ -170,7 +170,6 @@ public final class FoliaPmlLoaderAdapter {
                 .description("Pihta Mod Loader management")
                 .permission("pml.command")
                 .then(CommandSpec.builder("mods")
-                        .aliases("list")
                         .description("List loaded PML mods or show mod details")
                         .permission("pml.command")
                         .arg(ru.pml.api.command.v1.CommandArg.word("modId").optional().description("Mod id").suggests(c -> {

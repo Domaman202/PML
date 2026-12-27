@@ -52,6 +52,33 @@ public interface EventBus {
         return subscribe(type, EventPriority.NORMAL, listener);
     }
 
+    /**
+     * Регистрирует слушателя с владельцем (для групповой отписки при reload/shutdown).
+     */
+    @AnyThread
+    default <T extends Event> @NotNull Subscription subscribe(@NotNull Object owner,
+                                                              @NotNull Class<T> type,
+                                                              @NotNull EventPriority priority,
+                                                              @NotNull Listener<T> listener) {
+        return subscribe(type, priority, listener);
+    }
+
+    /**
+     * Регистрирует слушателя с владельцем и приоритетом {@link EventPriority#NORMAL}.
+     */
+    @AnyThread
+    default <T extends Event> @NotNull Subscription subscribe(@NotNull Object owner,
+                                                              @NotNull Class<T> type,
+                                                              @NotNull Listener<T> listener) {
+        return subscribe(owner, type, EventPriority.NORMAL, listener);
+    }
+
+    /** Отписывает все слушатели указанного владельца. */
+    @AnyThread
+    default void unsubscribeAll(@NotNull Object owner) {
+        // optional
+    }
+
     /** Удаляет ранее зарегистрированного слушателя для точного типа события. Аргументы null игнорируются. */
     <T extends Event> void unlisten(@NotNull Class<T> type, @NotNull Listener<T> listener);
 

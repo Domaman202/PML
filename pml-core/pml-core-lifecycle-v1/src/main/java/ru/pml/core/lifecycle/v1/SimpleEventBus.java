@@ -29,7 +29,7 @@ public final class SimpleEventBus implements EventBus {
     /** {@inheritDoc} */
     @Override
     public <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
-        return subscribe((Object) null, type, priority, listener);
+        return subscribe((Object) ru.pml.api.lifecycle.v1.EventOwnership.current(), type, priority, listener);
     }
 
     /** {@inheritDoc} */

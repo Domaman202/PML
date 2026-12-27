@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.lifecycle.v1.ClientEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.lifecycle.v1.EventOwnership;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.loader.api.Logger;
@@ -137,12 +138,17 @@ public final class ModLoader {
         for (ModContainer container : snapshot) {
             log.info("PML: loading " + container.metadata().id()
                     + " v" + container.metadata().version());
-            for (UniversalMod mod : container.mods()) {
-                try {
-                    mod.onInit(ctx);
-                } catch (Throwable t) {
-                    log.error("PML: failed to load " + container.metadata().id(), t);
+            EventOwnership.setCurrent(container.metadata().id());
+            try {
+                for (UniversalMod mod : container.mods()) {
+                    try {
+                        mod.onInit(ctx);
+                    } catch (Throwable t) {
+                        log.error("PML: failed to load " + container.metadata().id(), t);
+                    }
                 }
+            } finally {
+                EventOwnership.setCurrent(null);
             }
         }
 
@@ -160,16 +166,21 @@ public final class ModLoader {
     }
 
     private void safeStart(ModContainer container, boolean server) {
-        for (UniversalMod mod : container.mods()) {
-            try {
-                if (server) {
-                    mod.onServerStart(ctx);
-                } else {
-                    mod.onClientStart(ctx);
+        EventOwnership.setCurrent(container.metadata().id());
+        try {
+            for (UniversalMod mod : container.mods()) {
+                try {
+                    if (server) {
+                        mod.onServerStart(ctx);
+                    } else {
+                        mod.onClientStart(ctx);
+                    }
+                } catch (Throwable t) {
+                    log.error("PML: failed to start " + container.metadata().id(), t);
                 }
-            } catch (Throwable t) {
-                log.error("PML: failed to start " + container.metadata().id(), t);
             }
+        } finally {
+            EventOwnership.setCurrent(null);
         }
     }
 
@@ -218,12 +229,17 @@ public final class ModLoader {
                 bus.unsubscribeAll(container.metadata().id());
                 log.info("PML: reloading " + container.metadata().id()
                         + " v" + container.metadata().version());
-                for (UniversalMod mod : container.mods()) {
-                    try {
-                        mod.onReload(ctx);
-                    } catch (Throwable t) {
-                        log.error("PML: failed to reload " + container.metadata().id(), t);
+                EventOwnership.setCurrent(container.metadata().id());
+                try {
+                    for (UniversalMod mod : container.mods()) {
+                        try {
+                            mod.onReload(ctx);
+                        } catch (Throwable t) {
+                            log.error("PML: failed to reload " + container.metadata().id(), t);
+                        }
                     }
+                } finally {
+                    EventOwnership.setCurrent(null);
                 }
             }
             if (modId != null && !found) {
@@ -316,13 +332,18 @@ public final class ModLoader {
             if (bus != null) {
                 try { bus.unsubscribeAll(container.metadata().id()); } catch (Throwable ignored) { }
             }
-            for (int j = container.mods().size() - 1; j >= 0; j--) {
-                UniversalMod mod = container.mods().get(j);
-                try {
-                    mod.onShutdown();
-                } catch (Throwable t) {
-                    log.error("PML: failed to shut down " + container.metadata().id(), t);
+            EventOwnership.setCurrent(container.metadata().id());
+            try {
+                for (int j = container.mods().size() - 1; j >= 0; j--) {
+                    UniversalMod mod = container.mods().get(j);
+                    try {
+                        mod.onShutdown();
+                    } catch (Throwable t) {
+                        log.error("PML: failed to shut down " + container.metadata().id(), t);
+                    }
                 }
+            } finally {
+                EventOwnership.setCurrent(null);
             }
         }
     }

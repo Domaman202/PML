@@ -108,10 +108,11 @@ public final class FabricPmlLoaderAdapter {
         }
         Logger log = Logger.of(ctx);
         try {
-            // ModLoader сейчас не имеет публичного shutdown-метода в нашей базе; добавим позже.
-            log.info("[PML] Shutdown requested (mods loaded=" + loader.lastResolution().ordered().size() + ")");
-        } catch (Exception e) {
-            log.error("[PML] Shutdown failed", e);
+            log.info("[PML] Shutting down mods...");
+            loader.shutdown();
+            log.info("[PML] Shutdown complete");
+        } catch (Throwable t) {
+            log.error("[PML] Shutdown failed", t);
         }
     }
 }

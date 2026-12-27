@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pml-loader-adapter-fabric-mc-26-1-2",
+  "version": "${version}",
+  "name": "PML Loader Adapter (Fabric 26.1.2)",
+  "description": "PML loader adapter for Fabric 26.1.2",
+  "authors": ["PML"],
+  "license": "Apache-2.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["ru.pml.adapter.loader.fabric.mc_26_1_2.FabricPmlMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,54 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = rootProject.version
+group = 'ru.pml.adapter'
+
+repositories {
+    mavenCentral()
+    maven { url 'https://maven.fabricmc.net/' }
+}
+
+loom {
+    runs {
+        client {
+            client()
+            configName = "Fabric 26.1.2 Client"
+            runDir = "run/client"
+        }
+        server {
+            server()
+            configName = "Fabric 26.1.2 Server"
+            runDir = "run/server"
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // PML (Java 8 bytecode) works on Java 25.
+    implementation project(':pml-loader:pml-loader-api')
+    implementation project(':pml-loader:pml-loader-core')
+    implementation project(':pml-core:pml-core-json')
+    implementation project(':pml-core:pml-core-config-v1')
+    implementation project(':pml-api:pml-api-config-v1')
+    implementation project(':pml-api:pml-api-lifecycle-v1')
+    implementation project(':pml-core:pml-core-lifecycle-v1')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}

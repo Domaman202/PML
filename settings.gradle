@@ -38,5 +38,8 @@ include ':pml-core:pml-core-json'
 include ':pml-core:pml-core-lifecycle-v1'
 include ':pml-core:pml-core-config-v1'
 
+// --- Adapters (loader) ---
+include ':pml-adapters:loader:pml-loader-adapter-fabric-26.1.2'
+
 // --- Examples ---
 include ':examples:example-mod'

@@ -2,6 +2,7 @@ package ru.pml.api.command.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.permission.v1.PermissionDefault;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,6 +20,7 @@ public final class CommandSpec {
     private final List<String> aliases;
     private final String description;
     private final String permission;
+    private final PermissionDefault permissionDefault;
     private final CommandHandler handler;
     private final List<CommandArg> args;
     private final Map<String, CommandSpec> children;
@@ -30,6 +32,7 @@ public final class CommandSpec {
         this.aliases = Collections.unmodifiableList(new ArrayList<String>(b.aliases));
         this.description = b.description;
         this.permission = b.permission;
+        this.permissionDefault = b.permissionDefault;
         this.handler = b.handler;
         this.args = Collections.unmodifiableList(new ArrayList<CommandArg>(b.args));
         Map<String, CommandSpec> map = new LinkedHashMap<String, CommandSpec>();
@@ -60,6 +63,7 @@ public final class CommandSpec {
     public @NotNull List<String> aliases() { return aliases; }
     public @NotNull String description() { return description; }
     public @Nullable String permission() { return permission; }
+    public @NotNull PermissionDefault permissionDefault() { return permissionDefault == null ? PermissionDefault.TRUE : permissionDefault; }
     public @Nullable CommandHandler handler() { return handler; }
     public @NotNull List<CommandArg> args() { return args; }
     public @NotNull List<CommandSpec> children() { return childList; }
@@ -101,6 +105,7 @@ public final class CommandSpec {
         private final List<String> aliases = new ArrayList<String>();
         private String description = "";
         private String permission;
+        private PermissionDefault permissionDefault = PermissionDefault.TRUE;
         private CommandHandler handler;
         private final List<CommandArg> args = new ArrayList<CommandArg>();
         private final List<CommandSpec> children = new ArrayList<CommandSpec>();
@@ -123,6 +128,18 @@ public final class CommandSpec {
 
         public @NotNull Builder permission(@Nullable String permission) {
             this.permission = (permission == null || permission.trim().isEmpty()) ? null : permission.trim();
+            return this;
+        }
+
+        /** Устанавливает permission-ноду и её default-значение. */
+        public @NotNull Builder permission(@Nullable String permission, @NotNull PermissionDefault defaultValue) {
+            this.permission = (permission == null || permission.trim().isEmpty()) ? null : permission.trim();
+            if (defaultValue != null) this.permissionDefault = defaultValue;
+            return this;
+        }
+
+        public @NotNull Builder permissionDefault(@NotNull PermissionDefault permissionDefault) {
+            if (permissionDefault != null) this.permissionDefault = permissionDefault;
             return this;
         }
 

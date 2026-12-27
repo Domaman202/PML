@@ -279,7 +279,7 @@ public final class FabricPmlLoaderAdapter {
                                 }).build())
                         .then(CommandSpec.builder("reload")
                                 .description("Reload config from disk")
-                                .permission("pml.command.reload")
+                                .permission("pml.command.reload", PermissionDefault.OP)
                                 .arg(CommandArg.word("name").description("Config name").suggests(c -> {
                                     java.util.List<String> out = new java.util.ArrayList<String>();
                                     PlatformContext pc = this.context;
@@ -311,7 +311,7 @@ public final class FabricPmlLoaderAdapter {
                         .build())
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods (all or one mod)")
-                        .permission("pml.command.reload")
+                        .permission("pml.command.reload", PermissionDefault.OP)
                         .arg(CommandArg.word("modId").optional().description("Mod id or 'all'").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             out.add("all");
@@ -458,7 +458,7 @@ public final class FabricPmlLoaderAdapter {
             if (spec == null || permissions == null) return;
             String node = spec.permission();
             if (node != null && !node.trim().isEmpty()) {
-                PermissionDefault def = "pml.command.reload".equals(node) ? PermissionDefault.OP : PermissionDefault.TRUE;
+                PermissionDefault def = spec.permissionDefault() == null ? PermissionDefault.TRUE : spec.permissionDefault();
                 String desc = spec.description() == null ? "" : spec.description();
                 permissions.register(new PermissionNode(node, def, desc));
             }

@@ -3,4 +3,5 @@
  */
 dependencies {
     api project(':pml-loader:pml-loader-api')
+    api project(':pml-api:pml-api-permission-v1')
 }

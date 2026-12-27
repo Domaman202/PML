@@ -34,8 +34,7 @@ public final class ReflectiveMixinService implements MixinService {
 
     private static boolean detect() {
         try {
-            Class.forName("org.spongepowered.asm.mixin.Mixins");
-            return true;
+            return org.spongepowered.asm.mixin.Mixins.class != null;
         } catch (Throwable t) {
             return false;
         }
@@ -88,9 +87,7 @@ public final class ReflectiveMixinService implements MixinService {
 
             addToClasspath(generatedDir);
 
-            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
-            Method add = mixins.getMethod("addConfiguration", String.class);
-            add.invoke(null, configName);
+            org.spongepowered.asm.mixin.Mixins.addConfiguration(configName);
         } catch (RuntimeException e) {
             throw e;
         } catch (Throwable t) {
@@ -100,12 +97,9 @@ public final class ReflectiveMixinService implements MixinService {
 
     private static void ensureEarlyPhase(@NotNull MixinSpec spec) {
         try {
-            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
-            Method getCurrent = envClass.getMethod("getCurrentEnvironment");
-            Object env = getCurrent.invoke(null);
+            org.spongepowered.asm.mixin.MixinEnvironment env = org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment();
             if (env == null) return;
-            Method getPhase = env.getClass().getMethod("getPhase");
-            Object phase = getPhase.invoke(env);
+            Object phase = env.getPhase();
             if (phase == null) return;
             String name = String.valueOf(phase);
             // PML standalone agent moves to DEFAULT after registration; configs registered at DEFAULT/MOD may be too late.

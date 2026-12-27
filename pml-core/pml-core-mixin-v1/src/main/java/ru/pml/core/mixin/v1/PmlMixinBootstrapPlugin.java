@@ -3,6 +3,7 @@ package ru.pml.core.mixin.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import ru.pml.loader.api.Logger;
@@ -59,9 +60,7 @@ public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
             int added = 0;
             for (String config : configs) {
                 try {
-                    // Рефлексия: не тянем прямую зависимость на Mixins API в коде и даём понятную ошибку.
-                    Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
-                    mixins.getMethod("addConfiguration", String.class).invoke(null, config);
+                    Mixins.addConfiguration(config);
                     added++;
                     LOG.info("Registered PML mixin config: " + config);
                 } catch (Throwable t) {

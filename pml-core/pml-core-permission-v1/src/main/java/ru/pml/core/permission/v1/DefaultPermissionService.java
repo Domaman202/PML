@@ -2,12 +2,17 @@ package ru.pml.core.permission.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+
+import java.util.Collection;
 
 /**
  * Fallback permission service. Platform adapters should replace this with a native integration.
  */
 public final class DefaultPermissionService implements PermissionService {
+
+    private final PermissionRegistry registry = new PermissionRegistry();
 
     @Override
     public boolean check(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
@@ -23,5 +28,15 @@ public final class DefaultPermissionService implements PermissionService {
             default:
                 return false;
         }
+    }
+
+    @Override
+    public void register(@NotNull PermissionNode node) {
+        registry.register(node);
+    }
+
+    @Override
+    public @NotNull Collection<PermissionNode> nodes() {
+        return registry.nodes();
     }
 }

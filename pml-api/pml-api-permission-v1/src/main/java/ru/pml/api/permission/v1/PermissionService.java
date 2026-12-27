@@ -4,6 +4,9 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Stable;
 
+import java.util.Collection;
+import java.util.Collections;
+
 /**
  * Portable permission checks for PML.
  *
@@ -19,5 +22,21 @@ public interface PermissionService {
     @AnyThread
     default boolean check(@NotNull Object subject, @NotNull String node) {
         return check(subject, node, PermissionDefault.OP);
+    }
+
+    /**
+     * Registers permission node metadata (optional, for diagnostics/help).
+     */
+    @AnyThread
+    default void register(@NotNull PermissionNode node) {
+        // optional
+    }
+
+    /**
+     * Registered permission node metadata.
+     */
+    @AnyThread
+    default @NotNull Collection<PermissionNode> nodes() {
+        return Collections.emptyList();
     }
 }

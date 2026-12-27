@@ -12,6 +12,8 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.command.v1.SimpleCommandService;
@@ -78,6 +80,8 @@ public final class FabricPmlLoaderAdapter {
         FabricSchedulerService schedulerService = new FabricSchedulerService();
         CommandService commandService = new SimpleCommandService();
         PermissionService permissionService = new FabricPermissionService();
+        permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
+        permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         this.schedulerService = schedulerService;
         this.commandService = commandService;
 
@@ -192,6 +196,14 @@ public final class FabricPmlLoaderAdapter {
                             ctx.reply("[PML] mixin=" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
                                     + " eventBus=" + c.optionalService(EventBus.class).isPresent()
                                     + " scheduler=" + c.optionalService(Scheduler.class).isPresent());
+                            if (c.optionalService(PermissionService.class).isPresent()) {
+                                PermissionService ps = c.service(PermissionService.class);
+                                ctx.reply("[PML] permissions: " + ps.nodes().size());
+                                for (PermissionNode n : ps.nodes()) {
+                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " - " + n.description();
+                                    ctx.reply(" - " + n.node() + " (default=" + n.defaultValue() + ")" + desc);
+                                }
+                            }
                         }).build())
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods")

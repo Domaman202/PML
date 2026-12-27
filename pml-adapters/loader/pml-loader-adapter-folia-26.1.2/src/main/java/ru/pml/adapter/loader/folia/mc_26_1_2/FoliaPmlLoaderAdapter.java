@@ -11,6 +11,8 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.command.v1.SimpleCommandService;
@@ -89,6 +91,8 @@ public final class FoliaPmlLoaderAdapter {
         EventBus eventBus = new SimpleEventBus();
         CommandService commandService = new SimpleCommandService();
         PermissionService permissionService = new FoliaPermissionService();
+        permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
+        permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         this.scheduler = scheduler;
         this.schedulerService = schedulerService;
         this.commandService = commandService;
@@ -212,6 +216,14 @@ public final class FoliaPmlLoaderAdapter {
                             ctx.reply("§6[PML] §fmixin=§e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
                                     + " §feventBus=§e" + c.optionalService(EventBus.class).isPresent()
                                     + " §fscheduler=§e" + c.optionalService(Scheduler.class).isPresent());
+                            if (c.optionalService(PermissionService.class).isPresent()) {
+                                PermissionService ps = c.service(PermissionService.class);
+                                ctx.reply("§6[PML] §fpermissions: §e" + ps.nodes().size());
+                                for (PermissionNode n : ps.nodes()) {
+                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " §7- §f" + n.description();
+                                    ctx.reply(" §7- §f" + n.node() + " §8(default=" + n.defaultValue() + ")" + desc);
+                                }
+                            }
                         })
                         .build())
                 .then(CommandSpec.builder("reload")

@@ -7,9 +7,13 @@ import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.core.permission.v1.PermissionRegistry;
 
 final class FabricPermissionService implements PermissionService {
+
+    private final PermissionRegistry registry = new PermissionRegistry();
 
     @Override
     public boolean check(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
@@ -81,5 +85,15 @@ final class FabricPermissionService implements PermissionService {
             if (nativeHandle instanceof Entity) return (Entity) nativeHandle;
         }
         return null;
+    }
+
+    @Override
+    public void register(@NotNull PermissionNode node) {
+        registry.register(node);
+    }
+
+    @Override
+    public @NotNull java.util.Collection<PermissionNode> nodes() {
+        return registry.nodes();
     }
 }

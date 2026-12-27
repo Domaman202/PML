@@ -5,4 +5,6 @@ dependencies {
     implementation project(':pml-api:pml-api-base')
     implementation project(':pml-loader:pml-loader-api')
     implementation project(':pml-api:pml-api-lifecycle-v1')
+    implementation project(':pml-api:pml-api-command-v1')
+    implementation project(':pml-api:pml-api-permission-v1')
 }

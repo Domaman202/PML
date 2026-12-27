@@ -4,9 +4,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.permissions.Permission;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.core.permission.v1.PermissionRegistry;
 
 final class FoliaPermissionService implements PermissionService {
+
+    private final PermissionRegistry registry = new PermissionRegistry();
 
     @Override
     public boolean check(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
@@ -48,5 +52,15 @@ final class FoliaPermissionService implements PermissionService {
             if (nativeHandle instanceof CommandSender) return (CommandSender) nativeHandle;
         }
         return null;
+    }
+
+    @Override
+    public void register(@NotNull PermissionNode node) {
+        registry.register(node);
+    }
+
+    @Override
+    public @NotNull java.util.Collection<PermissionNode> nodes() {
+        return registry.nodes();
     }
 }

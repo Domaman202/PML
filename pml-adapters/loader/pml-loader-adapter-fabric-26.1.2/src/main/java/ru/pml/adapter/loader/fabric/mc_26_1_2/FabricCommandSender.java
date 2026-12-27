@@ -44,11 +44,9 @@ final class FabricCommandSender implements CommandSender {
     public boolean hasPermission(@Nullable String permission) {
         if (permission == null || permission.trim().isEmpty()) return true;
         try {
-            // Optional integration: Lucko Fabric Permissions API (fabric-permissions-api-v0), if present.
-            Boolean ext = checkFabricPermissionsApi(permission);
-            if (ext != null) return ext;
-
+            // Console / command blocks / server-side no-entity sources.
             if (isConsole() || source.getEntity() == null) return true;
+
             // String permission nodes -> MC permission levels (MC 26.1.2 permission API).
             String p = permission.trim().toLowerCase(java.util.Locale.ROOT);
             int level = (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) ? 2 : 0;
@@ -57,48 +55,6 @@ final class FabricCommandSender implements CommandSender {
         } catch (Throwable t) {
             return false;
         }
-    }
-
-    /**
-     * Optional Lucko Fabric Permissions API integration.
-     * Returns null when API is unavailable or does not provide a definitive result.
-     */
-    private @Nullable Boolean checkFabricPermissionsApi(@NotNull String permission) {
-        try {
-            Class<?> perms = Class.forName("me.lucko.fabric.api.permissions.v0.Permissions");
-            // Try: check(CommandSource, String, int) -> boolean
-            try {
-                java.lang.reflect.Method m = perms.getMethod("check", net.minecraft.commands.CommandSourceStack.class, String.class, int.class);
-                Object r = m.invoke(null, source, permission, defaultVanillaLevel(permission));
-                if (r instanceof Boolean) return (Boolean) r;
-            } catch (NoSuchMethodException ignored) {
-                // try alternative signature below
-            }
-            // Try: check(CommandSource, String) -> TriState/boolean-like
-            try {
-                java.lang.reflect.Method m = perms.getMethod("getPermissionValue", net.minecraft.commands.CommandSourceStack.class, String.class);
-                Object tri = m.invoke(null, source, permission);
-                if (tri != null) {
-                    String name = String.valueOf(tri);
-                    if ("TRUE".equals(name)) return Boolean.TRUE;
-                    if ("FALSE".equals(name)) return Boolean.FALSE;
-                    // DEFAULT -> fall back to vanilla
-                    return null;
-                }
-            } catch (NoSuchMethodException ignored) {
-                // no-op
-            }
-        } catch (ClassNotFoundException ignored) {
-            // API not installed
-        } catch (Throwable ignored) {
-            // Fall back to vanilla
-        }
-        return null;
-    }
-
-    private static int defaultVanillaLevel(@NotNull String permission) {
-        String p = permission.trim().toLowerCase(java.util.Locale.ROOT);
-        return (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) ? 2 : 0;
     }
 
     @Override

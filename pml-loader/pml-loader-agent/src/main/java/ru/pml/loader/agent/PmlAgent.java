@@ -1,12 +1,15 @@
 package ru.pml.loader.agent;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.MixinDiscoveryResult;
 import ru.pml.loader.api.Logger;
 
+import java.io.File;
 import java.lang.instrument.Instrumentation;
 import java.util.List;
+import java.util.jar.JarFile;
 
 /**
  * Опциональный агент: поднимает настоящий SpongePowered Mixin и регистрирует
@@ -49,6 +52,7 @@ public final class PmlAgent {
             LOG.debug("agent args: " + args);
         }
         ClassLoader loader = PmlAgent.class.getClassLoader();
+        appendPmlModsToSystemClassLoader(inst, LOG);
 
         MixinAgentResult boot = MixinAgentBootstrap.bootstrap(loader);
         if (!boot.ok()) {
@@ -60,6 +64,26 @@ public final class PmlAgent {
         List<String> configs = MixinConfigRegistrar.discover(loader, LOG);
         MixinDiscoveryResult discovery = MixinAgentBootstrap.register(configs, LOG);
         LOG.info("mixin configs: " + discovery);
+    }
+
+    private static void appendPmlModsToSystemClassLoader(@Nullable Instrumentation inst, @NotNull Logger log) {
+        if (inst == null) {
+            return;
+        }
+        File dir = new File(System.getProperty("pml.pml-mods.dir", "pml-mods"));
+        if (!dir.isDirectory()) {
+            return;
+        }
+        File[] jars = dir.listFiles((d, name) -> name.endsWith(".jar") || name.endsWith(".zip"));
+        if (jars == null) return;
+        for (File jar : jars) {
+            try {
+                inst.appendToSystemClassLoaderSearch(new JarFile(jar));
+                log.info("PML: appended pml-mod jar to system classloader: " + jar.getName());
+            } catch (Throwable t) {
+                log.warn("PML: failed to append pml-mod jar " + jar.getName() + ": " + t);
+            }
+        }
     }
 
     /** На случай, когда адаптеру нужна Instrumentation для retransformation. */

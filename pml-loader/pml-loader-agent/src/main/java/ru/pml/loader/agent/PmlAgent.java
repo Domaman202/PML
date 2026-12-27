@@ -98,13 +98,13 @@ public final class PmlAgent {
             return;
         }
         LOG.info("Mixin bootstrapped via MixinBootstrap (" + boot.detail() + ")");
-        ensureActiveTransformer(LOG);
-        installMixinTransformer(inst, LOG);
 
         List<String> configs = MixinConfigRegistrar.discover(loader, LOG);
         MixinDiscoveryResult discovery = MixinAgentBootstrap.register(configs, LOG);
         LOG.info("mixin configs: " + discovery);
         gotoPhaseDefault();
+        ensureActiveTransformer(LOG);
+        installMixinTransformer(inst, LOG);
         started = true;
     }
 

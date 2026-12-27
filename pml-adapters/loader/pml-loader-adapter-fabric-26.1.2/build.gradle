@@ -39,6 +39,8 @@ dependencies {
     implementation project(':pml-api:pml-api-config-v1')
     implementation project(':pml-api:pml-api-lifecycle-v1')
     implementation project(':pml-core:pml-core-lifecycle-v1')
+    implementation project(':pml-api:pml-api-mixin-v1')
+    implementation project(':pml-core:pml-core-mixin-v1')
 }
 
 processResources {

@@ -5,8 +5,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.config.v1.ConfigFactory;
+import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
+import ru.pml.core.mixin.v1.MixinConfigRegistrar;
+import ru.pml.core.mixin.v1.NoopMixinService;
 import ru.pml.loader.api.Capabilities;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.ModContainer;
@@ -69,8 +72,10 @@ public final class FabricPmlLoaderAdapter {
                         .registerEntities(true)
                         .registerRecipes(true)
                         .clientRendering(side.isClient())
+                        .bytecodeTransform(true) // Fabric имеет нативный Mixin
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
+                .service(MixinService.class, new NoopMixinService())
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
         this.context = ctx;
@@ -82,6 +87,10 @@ public final class FabricPmlLoaderAdapter {
         this.modLoader = loader;
         try {
             List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
+            List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
+            if (!mixinConfigs.isEmpty()) {
+                log.warn("[PML] Discovered mixin configs in pml.mod.json, but runtime registration is not wired yet: " + mixinConfigs);
+            }
             loader.loadAll(mods);
             loader.start();
             log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());

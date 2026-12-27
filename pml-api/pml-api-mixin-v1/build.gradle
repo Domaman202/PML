@@ -1,0 +1,7 @@
+/*
+ * API для mixin/bytecode-трансформаций (экспериментально).
+ */
+dependencies {
+    api project(':pml-api:pml-api-base')
+    api project(':pml-loader:pml-loader-api')
+}

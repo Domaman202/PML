@@ -1,0 +1,8 @@
+/*
+ * Обнаружение/регистрация mixin-конфигов из pml.mod.json.
+ */
+dependencies {
+    api project(':pml-api:pml-api-mixin-v1')
+    api project(':pml-core:pml-core-json')
+    api project(':pml-loader:pml-loader-api')
+}

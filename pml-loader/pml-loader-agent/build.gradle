@@ -1,0 +1,36 @@
+plugins {
+    // java-conventions применится из root build для не-adapter подпроектов.
+    id 'ru.pml.shadow-conventions'
+}
+
+repositories {
+    mavenCentral()
+    // Mixin публикуется в Sponge-репозитории.
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+
+dependencies {
+    implementation project(':pml-loader:pml-loader-api')
+    implementation project(':pml-core:pml-core-json')
+    implementation project(':pml-core:pml-core-mixin-v1')
+
+    // Mixin вызывается напрямую: compileOnly для компиляции + runtimeOnly для fat-jar.
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    runtimeOnly 'org.spongepowered:mixin:0.8.5'
+}
+
+jar {
+    manifest {
+        attributes(
+                'Premain-Class': 'ru.pml.loader.agent.PmlAgent',
+                'Agent-Class': 'ru.pml.loader.agent.PmlAgent',
+                'Can-Redefine-Classes': 'true',
+                'Can-Retransform-Classes': 'true'
+        )
+    }
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    manifest.inheritFrom(jar.manifest)
+}

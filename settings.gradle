@@ -37,3 +37,6 @@ include ':pml-core:pml-core-runtime'
 include ':pml-core:pml-core-json'
 include ':pml-core:pml-core-lifecycle-v1'
 include ':pml-core:pml-core-config-v1'
+
+// --- Examples ---
+include ':examples:example-mod'

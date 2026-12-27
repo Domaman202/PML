@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "example-mod",
+  "version": "0.1.0",
+  "name": "Example Mod",
+  "description": "Пример мода для PML",
+  "authors": ["PML"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["ru.pml.example.mod.ExampleMod"]
+  },
+  "depends": {
+    "pml": ">=0.1.0"
+  }
+}

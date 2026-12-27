@@ -3,6 +3,7 @@
  */
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
 }
 
@@ -12,6 +13,6 @@ dependencies {
     api project(':pml-loader:pml-loader-api')
 
     // Только для компиляции MixinConfigPlugin; рантайм даёт платформа/агент.
-    compileOnly 'org.spongepowered:mixin:0.8.5'
+    compileOnly 'net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7'
     compileOnly 'org.ow2.asm:asm-tree:9.7.1'
 }

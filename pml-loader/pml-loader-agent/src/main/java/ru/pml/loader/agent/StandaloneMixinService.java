@@ -131,7 +131,7 @@ public final class StandaloneMixinService implements IMixinService {
 
     @Override
     public InputStream getResourceAsStream(String name) {
-        return cl().getResourceAsStream(name);
+        return openResource(name);
     }
 
     @Override
@@ -159,6 +159,29 @@ public final class StandaloneMixinService implements IMixinService {
         return cl != null ? cl : StandaloneMixinService.class.getClassLoader();
     }
 
+    private static InputStream openResource(String name) {
+        InputStream in = cl().getResourceAsStream(name);
+        if (in != null) return in;
+        ClassLoader own = StandaloneMixinService.class.getClassLoader();
+        if (own != null) {
+            in = own.getResourceAsStream(name);
+            if (in != null) return in;
+        }
+        return ClassLoader.getSystemResourceAsStream(name);
+    }
+
+    private static Class<?> loadClassAny(String name, boolean initialize) throws ClassNotFoundException {
+        try {
+            return Class.forName(name, initialize, cl());
+        } catch (ClassNotFoundException ignored) {
+        }
+        try {
+            return Class.forName(name, initialize, StandaloneMixinService.class.getClassLoader());
+        } catch (ClassNotFoundException ignored) {
+        }
+        return Class.forName(name, initialize, ClassLoader.getSystemClassLoader());
+    }
+
     static final class ClassProvider implements IClassProvider {
         @Override
         public URL[] getClassPath() {
@@ -167,12 +190,12 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public Class<?> findClass(String name) throws ClassNotFoundException {
-            return Class.forName(name, true, cl());
+            return loadClassAny(name, true);
         }
 
         @Override
         public Class<?> findClass(String name, boolean initialize) throws ClassNotFoundException {
-            return Class.forName(name, initialize, cl());
+            return loadClassAny(name, initialize);
         }
 
         @Override
@@ -195,7 +218,7 @@ public final class StandaloneMixinService implements IMixinService {
         @Override
         public org.objectweb.asm.tree.ClassNode getClassNode(String name, boolean runTransformers, int readerFlags) throws ClassNotFoundException, IOException {
             String path = name.replace('.', '/') + ".class";
-            try (InputStream in = cl().getResourceAsStream(path)) {
+            try (InputStream in = openResource(path)) {
                 if (in == null) throw new ClassNotFoundException(name);
                 byte[] bytes = readAll(in);
                 org.objectweb.asm.ClassReader reader = new org.objectweb.asm.ClassReader(bytes);

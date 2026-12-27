@@ -113,7 +113,7 @@ public final class ModDiscoverer {
                 String key = String.valueOf(url);
                 if (!seenUrls.add(key)) continue;
                 // Используем URLClassLoader поверх jar, чтобы загрузить классы точек входа.
-                java.net.URLClassLoader jarLoader = new java.net.URLClassLoader(new URL[]{jar.toURI().toURL()}, loader);
+                URLClassLoader jarLoader = createModClassLoader(jar, loader);
                 ModContainer container = read(url, jarLoader);
                 if (container != null) {
                     String id = container.metadata().id();
@@ -164,7 +164,7 @@ public final class ModDiscoverer {
                 URL url = new URL("jar:" + jar.toURI().toURL() + "!/" + ModJsonParser.FILE_NAME);
                 String key = String.valueOf(url);
                 if (!seenUrls.add(key)) continue;
-                URLClassLoader jarLoader = new URLClassLoader(new URL[]{jar.toURI().toURL()}, loader);
+                URLClassLoader jarLoader = createModClassLoader(jar, loader);
                 ModContainer container = read(url, jarLoader);
                 if (container != null) {
                     String id = container.metadata().id();
@@ -181,6 +181,32 @@ public final class ModDiscoverer {
                 if (jf != null) try { jf.close(); } catch (IOException ignored) {}
             }
         }
+    }
+
+    private URLClassLoader createModClassLoader(File jar, ClassLoader parent) throws Exception {
+        java.util.List<URL> urls = new java.util.ArrayList<URL>();
+        urls.add(jar.toURI().toURL());
+        // Make mixin/runtime classes visible to mod mixins when agent jar is known.
+        String agent = System.getProperty("pml.agent.jar");
+        if (agent != null && !agent.trim().isEmpty()) {
+            File f = new File(agent.trim());
+            if (f.isFile()) urls.add(f.toURI().toURL());
+        }
+        // Also try agent jar on classpath (no-agent -cp launch)
+        String cp = System.getProperty("java.class.path");
+        if (cp != null) {
+            for (String part : cp.split(File.pathSeparator)) {
+                String partTrim = part.trim();
+                if (partTrim.endsWith(".jar") && (partTrim.contains("pml-loader-agent") || partTrim.contains("sponge-mixin"))) {
+                    File f = new File(partTrim);
+                    if (f.isFile()) {
+                        URL u = f.toURI().toURL();
+                        if (!urls.contains(u)) urls.add(u);
+                    }
+                }
+            }
+        }
+        return new URLClassLoader(urls.toArray(new URL[0]), parent);
     }
 
     private ModContainer read(URL url, ClassLoader loader) throws IOException {

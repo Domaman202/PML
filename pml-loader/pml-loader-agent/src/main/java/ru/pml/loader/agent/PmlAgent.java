@@ -195,9 +195,9 @@ public final class PmlAgent {
             Class<?> env = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
             Class<?> phaseClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment$Phase");
             Object phaseDefault = phaseClass.getField("DEFAULT").get(null);
-            Method goto = env.getDeclaredMethod("gotoPhase", phaseClass);
-            goto.setAccessible(true);
-            goto.invoke(null, phaseDefault);
+            Method gotoMethod = env.getDeclaredMethod("gotoPhase", phaseClass);
+            gotoMethod.setAccessible(true);
+            gotoMethod.invoke(null, phaseDefault);
             LOG.info("PML: Mixin phase -> DEFAULT");
         } catch (Throwable t) {
             LOG.warn("PML: failed to goto DEFAULT phase: " + t);

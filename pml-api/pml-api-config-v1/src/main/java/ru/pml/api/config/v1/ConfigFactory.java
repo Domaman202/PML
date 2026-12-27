@@ -127,5 +127,15 @@ public interface ConfigFactory {
          * Сохраняет конфиг.
          */
         void save();
+
+        /** Перезагружает конфиг с диска (если поддерживается реализацией). */
+        default void reload() {
+            // optional
+        }
+
+        /** Возвращает копию всех значений (если поддерживается реализацией). */
+        default @NotNull java.util.Map<String, String> values() {
+            return java.util.Collections.emptyMap();
+        }
     }
 }

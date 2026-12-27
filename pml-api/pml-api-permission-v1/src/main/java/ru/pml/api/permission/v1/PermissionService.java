@@ -39,4 +39,12 @@ public interface PermissionService {
     default @NotNull Collection<PermissionNode> nodes() {
         return Collections.emptyList();
     }
+
+    /**
+     * Возвращает краткую информацию о том, как было разрешено право (для диагностики).
+     */
+    @AnyThread
+    default @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        return check(subject, node, defaultValue) ? "allowed (default)" : "denied (default)";
+    }
 }

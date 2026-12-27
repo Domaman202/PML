@@ -24,6 +24,7 @@ import ru.pml.core.mixin.v1.ReflectiveMixinService;
 import ru.pml.loader.api.Capabilities;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.ModContainer;
+import ru.pml.loader.api.meta.ModMetadata;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.loader.api.Side;
 import ru.pml.loader.core.ContextBuilder;
@@ -170,18 +171,48 @@ public final class FoliaPmlLoaderAdapter {
                 .permission("pml.command")
                 .then(CommandSpec.builder("mods")
                         .aliases("list")
-                        .description("List loaded PML mods")
+                        .description("List loaded PML mods or show mod details")
                         .permission("pml.command")
+                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id").suggests(c -> {
+                            java.util.List<String> out = new java.util.ArrayList<String>();
+                            ModLoader l = this.modLoader;
+                            if (l != null) {
+                                for (ModContainer mc : l.mods()) out.add(mc.metadata().id());
+                            }
+                            return out;
+                        }))
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) {
                                 ctx.reply("§c§lPML §8» §floader not initialized");
                                 return;
                             }
-                            ctx.reply("§6§lPML §8» §fLoaded mods: §e" + loader.mods().size());
-                            for (ModContainer c : loader.mods()) {
-                                ctx.reply(" §8• §a" + c.metadata().id() + " §7v" + c.metadata().version());
+                            String modId = ctx.arg(0, null);
+                            if (modId == null || modId.trim().isEmpty()) {
+                                ctx.reply("§6§lPML §8» §fLoaded mods: §e" + loader.mods().size());
+                                for (ModContainer c : loader.mods()) {
+                                    ModMetadata m = c.metadata();
+                                    String name = m.name().equals(m.id()) ? "" : " §8(" + m.name() + "§8)";
+                                    ctx.reply(" §8• §a" + m.id() + " §7v" + m.version() + name);
+                                }
+                                return;
                             }
+                            String needle = modId.trim();
+                            for (ModContainer c : loader.mods()) {
+                                ModMetadata m = c.metadata();
+                                if (!m.id().equalsIgnoreCase(needle)) continue;
+                                ctx.reply("§6§lPML §8» §fMod §a" + m.id() + " §7v" + m.version());
+                                ctx.reply(" §7Name: §f" + m.name());
+                                if (m.description() != null && !m.description().isEmpty()) ctx.reply(" §7Description: §f" + m.description());
+                                if (m.authors() != null && !m.authors().isEmpty()) ctx.reply(" §7Authors: §f" + String.join("§7, §f", m.authors()));
+                                if (m.license() != null && !m.license().isEmpty()) ctx.reply(" §7License: §f" + m.license());
+                                ctx.reply(" §7Environment: §f" + m.environment());
+                                ctx.reply(" §7Entrypoints: §f" + m.entrypoints().size() + " §7Mixins: §f" + m.mixins().size());
+                                if (m.depends() != null && !m.depends().isEmpty()) ctx.reply(" §7Depends: §f" + m.depends());
+                                if (m.conflicts() != null && !m.conflicts().isEmpty()) ctx.reply(" §7Conflicts: §f" + m.conflicts());
+                                return;
+                            }
+                            ctx.reply("§c§lPML §8» §fMod not found: §e" + needle);
                         })
                         .build())
                 .then(CommandSpec.builder("status")
@@ -213,6 +244,63 @@ public final class FoliaPmlLoaderAdapter {
                                     ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
                                 }
                             }
+                        })
+                        .build())
+
+                .then(CommandSpec.builder("config")
+                        .description("View/reload PML config files")
+                        .permission("pml.command")
+                        .then(CommandSpec.builder("view")
+                                .description("View config values")
+                                .arg(ru.pml.api.command.v1.CommandArg.optional("name").description("Config name"))
+                                .executes(ctx -> {
+                                    PlatformContext c = this.context;
+                                    if (c == null || !c.optionalService(ConfigFactory.class).isPresent()) {
+                                        ctx.reply("§c§lPML §8» §fConfigFactory unavailable");
+                                        return;
+                                    }
+                                    String name = ctx.arg(0, null);
+                                    if (name == null || name.trim().isEmpty()) {
+                                        ctx.reply("§c§lPML §8» §fUsage: /pml config view <name>");
+                                        return;
+                                    }
+                                    try {
+                                        ConfigFactory.Config cfg = c.service(ConfigFactory.class).config(name.trim());
+                                        java.util.Map<String, String> values = cfg.values();
+                                        ctx.reply("§6§lPML §8» §fConfig §e" + name.trim() + " §7(" + values.size() + " keys)");
+                                        for (java.util.Map.Entry<String, String> e : values.entrySet()) {
+                                            ctx.reply(" §8• §b" + e.getKey() + " §7= §f" + e.getValue());
+                                        }
+                                        if (values.isEmpty()) ctx.reply(" §8• §7(empty)");
+                                    } catch (Throwable t) {
+                                        ctx.reply("§c§lPML §8» §fConfig error: §7" + t.getMessage());
+                                    }
+                                }).build())
+                        .then(CommandSpec.builder("reload")
+                                .description("Reload config from disk")
+                                .permission("pml.command.reload")
+                                .arg(ru.pml.api.command.v1.CommandArg.optional("name").description("Config name"))
+                                .executes(ctx -> {
+                                    PlatformContext c = this.context;
+                                    if (c == null || !c.optionalService(ConfigFactory.class).isPresent()) {
+                                        ctx.reply("§c§lPML §8» §fConfigFactory unavailable");
+                                        return;
+                                    }
+                                    String name = ctx.arg(0, null);
+                                    if (name == null || name.trim().isEmpty()) {
+                                        ctx.reply("§c§lPML §8» §fUsage: /pml config reload <name>");
+                                        return;
+                                    }
+                                    try {
+                                        ConfigFactory.Config cfg = c.service(ConfigFactory.class).config(name.trim());
+                                        cfg.reload();
+                                        ctx.reply("§a§lPML §8» §fReloaded config §e" + name.trim() + " §7(" + cfg.values().size() + " keys)");
+                                    } catch (Throwable t) {
+                                        ctx.reply("§c§lPML §8» §fConfig error: §7" + t.getMessage());
+                                    }
+                                }).build())
+                        .executes(ctx -> {
+                            ctx.reply("§6§lPML §8» §fUsage: /pml config <view|reload> <name>");
                         })
                         .build())
                 .then(CommandSpec.builder("reload")
@@ -302,7 +390,8 @@ public final class FoliaPmlLoaderAdapter {
                                     if (!nn.contains(f)) continue;
                                 }
                                 String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                                ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
+                                String res = ps.resolveInfo(ctx.sender(), n.node(), n.defaultValue());
+                                ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8, §7" + res + "§8)" + desc);
                                 shown++;
                             }
                             if (shown == 0) ctx.reply(" §8• §7(no matches)");

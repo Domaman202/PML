@@ -129,5 +129,26 @@ public final class FileConfigFactory implements ConfigFactory {
                 throw new UncheckedIOException(e);
             }
         }
+
+        @Override
+        public synchronized void reload() {
+            props.clear();
+            if (Files.exists(file)) {
+                try (InputStream in = Files.newInputStream(file)) {
+                    props.load(in);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        }
+
+        @Override
+        public synchronized @NotNull java.util.Map<String, String> values() {
+            java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+            for (String name : props.stringPropertyNames()) {
+                out.put(name, props.getProperty(name));
+            }
+            return java.util.Collections.unmodifiableMap(out);
+        }
     }
 }

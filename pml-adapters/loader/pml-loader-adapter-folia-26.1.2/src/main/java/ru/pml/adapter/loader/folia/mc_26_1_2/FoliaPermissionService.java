@@ -84,4 +84,21 @@ final class FoliaPermissionService implements PermissionService {
     public @NotNull java.util.Collection<PermissionNode> nodes() {
         return registry.nodes();
     }
+
+    @Override
+    public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) return "invalid";
+        CommandSender sender = asBukkitSender(subject);
+        if (sender == null) {
+            boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
+            return (allowed ? "allowed" : "denied") + " (default=" + defaultValue + ")";
+        }
+        String n = node.trim();
+        Permission registered = sender.getServer().getPluginManager().getPermission(n);
+        if (registered != null || sender.isPermissionSet(n)) {
+            return (sender.hasPermission(n) ? "allowed" : "denied") + " (bukkit)";
+        }
+        boolean allowed = applyDefault(sender, defaultValue);
+        return (allowed ? "allowed" : "denied") + " (bukkit default=" + defaultValue + ")";
+    }
 }

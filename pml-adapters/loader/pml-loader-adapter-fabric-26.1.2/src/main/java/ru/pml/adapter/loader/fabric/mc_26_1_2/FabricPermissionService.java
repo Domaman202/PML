@@ -96,4 +96,30 @@ final class FabricPermissionService implements PermissionService {
     public @NotNull java.util.Collection<PermissionNode> nodes() {
         return registry.nodes();
     }
+
+    @Override
+    public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) return "invalid";
+        String n = node.trim();
+        CommandSourceStack source = asCommandSource(subject);
+        if (source != null) {
+            TriState tri = Permissions.getPermissionValue(source, n);
+            if (tri != TriState.DEFAULT) {
+                return (tri == TriState.TRUE ? "allowed" : "denied") + " (fabric-permissions-api)";
+            }
+            boolean allowed = checkSource(source, n, defaultValue);
+            return (allowed ? "allowed" : "denied") + " (vanilla/default=" + defaultValue + ")";
+        }
+        Entity entity = asEntity(subject);
+        if (entity != null) {
+            TriState tri = Permissions.getPermissionValue(entity, n);
+            if (tri != TriState.DEFAULT) {
+                return (tri == TriState.TRUE ? "allowed" : "denied") + " (fabric-permissions-api)";
+            }
+            boolean allowed = checkEntity(entity, n, defaultValue);
+            return (allowed ? "allowed" : "denied") + " (vanilla/default=" + defaultValue + ")";
+        }
+        boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
+        return (allowed ? "allowed" : "denied") + " (default=" + defaultValue + ")";
+    }
 }

@@ -185,7 +185,6 @@ public final class FoliaPmlLoaderAdapter {
                         })
                         .build())
                 .then(CommandSpec.builder("status")
-                        .aliases("info", "about")
                         .description("Show PML status and diagnostics")
                         .permission("pml.command")
                         .executes(ctx -> {

@@ -1,6 +1,7 @@
 package ru.pml.example.mod;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
@@ -41,6 +42,7 @@ public final class ExampleMod implements UniversalMod {
             CommandSpec hello = CommandSpec.builder("hello")
                     .description("Example PML mod subcommand")
                     .permission("pml.example.hello")
+                    .arg(CommandArg.optional("name").description("Name to greet").suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
                     .executes(c -> {
                         PermissionService perms = ctx.optionalService(PermissionService.class).orElse(null);
                         Object subject = c.sender().nativeHandle() != null ? c.sender().nativeHandle() : c.sender();
@@ -50,7 +52,8 @@ public final class ExampleMod implements UniversalMod {
                             c.reply("§c[ExampleMod] §fNo permission: §epml.example.hello");
                             return;
                         }
-                        c.reply("§a§lExampleMod §8» §fHello, §b" + c.sender().name() + "§f!");
+                        String name = c.arg(0, c.sender().name());
+                        c.reply("§a§lExampleMod §8» §fHello, §b" + name + "§f!");
                         c.reply("§7platform=§f" + ctx.platform() + " §7side=§f" + ctx.side().name());
                     })
                     .build();

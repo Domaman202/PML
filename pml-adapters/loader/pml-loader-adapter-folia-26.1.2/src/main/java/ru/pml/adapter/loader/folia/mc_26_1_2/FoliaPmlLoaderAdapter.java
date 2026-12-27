@@ -227,17 +227,35 @@ public final class FoliaPmlLoaderAdapter {
                         })
                         .build())
                 .then(CommandSpec.builder("reload")
-                        .description("Soft-reload loaded PML mods")
+                        .description("Soft-reload loaded PML mods (all or one mod)")
                         .permission("pml.command.reload")
+                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id").suggests(c -> {
+                            java.util.List<String> out = new java.util.ArrayList<String>();
+                            ModLoader l = this.modLoader;
+                            if (l != null) {
+                                for (ModContainer mc : l.mods()) out.add(mc.metadata().id());
+                            }
+                            return out;
+                        }))
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) {
                                 ctx.reply("§c§lPML §8» §floader not initialized");
                                 return;
                             }
+                            String modId = ctx.arg(0, null);
                             try {
-                                loader.softReload();
-                                ctx.reply("§a§lPML §8» §fSoft reload complete §7(" + loader.mods().size() + " mods)");
+                                if (modId == null || modId.trim().isEmpty()) {
+                                    loader.softReload();
+                                    ctx.reply("§a§lPML §8» §fSoft reload complete §7(" + loader.mods().size() + " mods)");
+                                } else {
+                                    boolean ok = loader.softReload(modId.trim());
+                                    if (ok) {
+                                        ctx.reply("§a§lPML §8» §fReloaded mod §e" + modId.trim());
+                                    } else {
+                                        ctx.reply("§c§lPML §8» §fMod not found: §e" + modId.trim());
+                                    }
+                                }
                             } catch (Throwable t) {
                                 ctx.reply("§c§lPML §8» §fReload failed: §7" + t);
                             }

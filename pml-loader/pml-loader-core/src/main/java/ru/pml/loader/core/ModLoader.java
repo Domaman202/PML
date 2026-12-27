@@ -180,6 +180,16 @@ public final class ModLoader {
      */
     /** Мягкая перезагрузка без пересоздания классов. */
     public void softReload() {
+        softReload(null);
+    }
+
+    /**
+     * Мягкая перезагрузка одного мода по id (или всех, если {@code modId == null}).
+     *
+     * @param modId id мода или {@code null} для всех
+     * @return {@code true}, если перезагрузка выполнена (для конкретного id — если мод найден)
+     */
+    public boolean softReload(@Nullable String modId) {
         List<ModContainer> snapshot;
         synchronized (lifecycleLock) {
             if (state != State.STARTED) {
@@ -189,9 +199,21 @@ public final class ModLoader {
             snapshot = new ArrayList<ModContainer>(mods);
         }
         try {
+            if (modId != null) {
+                boolean exists = false;
+                for (ModContainer container : snapshot) {
+                    if (modId.equals(container.metadata().id())) { exists = true; break; }
+                }
+                if (!exists) return false;
+            }
             EventBus bus = EventBus.of(ctx);
             bus.post(new LifecycleEvents.Reloading(ctx));
+            boolean found = false;
             for (ModContainer container : snapshot) {
+                if (modId != null && !modId.equals(container.metadata().id())) {
+                    continue;
+                }
+                found = true;
                 log.info("PML: reloading " + container.metadata().id()
                         + " v" + container.metadata().version());
                 for (UniversalMod mod : container.mods()) {
@@ -202,7 +224,11 @@ public final class ModLoader {
                     }
                 }
             }
+            if (modId != null && !found) {
+                return false;
+            }
             bus.post(new LifecycleEvents.Reloaded(ctx));
+            return true;
         } finally {
             synchronized (lifecycleLock) {
                 if (state == State.RELOADING) {

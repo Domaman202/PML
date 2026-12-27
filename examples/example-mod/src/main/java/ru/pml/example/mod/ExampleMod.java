@@ -47,11 +47,11 @@ public final class ExampleMod implements UniversalMod {
                         boolean allowed = perms == null
                                 || perms.check(subject, "pml.example.hello", PermissionDefault.TRUE);
                         if (!allowed) {
-                            c.reply("[ExampleMod] No permission: pml.example.hello");
+                            c.reply("§c[ExampleMod] §fNo permission: §epml.example.hello");
                             return;
                         }
-                        c.reply("[ExampleMod] Hello, " + c.sender().name() + "!");
-                        c.reply("[ExampleMod] platform=" + ctx.platform() + " side=" + ctx.side().name());
+                        c.reply("§a§lExampleMod §8» §fHello, §b" + c.sender().name() + "§f!");
+                        c.reply("§7platform=§f" + ctx.platform() + " §7side=§f" + ctx.side().name());
                     })
                     .build();
 

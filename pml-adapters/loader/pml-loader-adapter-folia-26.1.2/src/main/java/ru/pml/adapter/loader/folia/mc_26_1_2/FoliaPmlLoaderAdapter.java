@@ -174,12 +174,12 @@ public final class FoliaPmlLoaderAdapter {
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) {
-                                ctx.reply("§c[PML] loader not initialized");
+                                ctx.reply("§c§lPML §8» §floader not initialized");
                                 return;
                             }
-                            ctx.reply("§6[PML] §fLoaded mods: §e" + loader.mods().size());
+                            ctx.reply("§6§lPML §8» §fLoaded mods: §e" + loader.mods().size());
                             for (ModContainer c : loader.mods()) {
-                                ctx.reply(" §7- §f" + c.metadata().id() + " §8v" + c.metadata().version());
+                                ctx.reply(" §8• §a" + c.metadata().id() + " §7v" + c.metadata().version());
                             }
                         })
                         .build())
@@ -188,10 +188,10 @@ public final class FoliaPmlLoaderAdapter {
                         .permission("pml.command")
                         .executes(ctx -> {
                             PlatformContext c = this.context;
-                            ctx.reply("§6[PML] §fplatform=§e" + (c == null ? "unknown" : c.platform())
-                                    + " §fmc=§e" + (c == null ? "unknown" : c.mcVersion())
-                                    + " §fside=§e" + (c == null ? "unknown" : c.side().name()));
-                            ctx.reply("§6[PML] §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                            ctx.reply("§6§lPML §8» §fplatform=§b" + (c == null ? "unknown" : c.platform())
+                                    + " §fmc=§b" + (c == null ? "unknown" : c.mcVersion())
+                                    + " §fside=§b" + (c == null ? "unknown" : c.side().name()));
+                            ctx.reply("§6§lPML §8» §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
                                     + " §fcommands=§e" + commands.commands().size());
                         })
                         .build())
@@ -201,27 +201,27 @@ public final class FoliaPmlLoaderAdapter {
                         .executes(ctx -> {
                             PlatformContext c = this.context;
                             if (c == null) { ctx.reply("§c[PML] context not initialized"); return; }
-                            ctx.reply("§6[PML] §fplatform=§e" + c.platform() + " §fmc=§e" + c.mcVersion() + " §fside=§e" + c.side().name());
-                            ctx.reply("§6[PML] §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                            ctx.reply("§6§lPML §8» §fplatform=§b" + c.platform() + " §fmc=§b" + c.mcVersion() + " §fside=§b" + c.side().name());
+                            ctx.reply("§6§lPML §8» §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
                                     + " §fcommands=§e" + commands.commands().size());
-                            ctx.reply("§6[PML] §fcapabilities: bytecodeTransform=§e" + c.capabilities().bytecodeTransform()
-                                    + " §fregionScheduler=§e" + c.capabilities().regionScheduler()
-                                    + " §fclientRendering=§e" + c.capabilities().clientRendering());
+                            ctx.reply("§6§lPML §8» §fcapabilities: §7bytecodeTransform=§e" + c.capabilities().bytecodeTransform()
+                                    + " §7regionScheduler=§e" + c.capabilities().regionScheduler()
+                                    + " §7clientRendering=§e" + c.capabilities().clientRendering());
                             StringBuilder sv = new StringBuilder();
                             for (Class<?> t : c.services()) {
-                                if (sv.length() > 0) sv.append(", ");
+                                if (sv.length() > 0) sv.append("§8, §7");
                                 sv.append(t.getSimpleName());
                             }
-                            ctx.reply("§6[PML] §fservices (§e" + c.services().size() + "§f): §7" + (sv.length() == 0 ? "<none>" : sv.toString()));
-                            ctx.reply("§6[PML] §fmixin=§e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
+                            ctx.reply("§6§lPML §8» §fservices (§e" + c.services().size() + "§f): §7" + (sv.length() == 0 ? "<none>" : sv.toString()));
+                            ctx.reply("§6§lPML §8» §fmixin=§e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
                                     + " §feventBus=§e" + c.optionalService(EventBus.class).isPresent()
                                     + " §fscheduler=§e" + c.optionalService(Scheduler.class).isPresent());
                             if (c.optionalService(PermissionService.class).isPresent()) {
                                 PermissionService ps = c.service(PermissionService.class);
-                                ctx.reply("§6[PML] §fpermissions: §e" + ps.nodes().size());
+                                ctx.reply("§6§lPML §8» §fpermissions: §e" + ps.nodes().size());
                                 for (PermissionNode n : ps.nodes()) {
-                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " §7- §f" + n.description();
-                                    ctx.reply(" §7- §f" + n.node() + " §8(default=" + n.defaultValue() + ")" + desc);
+                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
+                                    ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
                                 }
                             }
                         })
@@ -232,14 +232,14 @@ public final class FoliaPmlLoaderAdapter {
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) {
-                                ctx.reply("§c[PML] loader not initialized");
+                                ctx.reply("§c§lPML §8» §floader not initialized");
                                 return;
                             }
                             try {
                                 loader.softReload();
-                                ctx.reply("§a[PML] §fSoft reload complete (" + loader.mods().size() + " mods)");
+                                ctx.reply("§a§lPML §8» §fSoft reload complete §7(" + loader.mods().size() + " mods)");
                             } catch (Throwable t) {
-                                ctx.reply("§c[PML] Reload failed: §f" + t);
+                                ctx.reply("§c§lPML §8» §fReload failed: §7" + t);
                             }
                         })
                         .build())
@@ -247,17 +247,17 @@ public final class FoliaPmlLoaderAdapter {
                         .description("List registered PML root commands")
                         .permission("pml.command")
                         .executes(ctx -> {
-                            ctx.reply("§6[PML] §fRegistered commands:");
+                            ctx.reply("§6§lPML §8» §fRegistered commands:");
                             for (CommandSpec spec : commands.commands()) {
-                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " §7- §f" + spec.description();
-                                ctx.reply(" §7- §e/" + spec.name() + desc);
+                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " §8- §7" + spec.description();
+                                ctx.reply(" §8• §e/" + spec.name() + desc);
                             }
                         })
                         .build())
                 .executes(ctx -> {
                     // default: show help-like summary
-                    ctx.reply("§6[PML] §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Доступно: §flist, info, status, reload, commands, help §8(+ подкоманды модов)");
+                    ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
+                    ctx.reply("§7Доступно: §flist§7, §finfo§7, §fstatus§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build());
     }
@@ -266,7 +266,7 @@ public final class FoliaPmlLoaderAdapter {
         if (!"pml".equalsIgnoreCase(command.getName())) return false;
         CommandService service = this.commandService;
         if (service == null) {
-            sender.sendMessage("[PML] command service not initialized");
+            sender.sendMessage("§c§lPML §8» §fcommand service not initialized");
             return true;
         }
         List<String> argList = args == null ? Collections.<String>emptyList() : Arrays.asList(args);

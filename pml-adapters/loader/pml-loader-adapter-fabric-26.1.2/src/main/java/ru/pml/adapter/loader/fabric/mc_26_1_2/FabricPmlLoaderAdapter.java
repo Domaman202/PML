@@ -158,10 +158,10 @@ public final class FabricPmlLoaderAdapter {
                         .permission("pml.command")
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
-                            if (loader == null) { ctx.reply("[PML] loader not initialized"); return; }
-                            ctx.reply("[PML] Loaded mods: " + loader.mods().size());
+                            if (loader == null) { ctx.reply("§c[PML] §floader not initialized"); return; }
+                            ctx.reply("§6§lPML §8» §fLoaded mods: §e" + loader.mods().size());
                             for (ModContainer c : loader.mods()) {
-                                ctx.reply(" - " + c.metadata().id() + " v" + c.metadata().version());
+                                ctx.reply(" §8• §a" + c.metadata().id() + " §7v" + c.metadata().version());
                             }
                         }).build())
                 .then(CommandSpec.builder("info")
@@ -169,11 +169,11 @@ public final class FabricPmlLoaderAdapter {
                         .permission("pml.command")
                         .executes(ctx -> {
                             PlatformContext c = this.context;
-                            ctx.reply("[PML] platform=" + (c == null ? "unknown" : c.platform())
-                                    + " mc=" + (c == null ? "unknown" : c.mcVersion())
-                                    + " side=" + (c == null ? "unknown" : c.side().name()));
-                            ctx.reply("[PML] mods=" + (modLoader == null ? 0 : modLoader.mods().size())
-                                    + " commands=" + commands.commands().size());
+                            ctx.reply("§6§lPML §8» §fplatform=§b" + (c == null ? "unknown" : c.platform())
+                                    + " §fmc=§b" + (c == null ? "unknown" : c.mcVersion())
+                                    + " §fside=§b" + (c == null ? "unknown" : c.side().name()));
+                            ctx.reply("§6§lPML §8» §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " §fcommands=§e" + commands.commands().size());
                         }).build())
                 .then(CommandSpec.builder("status")
                         .description("Show PML services and runtime status")
@@ -181,27 +181,27 @@ public final class FabricPmlLoaderAdapter {
                         .executes(ctx -> {
                             PlatformContext c = this.context;
                             if (c == null) { ctx.reply("[PML] context not initialized"); return; }
-                            ctx.reply("[PML] platform=" + c.platform() + " mc=" + c.mcVersion() + " side=" + c.side().name());
-                            ctx.reply("[PML] mods=" + (modLoader == null ? 0 : modLoader.mods().size())
-                                    + " commands=" + commands.commands().size());
-                            ctx.reply("[PML] capabilities: bytecodeTransform=" + c.capabilities().bytecodeTransform()
-                                    + " regionScheduler=" + c.capabilities().regionScheduler()
-                                    + " clientRendering=" + c.capabilities().clientRendering());
+                            ctx.reply("§6§lPML §8» §fplatform=§b" + c.platform() + " §fmc=§b" + c.mcVersion() + " §fside=§b" + c.side().name());
+                            ctx.reply("§6§lPML §8» §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " §fcommands=§e" + commands.commands().size());
+                            ctx.reply("§6§lPML §8» §fcapabilities: §7bytecodeTransform=§e" + c.capabilities().bytecodeTransform()
+                                    + " §7regionScheduler=§e" + c.capabilities().regionScheduler()
+                                    + " §7clientRendering=§e" + c.capabilities().clientRendering());
                             StringBuilder sv = new StringBuilder();
                             for (Class<?> t : c.services()) {
-                                if (sv.length() > 0) sv.append(", ");
+                                if (sv.length() > 0) sv.append("§8, §7");
                                 sv.append(t.getSimpleName());
                             }
-                            ctx.reply("[PML] services (" + c.services().size() + "): " + (sv.length() == 0 ? "<none>" : sv.toString()));
-                            ctx.reply("[PML] mixin=" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
-                                    + " eventBus=" + c.optionalService(EventBus.class).isPresent()
-                                    + " scheduler=" + c.optionalService(Scheduler.class).isPresent());
+                            ctx.reply("§6§lPML §8» §fservices (§e" + c.services().size() + "§f): §7" + (sv.length() == 0 ? "<none>" : sv.toString()));
+                            ctx.reply("§6§lPML §8» §fmixin=§e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
+                                    + " §feventBus=§e" + c.optionalService(EventBus.class).isPresent()
+                                    + " §fscheduler=§e" + c.optionalService(Scheduler.class).isPresent());
                             if (c.optionalService(PermissionService.class).isPresent()) {
                                 PermissionService ps = c.service(PermissionService.class);
-                                ctx.reply("[PML] permissions: " + ps.nodes().size());
+                                ctx.reply("§6§lPML §8» §fpermissions: §e" + ps.nodes().size());
                                 for (PermissionNode n : ps.nodes()) {
-                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " - " + n.description();
-                                    ctx.reply(" - " + n.node() + " (default=" + n.defaultValue() + ")" + desc);
+                                    String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
+                                    ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
                                 }
                             }
                         }).build())
@@ -210,27 +210,27 @@ public final class FabricPmlLoaderAdapter {
                         .permission("pml.command.reload")
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
-                            if (loader == null) { ctx.reply("[PML] loader not initialized"); return; }
+                            if (loader == null) { ctx.reply("§c[PML] §floader not initialized"); return; }
                             try {
                                 loader.softReload();
-                                ctx.reply("[PML] Soft reload complete (" + loader.mods().size() + " mods)");
+                                ctx.reply("§a§lPML §8» §fSoft reload complete §7(" + loader.mods().size() + " mods)");
                             } catch (Throwable t) {
-                                ctx.reply("[PML] Reload failed: " + t);
+                                ctx.reply("§c[PML] §fReload failed: §7" + t);
                             }
                         }).build())
                 .then(CommandSpec.builder("commands")
                         .description("List registered PML root commands")
                         .permission("pml.command")
                         .executes(ctx -> {
-                            ctx.reply("[PML] Registered commands:");
+                            ctx.reply("§6§lPML §8» §fRegistered commands:");
                             for (CommandSpec spec : commands.commands()) {
-                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " - " + spec.description();
-                                ctx.reply(" - /" + spec.name() + desc);
+                                String desc = spec.description() == null || spec.description().trim().isEmpty() ? "" : " §8- §7" + spec.description();
+                                ctx.reply(" §8• §e/" + spec.name() + desc);
                             }
                         }).build())
                 .executes(ctx -> {
-                    ctx.reply("[PML] Use /pml help for subcommands.");
-                    ctx.reply("Available: list, info, status, reload, commands, help (+ mod subcommands)");
+                    ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
+                    ctx.reply("§7Доступно: §flist§7, §finfo§7, §fstatus§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build());
     }

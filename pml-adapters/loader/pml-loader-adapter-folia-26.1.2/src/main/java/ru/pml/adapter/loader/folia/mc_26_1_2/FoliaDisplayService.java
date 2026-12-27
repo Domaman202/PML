@@ -71,10 +71,10 @@ final class FoliaDisplayService implements DisplayService {
     private static BarStyle toStyle(BossBarStyle s) {
         if (s == null) return BarStyle.SOLID;
         switch (s) {
-            case SEGMENTS_6: return BarStyle.SEGMENTED_6;
-            case SEGMENTS_10: return BarStyle.SEGMENTED_10;
-            case SEGMENTS_12: return BarStyle.SEGMENTED_12;
-            case SEGMENTS_20: return BarStyle.SEGMENTED_20;
+            case SEGMENTED_6: return BarStyle.SEGMENTED_6;
+            case SEGMENTED_10: return BarStyle.SEGMENTED_10;
+            case SEGMENTED_12: return BarStyle.SEGMENTED_12;
+            case SEGMENTED_20: return BarStyle.SEGMENTED_20;
             case SOLID:
             default: return BarStyle.SOLID;
         }

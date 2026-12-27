@@ -54,6 +54,7 @@ public final class FoliaPmlLoaderAdapter {
     private FoliaSchedulerBridge scheduler;
     private FoliaSchedulerService schedulerService;
     private CommandService commandService;
+    private FoliaNetworkService networkService;
     private PermissionService permissionService;
 
     public void onEnable(JavaPlugin plugin) {
@@ -123,7 +124,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(CommandService.class, commandService)
                 .service(ServerService.class, new FoliaServerService())
                 .service(DisplayService.class, new FoliaDisplayService())
-                .service(NetworkService.class, new FoliaNetworkService())
+                .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
@@ -508,6 +509,11 @@ public final class FoliaPmlLoaderAdapter {
     }
 
     public void onDisable() {
+        FoliaNetworkService ns = this.networkService;
+        if (ns != null) {
+            try { ns.shutdown(); } catch (Throwable ignored) {}
+            this.networkService = null;
+        }
         FoliaSchedulerBridge scheduler = this.scheduler;
         if (scheduler != null) {
             try {

@@ -35,17 +35,60 @@ final class FabricDisplayService implements DisplayService {
 
     @Override
     public void setSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
-        // Minimal fallback: real scoreboard sidebar can be added later; keep safe no-crash behavior.
         ServerPlayer p = player(player);
-        p.sendSystemMessage(FabricTexts.toMinecraft(sidebar.title()));
-        for (Text line : sidebar.lines()) {
-            p.sendSystemMessage(FabricTexts.toMinecraft(line == null ? Text.empty() : line));
+        try {
+            net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
+            net.minecraft.world.scores.Objective obj = sb.addObjective(
+                    "pmlsb",
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    FabricTexts.toMinecraft(sidebar.title() == null ? Text.empty() : sidebar.title()),
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                    true,
+                    null
+            );
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(obj, 0));
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(net.minecraft.world.scores.DisplaySlot.SIDEBAR, obj));
+
+            int score = sidebar.lines().size();
+            java.util.Set<String> used = new java.util.HashSet<String>();
+            for (Text line : sidebar.lines()) {
+                String entry = line == null ? "" : line.toPlain();
+                if (entry.length() > 40) entry = entry.substring(0, 40);
+                if (entry.isEmpty()) entry = " ";
+                while (!used.add(entry)) entry = entry + "§r";
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetScorePacket(
+                        entry,
+                        "pmlsb",
+                        score--,
+                        java.util.Optional.of(FabricTexts.toMinecraft(line == null ? Text.empty() : line)),
+                        java.util.Optional.empty()
+                ));
+            }
+        } catch (Throwable t) {
+            // Fallback to safe visible output instead of breaking command flow.
+            p.sendSystemMessage(FabricTexts.toMinecraft(sidebar.title() == null ? Text.empty() : sidebar.title()));
+            for (Text line : sidebar.lines()) {
+                p.sendSystemMessage(FabricTexts.toMinecraft(line == null ? Text.empty() : line));
+            }
         }
     }
 
     @Override
     public void removeSidebar(@NotNull PlayerAudience player) {
-        // no-op (fallback implementation)
+        ServerPlayer p = player(player);
+        try {
+            net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
+            net.minecraft.world.scores.Objective obj = sb.addObjective(
+                    "pmlsb",
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    net.minecraft.network.chat.Component.empty(),
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                    true,
+                    null
+            );
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(obj, 1));
+        } catch (Throwable ignored) {
+        }
     }
 
     private static ServerPlayer player(PlayerAudience player) {

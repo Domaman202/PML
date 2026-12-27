@@ -64,6 +64,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable FabricSchedulerService schedulerService;
     private volatile @Nullable CommandService commandService;
     private volatile @Nullable net.minecraft.server.MinecraftServer mcServer;
+    private volatile @Nullable FabricNetworkService networkService;
 
     /**
      * @return текущий адаптер (может быть {@code null} до инициализации)
@@ -121,7 +122,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(CommandService.class, commandService)
                 .service(ServerService.class, new FabricServerService(() -> this.mcServer))
                 .service(DisplayService.class, new FabricDisplayService())
-                .service(NetworkService.class, new FabricNetworkService())
+                .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
@@ -161,6 +162,9 @@ public final class FabricPmlLoaderAdapter {
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.mcServer = server;
+            if (networkService != null) {
+                try { networkService.initServerSide(); } catch (Throwable t) { log.warn("[PML] Network init failed: " + t); }
+            }
             try {
                 eventBus.post(new ServerEvents.Ready(ctx));
             } catch (Throwable t) {

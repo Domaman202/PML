@@ -60,7 +60,9 @@ public final class ReflectiveMixinService implements MixinService {
 
     @Override
     public @NotNull String mapClassName(@NotNull String universalName) {
-        return universalName;
+        // Minimal mapping hook: explicit overrides via -Dpml.mixin.map.<universal>=<runtime>
+        String mapped = System.getProperty("pml.mixin.map." + universalName);
+        return (mapped == null || mapped.trim().isEmpty()) ? universalName : mapped.trim();
     }
 
     @Override
@@ -74,6 +76,7 @@ public final class ReflectiveMixinService implements MixinService {
         if (generatedDir == null) {
             throw new IllegalStateException("Cannot create generated mixin config directory");
         }
+        ensureEarlyPhase(spec);
         try {
             String mixinClass = spec.mixinClass();
             String pkg = packageOf(mixinClass);
@@ -95,26 +98,58 @@ public final class ReflectiveMixinService implements MixinService {
         }
     }
 
+    private static void ensureEarlyPhase(@NotNull MixinSpec spec) {
+        try {
+            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
+            Method getCurrent = envClass.getMethod("getCurrentEnvironment");
+            Object env = getCurrent.invoke(null);
+            if (env == null) return;
+            Method getPhase = env.getClass().getMethod("getPhase");
+            Object phase = getPhase.invoke(env);
+            if (phase == null) return;
+            String name = String.valueOf(phase);
+            // PML standalone agent moves to DEFAULT after registration; configs registered at DEFAULT/MOD may be too late.
+            if ("DEFAULT".equals(name) || "MOD".equals(name)) {
+                throw new IllegalStateException("MixinSpec registration is too late (phase=" + name + "): " + spec.id() +
+                        ". Register during PREINIT/INIT before PML enters DEFAULT.");
+            }
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Throwable ignored) {
+            // If phase API differs, don't block registration.
+        }
+    }
+
     private static void writeConfig(File configFile, String pkg, String simpleMixinClass, MixinSpec spec) throws Exception {
         String compat = optionOrDefault(spec, "compatibilityLevel", "JAVA_8");
-        String required = optionOrDefault(spec, "required", "true");
+        String required = optionOrDefault(spec, "required", spec.required() ? "true" : "false");
         String refmap = spec.options().get("refmap");
+        String minVersion = spec.options().get("minVersion");
+        String priority = optionOrDefault(spec, "priority", String.valueOf(spec.priority()));
+        String defaultRequire = optionOrDefault(spec, "defaultRequire", "1");
         // Mixin config: package + class names relative to package.
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
         sb.append("  \"required\": ").append(required).append(",\n");
+        if (minVersion != null && !minVersion.trim().isEmpty()) {
+            sb.append("  \"minVersion\": \"").append(escapeJson(minVersion.trim())).append("\",\n");
+        }
         sb.append("  \"package\": \"").append(escapeJson(pkg)).append("\",\n");
         sb.append("  \"compatibilityLevel\": \"").append(escapeJson(compat)).append("\",\n");
+        sb.append("  \"priority\": ").append(priority).append(",\n");
         if (refmap != null && !refmap.trim().isEmpty()) {
             sb.append("  \"refmap\": \"").append(escapeJson(refmap)).append("\",\n");
         }
         sb.append("  \"mixins\": [\"").append(escapeJson(simpleMixinClass)).append("\"],\n");
         sb.append("  \"client\": [],\n");
-        sb.append("  \"injectors\": { \"defaultRequire\": 1 }\n");
+        sb.append("  \"server\": [],\n");
+        sb.append("  \"injectors\": { \"defaultRequire\": ").append(defaultRequire).append(" }\n");
         sb.append("}\n");
         try (Writer w = new OutputStreamWriter(new FileOutputStream(configFile), StandardCharsets.UTF_8)) {
             w.write(sb.toString());
         }
+        // target/remap are carried by the mixin annotation itself; spec.targetClass() is validated/mapped metadata.
+        // remap option is exposed via spec.remap()/options for generators that emit mixin source/config variants.
     }
 
     private static String optionOrDefault(MixinSpec spec, String key, String def) {

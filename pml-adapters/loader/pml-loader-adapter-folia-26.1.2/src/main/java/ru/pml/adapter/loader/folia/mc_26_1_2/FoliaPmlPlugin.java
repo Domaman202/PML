@@ -1,5 +1,7 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -17,5 +19,10 @@ public final class FoliaPmlPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         adapter.onDisable();
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        return adapter.onCommand(sender, command, label, args);
     }
 }

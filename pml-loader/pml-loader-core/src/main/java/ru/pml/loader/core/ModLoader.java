@@ -280,8 +280,11 @@ public final class ModLoader {
     }
 
     private void shutdownMods(List<ModContainer> snapshot) {
-        for (ModContainer container : snapshot) {
-            for (UniversalMod mod : container.mods()) {
+        // Deterministic disable/shutdown order: reverse of resolved start order.
+        for (int i = snapshot.size() - 1; i >= 0; i--) {
+            ModContainer container = snapshot.get(i);
+            for (int j = container.mods().size() - 1; j >= 0; j--) {
+                UniversalMod mod = container.mods().get(j);
                 try {
                     mod.onShutdown();
                 } catch (Throwable t) {

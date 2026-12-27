@@ -15,12 +15,18 @@ public final class MixinSpec {
     private final @NotNull Identifier id;
     private final @NotNull String targetClass;
     private final @NotNull String mixinClass;
+    private final int priority;
+    private final boolean required;
+    private final @NotNull Boolean remap;
     private final @NotNull Map<String, String> options;
 
     private MixinSpec(Builder b) {
         this.id = b.id;
         this.targetClass = b.targetClass;
         this.mixinClass = b.mixinClass;
+        this.priority = b.priority;
+        this.required = b.required;
+        this.remap = b.remap;
         this.options = Collections.unmodifiableMap(new LinkedHashMap<String, String>(b.options));
     }
 
@@ -37,6 +43,21 @@ public final class MixinSpec {
     /** @return класс mixin (не {@code null}) */
     public @NotNull String mixinClass() {
         return mixinClass;
+    }
+
+    /** @return приоритет mixin (по умолчанию 1000) */
+    public int priority() {
+        return priority;
+    }
+
+    /** @return обязателен ли mixin */
+    public boolean required() {
+        return required;
+    }
+
+    /** @return remap-флаг для генерации/применения */
+    public @NotNull Boolean remap() {
+        return remap;
     }
 
     /** @return опции (не {@code null}, immutable) */
@@ -59,6 +80,9 @@ public final class MixinSpec {
         private final Identifier id;
         private String targetClass;
         private String mixinClass;
+        private int priority = 1000;
+        private boolean required = true;
+        private Boolean remap = Boolean.TRUE;
         private final Map<String, String> options = new LinkedHashMap<String, String>();
 
         private Builder(@NotNull Identifier id) {
@@ -77,6 +101,24 @@ public final class MixinSpec {
         /** @param className класс mixin @return этот builder */
         public @NotNull Builder mixin(@NotNull String className) {
             this.mixinClass = className;
+            return this;
+        }
+
+        /** @param priority приоритет @return этот builder */
+        public @NotNull Builder priority(int priority) {
+            this.priority = priority;
+            return this;
+        }
+
+        /** @param required обязателен ли mixin @return этот builder */
+        public @NotNull Builder required(boolean required) {
+            this.required = required;
+            return this;
+        }
+
+        /** @param remap remap-флаг @return этот builder */
+        public @NotNull Builder remap(boolean remap) {
+            this.remap = Boolean.valueOf(remap);
             return this;
         }
 

@@ -1,5 +1,7 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.mixin.v1.MixinService;
@@ -21,10 +23,14 @@ import java.util.List;
 
 /**
  * Minimal PML loader adapter for Folia/Paper 26.1.2.
+ *
+ * <p>Provides basic PML bootstrap, mod discovery/load lifecycle, mixin
+ * bootstrap hook and minimal Folia service/command bridges.</p>
  */
 public final class FoliaPmlLoaderAdapter {
 
     private ModLoader modLoader;
+    private PlatformContext context;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -62,6 +68,7 @@ public final class FoliaPmlLoaderAdapter {
         };
 
         MixinService mixinService = new ReflectiveMixinService();
+        FoliaSchedulerBridge scheduler = new FoliaSchedulerBridge(plugin);
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -77,8 +84,10 @@ public final class FoliaPmlLoaderAdapter {
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
                 .service(MixinService.class, mixinService)
+                .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
+        this.context = ctx;
 
         log.info("[PML] Folia loader adapter bootstrap (platform=folia, mc=26.1.2, side=SERVER)");
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
@@ -99,10 +108,44 @@ public final class FoliaPmlLoaderAdapter {
             loader.loadAll(mods);
             loader.start();
             log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
+            log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region)");
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
         }
+    }
+
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!"pml".equalsIgnoreCase(command.getName())) return false;
+        String sub = args.length > 0 ? args[0].toLowerCase() : "list";
+        if ("list".equals(sub)) {
+            ModLoader loader = this.modLoader;
+            if (loader == null) {
+                sender.sendMessage("[PML] loader not initialized");
+                return true;
+            }
+            sender.sendMessage("[PML] mods=" + loader.mods().size());
+            for (ModContainer c : loader.mods()) {
+                sender.sendMessage(" - " + c.metadata().id() + " v" + c.metadata().version());
+            }
+            return true;
+        }
+        if ("reload".equals(sub)) {
+            ModLoader loader = this.modLoader;
+            if (loader == null) {
+                sender.sendMessage("[PML] loader not initialized");
+                return true;
+            }
+            try {
+                loader.softReload();
+                sender.sendMessage("[PML] soft reload complete (" + loader.mods().size() + " mods)");
+            } catch (Throwable t) {
+                sender.sendMessage("[PML] reload failed: " + t);
+            }
+            return true;
+        }
+        sender.sendMessage("[PML] usage: /pml [list|reload]");
+        return true;
     }
 
     private static void tryInitMixinAgent(Logger log) {

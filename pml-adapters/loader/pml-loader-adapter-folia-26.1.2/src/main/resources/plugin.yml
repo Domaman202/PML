@@ -6,3 +6,11 @@ folia-supported: true
 load: STARTUP
 description: PML loader adapter for Folia/Paper
 authors: [PML]
+commands:
+  pml:
+    description: PML loader status/management
+    usage: /pml [list|reload]
+    permission: pml.command
+permissions:
+  pml.command:
+    default: op

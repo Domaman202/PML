@@ -208,8 +208,9 @@ public final class FabricPmlLoaderAdapter {
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods (all or one mod)")
                         .permission("pml.command.reload")
-                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id").suggests(c -> {
+                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id or 'all'").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
+                            out.add("all");
                             ModLoader l = this.modLoader;
                             if (l != null) {
                                 for (ModContainer mc : l.mods()) out.add(mc.metadata().id());
@@ -221,15 +222,27 @@ public final class FabricPmlLoaderAdapter {
                             if (loader == null) { ctx.reply("§c§lPML §8» §floader not initialized"); return; }
                             String modId = ctx.arg(0, null);
                             try {
-                                if (modId == null || modId.trim().isEmpty()) {
+                                if (modId == null || modId.trim().isEmpty() || "all".equalsIgnoreCase(modId.trim())) {
                                     loader.softReload();
+                                    StringBuilder ids = new StringBuilder();
+                                    for (ModContainer mc : loader.mods()) {
+                                        if (ids.length() > 0) ids.append("§8, §e");
+                                        ids.append(mc.metadata().id());
+                                    }
                                     ctx.reply("§a§lPML §8» §fSoft reload complete §7(" + loader.mods().size() + " mods)");
+                                    if (ids.length() > 0) ctx.reply("§7Reloaded: §e" + ids);
                                 } else {
-                                    boolean ok = loader.softReload(modId.trim());
+                                    String id = modId.trim();
+                                    boolean ok = loader.softReload(id);
                                     if (ok) {
-                                        ctx.reply("§a§lPML §8» §fReloaded mod §e" + modId.trim());
+                                        String ver = "";
+                                        for (ModContainer mc : loader.mods()) {
+                                            if (id.equals(mc.metadata().id())) { ver = " §7v" + mc.metadata().version(); break; }
+                                        }
+                                        ctx.reply("§a§lPML §8» §fReloaded mod §e" + id + ver);
                                     } else {
-                                        ctx.reply("§c§lPML §8» §fMod not found: §e" + modId.trim());
+                                        ctx.reply("§c§lPML §8» §fMod not found: §e" + id);
+                                        ctx.reply("§7Use §f/pml list §7to see loaded mod ids.");
                                     }
                                 }
                             } catch (Throwable t) {

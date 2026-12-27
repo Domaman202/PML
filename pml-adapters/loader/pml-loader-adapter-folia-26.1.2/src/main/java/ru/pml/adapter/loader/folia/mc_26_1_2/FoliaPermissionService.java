@@ -3,7 +3,7 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 import org.bukkit.command.CommandSender;
 import org.bukkit.permissions.Permission;
 import org.jetbrains.annotations.NotNull;
-import PermissionDecision;
+import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;

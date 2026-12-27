@@ -6,7 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
-import PermissionDecision;
+import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;

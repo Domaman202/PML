@@ -276,7 +276,6 @@ public final class FoliaPmlLoaderAdapter {
                         })
                         .build())
                 .then(CommandSpec.builder("permissions")
-                        .aliases("perms")
                         .description("List registered permission nodes")
                         .permission("pml.command")
                         .arg(ru.pml.api.command.v1.CommandArg.optional("filter").description("Node filter").suggests(c -> {

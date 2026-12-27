@@ -160,6 +160,16 @@ public final class FabricPmlLoaderAdapter {
             }
         });
 
+        try {
+            net.fabricmc.api.EnvType envType = net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType();
+            if (networkService != null) {
+                if (envType == net.fabricmc.api.EnvType.SERVER) networkService.initServerSide();
+                else networkService.initClientSide();
+            }
+        } catch (Throwable t) {
+            log.warn("[PML] Network init skipped: " + t);
+        }
+
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.mcServer = server;
             if (networkService != null) {

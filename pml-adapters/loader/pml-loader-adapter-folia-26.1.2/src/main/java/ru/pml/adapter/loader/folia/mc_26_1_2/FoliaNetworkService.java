@@ -9,78 +9,109 @@ import ru.pml.api.network.v1.NetworkSide;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
 
-import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
+/**
+ * Folia/Bukkit transport for PML networking.
+ *
+ * <p>Wire-compatible with Fabric adapter: single channel {@code pml:net} and payload
+ * format [UTF channelId][int length][bytes payload].</p>
+ */
 final class FoliaNetworkService extends SimpleNetworkService implements PluginMessageListener {
+    static final String WIRE_CHANNEL = "pml:net";
+
     private final Plugin plugin;
-    private final Set<String> registered = ConcurrentHashMap.newKeySet();
+    private volatile boolean initialized;
 
     FoliaNetworkService(Plugin plugin) {
         this.plugin = plugin;
+        ensureInitialized();
     }
 
-    private String wireChannel(String channelId) {
-        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
-        String c = channelId.trim();
-        // Bukkit plugin channels must be namespaced (minecraft:brand style). Keep if already namespaced.
-        if (c.indexOf(':') >= 0) return c.toLowerCase(Locale.ROOT);
-        String safe = c.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_./-]", "_");
-        return "pml:" + safe;
+    private synchronized void ensureInitialized() {
+        if (initialized) return;
+        Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, WIRE_CHANNEL);
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, WIRE_CHANNEL, this);
+        initialized = true;
     }
 
-    private void ensureRegistered(String wire) {
-        if (registered.add(wire)) {
-            Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, wire);
-            Bukkit.getMessenger().registerIncomingPluginChannel(plugin, wire, this);
+    static byte[] encode(String channelId, byte[] payload) {
+        try {
+            byte[] ch = channelId.getBytes(StandardCharsets.UTF_8);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(baos);
+            out.writeInt(ch.length);
+            out.write(ch);
+            out.writeInt(payload.length);
+            out.write(payload);
+            out.flush();
+            return baos.toByteArray();
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to encode PML network payload", e);
         }
     }
 
-    @Override
-    public void register(@NotNull String channelId, @NotNull ru.pml.api.network.v1.NetworkHandler handler) {
-        String wire = wireChannel(channelId);
-        ensureRegistered(wire);
-        super.register(channelId, handler);
-        super.register(wire, handler); // accept incoming on wire name too
+    static Decoded decode(byte[] message) {
+        try {
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(message));
+            int chLen = in.readInt();
+            if (chLen < 0 || chLen > 32767) throw new IOException("Bad channel length: " + chLen);
+            byte[] ch = new byte[chLen];
+            in.readFully(ch);
+            int len = in.readInt();
+            if (len < 0) throw new IOException("Negative payload length: " + len);
+            byte[] payload = new byte[len];
+            in.readFully(payload);
+            return new Decoded(new String(ch, StandardCharsets.UTF_8), payload);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to decode PML network payload", e);
+        }
     }
 
     @Override
     public void sendToPlayer(@NotNull Object playerHandle, @NotNull String channelId, byte @NotNull [] payload) {
         if (!(playerHandle instanceof Player)) throw new IllegalArgumentException("Expected Bukkit Player handle");
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        Player p = (Player) playerHandle;
-        String wire = wireChannel(channelId);
-        ensureRegistered(wire);
-        p.sendPluginMessage(plugin, wire, payload);
+        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+        ensureInitialized();
+        ((Player) playerHandle).sendPluginMessage(plugin, WIRE_CHANNEL, encode(channelId, payload));
     }
 
     @Override
     public void broadcast(@NotNull String channelId, byte @NotNull [] payload) {
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        String wire = wireChannel(channelId);
-        ensureRegistered(wire);
+        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+        ensureInitialized();
+        byte[] wire = encode(channelId, payload);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendPluginMessage(plugin, wire, payload);
+            p.sendPluginMessage(plugin, WIRE_CHANNEL, wire);
         }
     }
 
     @Override
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
-        // Dispatch under both wire and logical name when possible.
-        dispatchIncoming(new SimpleNetworkMessage(channel, message, player, player.getName(), player.getUniqueId(), NetworkSide.SERVER));
-        // also try without pml: prefix
-        if (channel.startsWith("pml:")) {
-            String logical = channel.substring(4);
-            dispatchIncoming(new SimpleNetworkMessage(logical, message, player, player.getName(), player.getUniqueId(), NetworkSide.SERVER));
-        }
+        if (!WIRE_CHANNEL.equals(channel)) return;
+        Decoded decoded = decode(message);
+        dispatchIncoming(new SimpleNetworkMessage(decoded.channel, decoded.payload, player, player.getName(), player.getUniqueId(), NetworkSide.SERVER));
     }
 
     void shutdown() {
-        for (String wire : registered) {
-            try { Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, wire); } catch (Throwable ignored) {}
-            try { Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, wire, this); } catch (Throwable ignored) {}
+        try { Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, WIRE_CHANNEL); } catch (Throwable ignored) {}
+        try { Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, WIRE_CHANNEL, this); } catch (Throwable ignored) {}
+        initialized = false;
+    }
+
+    static final class Decoded {
+        final String channel;
+        final byte[] payload;
+        Decoded(String channel, byte[] payload) {
+            this.channel = channel;
+            this.payload = payload;
         }
-        registered.clear();
     }
 }

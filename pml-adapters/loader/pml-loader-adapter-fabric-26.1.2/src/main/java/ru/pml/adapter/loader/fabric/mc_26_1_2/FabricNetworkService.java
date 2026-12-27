@@ -17,33 +17,43 @@ import java.util.function.Supplier;
 final class FabricNetworkService extends SimpleNetworkService {
     private final Supplier<net.minecraft.server.MinecraftServer> server;
 
-    static final CustomPacketPayload.Type<PmlNetPayload> TYPE = new CustomPacketPayload.Type<PmlNetPayload>(Identifier.fromNamespaceAndPath("pml", "net"));
+    // Wire-compatible with Folia adapter: single channel pml:net and payload
+    // [int channelUtf8Len][channelUtf8Bytes][int payloadLen][payloadBytes]
+    static final CustomPacketPayload.Type<PmlNetPayload> TYPE =
+            new CustomPacketPayload.Type<PmlNetPayload>(Identifier.fromNamespaceAndPath("pml", "net"));
     static final StreamCodec<RegistryFriendlyByteBuf, PmlNetPayload> CODEC = StreamCodec.of(
             (buf, payload) -> {
-                buf.writeUtf(payload.channel());
-                buf.writeByteArray(payload.data());
+                byte[] ch = payload.channel().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] data = payload.data();
+                buf.writeInt(ch.length);
+                buf.writeBytes(ch);
+                buf.writeInt(data.length);
+                buf.writeBytes(data);
             },
-            buf -> new PmlNetPayload(buf.readUtf(32767), buf.readByteArray())
+            buf -> {
+                int chLen = buf.readInt();
+                if (chLen < 0 || chLen > 32767) throw new IllegalArgumentException("Bad channel length: " + chLen);
+                byte[] ch = new byte[chLen];
+                buf.readBytes(ch);
+                int dataLen = buf.readInt();
+                if (dataLen < 0) throw new IllegalArgumentException("Bad payload length: " + dataLen);
+                byte[] data = new byte[dataLen];
+                buf.readBytes(data);
+                return new PmlNetPayload(new String(ch, java.nio.charset.StandardCharsets.UTF_8), data);
+            }
     );
 
-    private volatile boolean initialized;
+    private volatile boolean serverInitialized;
+    private volatile boolean clientInitialized;
 
     FabricNetworkService(Supplier<net.minecraft.server.MinecraftServer> server) {
         this.server = server;
     }
 
     synchronized void initServerSide() {
-        if (initialized) return;
-        initialized = true;
-        try {
-            PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);
-        } catch (Throwable ignored) {
-            // may already be registered
-        }
-        try {
-            PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
-        } catch (Throwable ignored) {
-        }
+        if (serverInitialized) return;
+        serverInitialized = true;
+        registerPayloadTypes();
         ServerPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
             final ServerPlayer player = context.player();
             final String channel = payload.channel();
@@ -52,16 +62,30 @@ final class FabricNetworkService extends SimpleNetworkService {
         });
     }
 
+    synchronized void initClientSide() {
+        if (clientInitialized) return;
+        clientInitialized = true;
+        registerPayloadTypes();
+        ClientNet.init(this);
+    }
+
+    private static synchronized void registerPayloadTypes() {
+        try { PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC); } catch (Throwable ignored) {}
+        try { PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC); } catch (Throwable ignored) {}
+    }
+
     @Override
     public void sendToPlayer(@NotNull Object playerHandle, @NotNull String channelId, byte @NotNull [] payload) {
         if (!(playerHandle instanceof ServerPlayer)) throw new IllegalArgumentException("Expected ServerPlayer handle");
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
+        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
         ServerPlayNetworking.send((ServerPlayer) playerHandle, new PmlNetPayload(channelId, payload.clone()));
     }
 
     @Override
     public void broadcast(@NotNull String channelId, byte @NotNull [] payload) {
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
+        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
         net.minecraft.server.MinecraftServer s = server.get();
         if (s == null) throw new IllegalStateException("Server is not available yet");
         PmlNetPayload p = new PmlNetPayload(channelId, payload.clone());
@@ -70,10 +94,36 @@ final class FabricNetworkService extends SimpleNetworkService {
         }
     }
 
+    @Override
+    public void sendToServer(@NotNull String channelId, byte @NotNull [] payload) {
+        if (payload == null) throw new IllegalArgumentException("payload must not be null");
+        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+        ClientNet.sendToServer(new PmlNetPayload(channelId, payload.clone()));
+    }
+
     public record PmlNetPayload(String channel, byte[] data) implements CustomPacketPayload {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return TYPE;
+        }
+    }
+
+    /**
+     * Isolated client-only networking calls to avoid loading client classes on dedicated server.
+     */
+    private static final class ClientNet {
+        private ClientNet() {}
+
+        static void init(final FabricNetworkService service) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
+                final String channel = payload.channel();
+                final byte[] data = payload.data();
+                context.client().execute(() -> service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT)));
+            });
+        }
+
+        static void sendToServer(PmlNetPayload payload) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(payload);
         }
     }
 }

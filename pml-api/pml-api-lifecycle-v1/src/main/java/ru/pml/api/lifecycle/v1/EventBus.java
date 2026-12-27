@@ -27,6 +27,31 @@ public interface EventBus {
         listen(type, EventPriority.NORMAL, listener);
     }
 
+    /**
+     * Регистрирует слушателя и возвращает handle для отписки.
+     *
+     * <p>Реализация по умолчанию делегирует в {@link #listen(Class, EventPriority, Listener)}
+     * и использует {@link #unlisten(Class, Listener)} при отписке.</p>
+     */
+    @AnyThread
+    default <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
+        listen(type, priority, listener);
+        return new Subscription() {
+            @Override
+            public void unsubscribe() {
+                unlisten(type, listener);
+            }
+        };
+    }
+
+    /**
+     * Регистрирует слушателя с приоритетом {@link EventPriority#NORMAL} и возвращает handle для отписки.
+     */
+    @AnyThread
+    default <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull Listener<T> listener) {
+        return subscribe(type, EventPriority.NORMAL, listener);
+    }
+
     /** Удаляет ранее зарегистрированного слушателя для точного типа события. Аргументы null игнорируются. */
     <T extends Event> void unlisten(@NotNull Class<T> type, @NotNull Listener<T> listener);
 

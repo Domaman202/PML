@@ -5,6 +5,7 @@ import ru.pml.api.lifecycle.v1.CancellableEvent;
 import ru.pml.api.lifecycle.v1.Event;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.EventPriority;
+import ru.pml.api.lifecycle.v1.Subscription;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,22 +23,52 @@ public final class SimpleEventBus implements EventBus {
     /** {@inheritDoc} */
     @Override
     public <T extends Event> void listen(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
+        subscribe(type, priority, listener);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
         if (type == null) throw new IllegalArgumentException("type must not be null");
         if (priority == null) throw new IllegalArgumentException("priority must not be null");
         if (listener == null) throw new IllegalArgumentException("listener must not be null");
+        final Entry entry = new Entry(priority, listener);
         synchronized (lock) {
             List<Entry> bucket = listeners.get(type);
             if (bucket == null) {
                 bucket = new ArrayList<Entry>();
                 listeners.put(type, bucket);
             }
-            bucket.add(new Entry(priority, listener));
+            bucket.add(entry);
             Collections.sort(bucket, new Comparator<Entry>() {
                 public int compare(Entry a, Entry b) {
                     return Integer.compare(a.priority.order(), b.priority.order());
                 }
             });
         }
+        return new Subscription() {
+            private volatile boolean active = true;
+
+            @Override
+            public void unsubscribe() {
+                if (!active) {
+                    return;
+                }
+                synchronized (lock) {
+                    if (!active) {
+                        return;
+                    }
+                    active = false;
+                    List<Entry> bucket = listeners.get(type);
+                    if (bucket != null) {
+                        bucket.remove(entry);
+                        if (bucket.isEmpty()) {
+                            listeners.remove(type);
+                        }
+                    }
+                }
+            }
+        };
     }
 
     /** {@inheritDoc} */
@@ -53,6 +84,9 @@ public final class SimpleEventBus implements EventBus {
                     if (bucket.get(i).listener == listener) {
                         bucket.remove(i);
                     }
+                }
+                if (bucket.isEmpty()) {
+                    listeners.remove(type);
                 }
             }
         }

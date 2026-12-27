@@ -6,8 +6,10 @@ import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Простой конфиг без привязки к формату платформы. */
 @Stable
@@ -57,6 +59,15 @@ public interface ConfigFactory {
             }
         }
         return config;
+    }
+
+    /**
+     * Возвращает имена известных конфигов (если реализация поддерживает перечисление).
+     *
+     * @return набор имён конфигов
+     */
+    default @NotNull Set<String> names() {
+        return Collections.emptySet();
     }
 
     /** Интерфейс конфигурации. */
@@ -136,6 +147,33 @@ public interface ConfigFactory {
         /** Возвращает копию всех значений (если поддерживается реализацией). */
         default @NotNull java.util.Map<String, String> values() {
             return java.util.Collections.emptyMap();
+        }
+
+        /**
+         * Возвращает набор ключей, присутствующих в конфиге.
+         *
+         * @return набор ключей
+         */
+        default @NotNull Set<String> keys() {
+            return values().keySet();
+        }
+
+        /**
+         * Возвращает логическое имя конфига.
+         *
+         * @return имя конфига или пустая строка, если неизвестно
+         */
+        default @NotNull String name() {
+            return "";
+        }
+
+        /**
+         * Возвращает путь к файлу/источнику конфига в строковом виде (если применимо).
+         *
+         * @return путь или {@code null}, если источник не файловый/неизвестен
+         */
+        default @Nullable String path() {
+            return null;
         }
     }
 }

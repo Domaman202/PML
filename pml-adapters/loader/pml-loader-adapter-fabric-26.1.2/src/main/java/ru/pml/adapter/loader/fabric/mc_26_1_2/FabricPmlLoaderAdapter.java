@@ -12,6 +12,7 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
@@ -79,10 +80,10 @@ public final class FabricPmlLoaderAdapter {
 
         EventBus eventBus = new SimpleEventBus();
         FabricSchedulerService schedulerService = new FabricSchedulerService();
-        CommandService commandService = new SimpleCommandService();
         PermissionService permissionService = new FabricPermissionService();
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
+        CommandService commandService = new PermissionRegisteringCommandService(new SimpleCommandService(), permissionService);
         this.schedulerService = schedulerService;
         this.commandService = commandService;
 
@@ -158,7 +159,7 @@ public final class FabricPmlLoaderAdapter {
                         .aliases("list")
                         .description("List loaded PML mods or show mod details")
                         .permission("pml.command")
-                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id").suggests(c -> {
+                        .arg(ru.pml.api.command.v1.CommandArg.word("modId").optional().description("Mod id").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             ModLoader l = this.modLoader;
                             if (l != null) {
@@ -169,7 +170,7 @@ public final class FabricPmlLoaderAdapter {
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) { ctx.reply("§c§lPML §8» §floader not initialized"); return; }
-                            String modId = ctx.arg(0, null);
+                            String modId = ctx.getString("modId", null);
                             if (modId == null || modId.trim().isEmpty()) {
                                 ctx.reply("§6§lPML §8» §fLoaded mods: §e" + loader.mods().size());
                                 for (ModContainer c : loader.mods()) {
@@ -216,7 +217,8 @@ public final class FabricPmlLoaderAdapter {
                             ctx.reply("§7Services (§e" + c.services().size() + "§7): §f" + (sv.length() == 0 ? "<none>" : sv.toString()));
                             ctx.reply("§7Mixin: §e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
                                     + " §7EventBus: §e" + c.optionalService(EventBus.class).isPresent()
-                                    + " §7Scheduler: §e" + c.optionalService(Scheduler.class).isPresent());
+                                    + " §7Scheduler: §e" + c.optionalService(Scheduler.class).isPresent()
+                                    + " §7Config: §e" + (c.optionalService(ConfigFactory.class).isPresent() ? c.service(ConfigFactory.class).names().size() : 0));
                             if (c.optionalService(PermissionService.class).isPresent()) {
                                 PermissionService ps = c.service(PermissionService.class);
                                 ctx.reply("§6§lPML §8» §fpermissions: §e" + ps.nodes().size());
@@ -230,16 +232,34 @@ public final class FabricPmlLoaderAdapter {
                 .then(CommandSpec.builder("config")
                         .description("View/reload PML config files")
                         .permission("pml.command")
-                        .then(CommandSpec.builder("view")
-                                .description("View config values")
-                                .arg(ru.pml.api.command.v1.CommandArg.optional("name").description("Config name"))
+                        .then(CommandSpec.builder("list")
+                                .description("List config files")
                                 .executes(ctx -> {
                                     PlatformContext c = this.context;
                                     if (c == null || !c.optionalService(ConfigFactory.class).isPresent()) {
                                         ctx.reply("§c§lPML §8» §fConfigFactory unavailable");
                                         return;
                                     }
-                                    String name = ctx.arg(0, null);
+                                    java.util.Set<String> names = c.service(ConfigFactory.class).names();
+                                    ctx.reply("§6§lPML §8» §fConfigs: §e" + names.size());
+                                    for (String n : names) ctx.reply(" §8• §b" + n);
+                                    if (names.isEmpty()) ctx.reply(" §8• §7(no .properties configs found)");
+                                }).build())
+                        .then(CommandSpec.builder("view")
+                                .description("View config values")
+                                .arg(ru.pml.api.command.v1.CommandArg.word("name").description("Config name").suggests(c -> {
+                                    java.util.List<String> out = new java.util.ArrayList<String>();
+                                    PlatformContext pc = this.context;
+                                    if (pc != null && pc.optionalService(ConfigFactory.class).isPresent()) out.addAll(pc.service(ConfigFactory.class).names());
+                                    return out;
+                                }))
+                                .executes(ctx -> {
+                                    PlatformContext c = this.context;
+                                    if (c == null || !c.optionalService(ConfigFactory.class).isPresent()) {
+                                        ctx.reply("§c§lPML §8» §fConfigFactory unavailable");
+                                        return;
+                                    }
+                                    String name = ctx.getString("name", null);
                                     if (name == null || name.trim().isEmpty()) {
                                         ctx.reply("§c§lPML §8» §fUsage: /pml config view <name>");
                                         return;
@@ -259,14 +279,19 @@ public final class FabricPmlLoaderAdapter {
                         .then(CommandSpec.builder("reload")
                                 .description("Reload config from disk")
                                 .permission("pml.command.reload")
-                                .arg(ru.pml.api.command.v1.CommandArg.optional("name").description("Config name"))
+                                .arg(ru.pml.api.command.v1.CommandArg.word("name").description("Config name").suggests(c -> {
+                                    java.util.List<String> out = new java.util.ArrayList<String>();
+                                    PlatformContext pc = this.context;
+                                    if (pc != null && pc.optionalService(ConfigFactory.class).isPresent()) out.addAll(pc.service(ConfigFactory.class).names());
+                                    return out;
+                                }))
                                 .executes(ctx -> {
                                     PlatformContext c = this.context;
                                     if (c == null || !c.optionalService(ConfigFactory.class).isPresent()) {
                                         ctx.reply("§c§lPML §8» §fConfigFactory unavailable");
                                         return;
                                     }
-                                    String name = ctx.arg(0, null);
+                                    String name = ctx.getString("name", null);
                                     if (name == null || name.trim().isEmpty()) {
                                         ctx.reply("§c§lPML §8» §fUsage: /pml config reload <name>");
                                         return;
@@ -280,13 +305,13 @@ public final class FabricPmlLoaderAdapter {
                                     }
                                 }).build())
                         .executes(ctx -> {
-                            ctx.reply("§6§lPML §8» §fUsage: /pml config <view|reload> <name>");
+                            ctx.reply("§6§lPML §8» §fUsage: /pml config <list|view|reload> <name>");
                         })
                         .build())
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods (all or one mod)")
                         .permission("pml.command.reload")
-                        .arg(ru.pml.api.command.v1.CommandArg.optional("modId").description("Mod id or 'all'").suggests(c -> {
+                        .arg(ru.pml.api.command.v1.CommandArg.word("modId").optional().description("Mod id or 'all'").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             out.add("all");
                             ModLoader l = this.modLoader;
@@ -298,7 +323,7 @@ public final class FabricPmlLoaderAdapter {
                         .executes(ctx -> {
                             ModLoader loader = this.modLoader;
                             if (loader == null) { ctx.reply("§c§lPML §8» §floader not initialized"); return; }
-                            String modId = ctx.arg(0, null);
+                            String modId = ctx.getString("modId", null);
                             try {
                                 if (modId == null || modId.trim().isEmpty() || "all".equalsIgnoreCase(modId.trim())) {
                                     loader.softReload();
@@ -340,7 +365,7 @@ public final class FabricPmlLoaderAdapter {
                 .then(CommandSpec.builder("permissions")
                         .description("List registered permission nodes")
                         .permission("pml.command")
-                        .arg(ru.pml.api.command.v1.CommandArg.optional("filter").description("Node filter").suggests(c -> {
+                        .arg(ru.pml.api.command.v1.CommandArg.word("filter").optional().description("Node filter").suggests(c -> {
                             java.util.List<String> out = new java.util.ArrayList<String>();
                             PlatformContext pc = this.context;
                             if (pc != null && pc.optionalService(PermissionService.class).isPresent()) {
@@ -354,7 +379,7 @@ public final class FabricPmlLoaderAdapter {
                                 ctx.reply("§c§lPML §8» §fPermissionService unavailable");
                                 return;
                             }
-                            String filter = ctx.arg(0, null);
+                            String filter = ctx.getString("filter", null);
                             PermissionService ps = c.service(PermissionService.class);
                             int shown = 0;
                             ctx.reply("§6§lPML §8» §fPermission nodes:");
@@ -365,15 +390,16 @@ public final class FabricPmlLoaderAdapter {
                                     if (!nn.contains(f)) continue;
                                 }
                                 String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                                String res = ps.resolveInfo(ctx.sender(), n.node(), n.defaultValue());
-                                ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8, §7" + res + "§8)" + desc);
+                                ru.pml.api.permission.v1.PermissionDecision d = ps.resolve(ctx.sender(), n.node(), n.defaultValue());
+                                String res = (d.allowed() ? "§aallowed" : "§cdenied") + "§7/" + d.source() + "/default=" + d.defaultValue();
+                                ctx.reply(" §8• §d" + n.node() + " §8(" + res + "§8)" + desc);
                                 shown++;
                             }
                             if (shown == 0) ctx.reply(" §8• §7(no matches)");
                         }).build())
                 .executes(ctx -> {
                     ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fpermissions§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
+                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fpermissions§7, §fconfig§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build());
     }
@@ -408,6 +434,34 @@ public final class FabricPmlLoaderAdapter {
                 scheduler.shutdown();
                 this.schedulerService = null;
             }
+        }
+    }
+
+    private static final class PermissionRegisteringCommandService implements CommandService {
+        private final CommandService delegate;
+        private final PermissionService permissions;
+
+        private PermissionRegisteringCommandService(CommandService delegate, PermissionService permissions) {
+            this.delegate = delegate;
+            this.permissions = permissions;
+        }
+
+        @Override public void register(CommandSpec command) { registerPermissions(command); delegate.register(command); }
+        @Override public boolean unregister(String name) { return delegate.unregister(name); }
+        @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
+        @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
+        @Override public boolean dispatch(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public java.util.List<String> suggest(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+
+        private void registerPermissions(CommandSpec spec) {
+            if (spec == null || permissions == null) return;
+            String node = spec.permission();
+            if (node != null && !node.trim().isEmpty()) {
+                PermissionDefault def = "pml.command.reload".equals(node) ? PermissionDefault.OP : PermissionDefault.TRUE;
+                String desc = spec.description() == null ? "" : spec.description();
+                permissions.register(new PermissionNode(node, def, desc));
+            }
+            for (CommandSpec child : spec.children()) registerPermissions(child);
         }
     }
 }

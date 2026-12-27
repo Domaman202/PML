@@ -1,6 +1,7 @@
 package ru.pml.core.permission.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
@@ -38,5 +39,16 @@ public final class DefaultPermissionService implements PermissionService {
     @Override
     public @NotNull Collection<PermissionNode> nodes() {
         return registry.nodes();
+    }
+
+    @Override
+    public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        return check(subject, node, defaultValue) ? "allowed (fallback-default)" : "denied (fallback-default)";
+    }
+
+    @Override
+    public @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        boolean allowed = check(subject, node, defaultValue);
+        return new PermissionDecision(allowed, allowed ? "fallback-default" : "fallback-default", defaultValue, node);
     }
 }

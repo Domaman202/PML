@@ -3,7 +3,10 @@ package ru.pml.api.command.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Контекст выполнения команды.
@@ -38,8 +41,204 @@ public interface CommandContext {
         return v != null ? v : fallback;
     }
 
+    /**
+     * Возвращает распарсенные именованные аргументы (имя -&gt; значение).
+     * Реализация по умолчанию возвращает пустую карту для обратной совместимости.
+     */
+    default @NotNull Map<String, Object> parsed() {
+        return Collections.emptyMap();
+    }
+
+    /** @return распарсенное значение по имени или {@code null} */
+    default @Nullable Object get(@NotNull String name) {
+        if (name == null) return null;
+        return parsed().get(name);
+    }
+
+    /** @return распарсенное значение по индексу или {@code null} (если контекст не хранит позиционные значения) */
+    default @Nullable Object get(int index) {
+        return arg(index);
+    }
+
+    /** @return строковое значение аргумента по индексу или {@code null} */
+    default @Nullable String getString(int index) {
+        Object v = get(index);
+        if (v != null) return String.valueOf(v);
+        return arg(index);
+    }
+
+    /** @return строковое значение аргумента по индексу или значение по умолчанию */
+    default @NotNull String getString(int index, @NotNull String fallback) {
+        String v = getString(index);
+        return v != null ? v : fallback;
+    }
+
+    /** @return строковое значение именованного аргумента или {@code null} */
+    default @Nullable String getString(@NotNull String name) {
+        Object v = get(name);
+        return v == null ? null : String.valueOf(v);
+    }
+
+    /** @return строковое значение именованного аргумента или значение по умолчанию */
+    default @NotNull String getString(@NotNull String name, @NotNull String fallback) {
+        String v = getString(name);
+        return v != null ? v : fallback;
+    }
+
+    /** @return целое значение аргумента по индексу */
+    default int getInt(int index) {
+        Object v = get(index);
+        if (v instanceof Number) return ((Number) v).intValue();
+        String raw = arg(index);
+        if (raw == null) throw new IllegalArgumentException("Аргумент с индексом " + index + " отсутствует");
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Аргумент с индексом " + index + " должен быть целым числом (int): '" + raw + "'");
+        }
+    }
+
+    /** @return целое значение аргумента по индексу или значение по умолчанию */
+    default int getInt(int index, int fallback) {
+        Object v = get(index);
+        if (v instanceof Number) return ((Number) v).intValue();
+        String raw = arg(index);
+        if (raw == null) return fallback;
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /** @return целое значение именованного аргумента */
+    default int getInt(@NotNull String name) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).intValue();
+        if (v == null) throw new IllegalArgumentException("Аргумент '" + name + "' отсутствует");
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Аргумент '" + name + "' должен быть целым числом (int): '" + v + "'");
+        }
+    }
+
+    /** @return целое значение именованного аргумента или значение по умолчанию */
+    default int getInt(@NotNull String name, int fallback) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).intValue();
+        if (v == null) return fallback;
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /** @return long-значение аргумента по индексу */
+    default long getLong(int index) {
+        Object v = get(index);
+        if (v instanceof Number) return ((Number) v).longValue();
+        String raw = arg(index);
+        if (raw == null) throw new IllegalArgumentException("Аргумент с индексом " + index + " отсутствует");
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Аргумент с индексом " + index + " должен быть целым числом (long): '" + raw + "'");
+        }
+    }
+
+    /** @return long-значение аргумента по индексу или значение по умолчанию */
+    default long getLong(int index, long fallback) {
+        Object v = get(index);
+        if (v instanceof Number) return ((Number) v).longValue();
+        String raw = arg(index);
+        if (raw == null) return fallback;
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /** @return long-значение именованного аргумента */
+    default long getLong(@NotNull String name) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).longValue();
+        if (v == null) throw new IllegalArgumentException("Аргумент '" + name + "' отсутствует");
+        try {
+            return Long.parseLong(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Аргумент '" + name + "' должен быть целым числом (long): '" + v + "'");
+        }
+    }
+
+    /** @return long-значение именованного аргумента или значение по умолчанию */
+    default long getLong(@NotNull String name, long fallback) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).longValue();
+        if (v == null) return fallback;
+        try {
+            return Long.parseLong(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /** @return логическое значение аргумента по индексу */
+    default boolean getBool(int index) {
+        Object v = get(index);
+        if (v instanceof Boolean) return (Boolean) v;
+        String raw = arg(index);
+        if (raw == null) throw new IllegalArgumentException("Аргумент с индексом " + index + " отсутствует");
+        Boolean parsed = parseBool(raw);
+        if (parsed == null) throw new IllegalArgumentException("Аргумент с индексом " + index + " должен быть true/false: '" + raw + "'");
+        return parsed;
+    }
+
+    /** @return логическое значение аргумента по индексу или значение по умолчанию */
+    default boolean getBool(int index, boolean fallback) {
+        Object v = get(index);
+        if (v instanceof Boolean) return (Boolean) v;
+        String raw = arg(index);
+        if (raw == null) return fallback;
+        Boolean parsed = parseBool(raw);
+        return parsed == null ? fallback : parsed;
+    }
+
+    /** @return логическое значение именованного аргумента */
+    default boolean getBool(@NotNull String name) {
+        Object v = get(name);
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v == null) throw new IllegalArgumentException("Аргумент '" + name + "' отсутствует");
+        Boolean parsed = parseBool(String.valueOf(v));
+        if (parsed == null) throw new IllegalArgumentException("Аргумент '" + name + "' должен быть true/false: '" + v + "'");
+        return parsed;
+    }
+
+    /** @return логическое значение именованного аргумента или значение по умолчанию */
+    default boolean getBool(@NotNull String name, boolean fallback) {
+        Object v = get(name);
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v == null) return fallback;
+        Boolean parsed = parseBool(String.valueOf(v));
+        return parsed == null ? fallback : parsed;
+    }
+
     /** Отправляет сообщение отправителю. */
     default void reply(@NotNull String message) {
         sender().sendMessage(message);
+    }
+
+    /**
+     * Парсит булево значение из строки.
+     * @return {@code Boolean} или {@code null}, если значение не распознано
+     */
+    static @Nullable Boolean parseBool(@Nullable String raw) {
+        if (raw == null) return null;
+        String v = raw.trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(v) || "1".equals(v) || "yes".equals(v) || "on".equals(v)) return Boolean.TRUE;
+        if ("false".equals(v) || "0".equals(v) || "no".equals(v) || "off".equals(v)) return Boolean.FALSE;
+        return null;
     }
 }

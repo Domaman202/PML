@@ -1,6 +1,7 @@
 package ru.pml.api.permission.v1;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Stable;
 
@@ -33,6 +34,18 @@ public interface PermissionService {
     }
 
     /**
+     * Удобная регистрация метаданных permission-ноды.
+     *
+     * @param node         имя ноды
+     * @param def          значение по умолчанию
+     * @param description  описание ноды (может быть {@code null})
+     */
+    @AnyThread
+    default void register(@NotNull String node, @NotNull PermissionDefault def, @Nullable String description) {
+        register(PermissionNode.of(node, def, description));
+    }
+
+    /**
      * Зарегистрированные метаданные permission-нод.
      */
     @AnyThread
@@ -46,5 +59,23 @@ public interface PermissionService {
     @AnyThread
     default @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         return check(subject, node, defaultValue) ? "allowed (default)" : "denied (default)";
+    }
+
+    /**
+     * Выполняет проверку права и возвращает структурированный результат.
+     *
+     * <p>Реализация по умолчанию строит результат поверх {@link #check(Object, String, PermissionDefault)}
+     * и {@link #resolveInfo(Object, String, PermissionDefault)}.</p>
+     *
+     * @param subject      субъект проверки
+     * @param node         permission-нода
+     * @param defaultValue значение по умолчанию
+     * @return структурированное решение
+     */
+    @AnyThread
+    default @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        boolean allowed = check(subject, node, defaultValue);
+        String source = resolveInfo(subject, node, defaultValue);
+        return new PermissionDecision(allowed, source, defaultValue, node);
     }
 }

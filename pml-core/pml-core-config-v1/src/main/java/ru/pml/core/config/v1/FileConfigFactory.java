@@ -10,7 +10,11 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Properties;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /** Реализация ConfigFactory из модуля pml-impl-config-v1. */
 public final class FileConfigFactory implements ConfigFactory {
@@ -35,6 +39,27 @@ public final class FileConfigFactory implements ConfigFactory {
         return new FileConfig(name);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public @NotNull Set<String> names() {
+        if (!Files.isDirectory(dir)) {
+            return Collections.emptySet();
+        }
+        Set<String> out = new LinkedHashSet<String>();
+        try (Stream<Path> stream = Files.list(dir)) {
+            stream.filter(Files::isRegularFile)
+                    .map(path -> path.getFileName() == null ? null : path.getFileName().toString())
+                    .filter(name -> name != null && name.endsWith(".properties"))
+                    .map(name -> name.substring(0, name.length() - ".properties".length()))
+                    .filter(name -> !name.trim().isEmpty())
+                    .sorted()
+                    .forEach(out::add);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return Collections.unmodifiableSet(out);
+    }
+
     private static String safeName(String name) {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Config name is required");
@@ -49,11 +74,13 @@ public final class FileConfigFactory implements ConfigFactory {
     /** Методы синхронизированы: @AnyThread, а save пишет в один файл. */
     private final class FileConfig implements Config {
 
+        private final String name;
         private final Path file;
         private final Properties props = new Properties();
 
         FileConfig(String name) {
             String n = safeName(name);
+            this.name = n;
             this.file = dir.resolve(n + ".properties").normalize();
             Path base = dir.normalize();
             if (!this.file.startsWith(base)) {
@@ -145,10 +172,25 @@ public final class FileConfigFactory implements ConfigFactory {
         @Override
         public synchronized @NotNull java.util.Map<String, String> values() {
             java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
-            for (String name : props.stringPropertyNames()) {
-                out.put(name, props.getProperty(name));
+            for (String keyName : props.stringPropertyNames()) {
+                out.put(keyName, props.getProperty(keyName));
             }
             return java.util.Collections.unmodifiableMap(out);
+        }
+
+        @Override
+        public synchronized @NotNull Set<String> keys() {
+            return Collections.unmodifiableSet(new LinkedHashSet<String>(props.stringPropertyNames()));
+        }
+
+        @Override
+        public @NotNull String name() {
+            return name;
+        }
+
+        @Override
+        public @NotNull String path() {
+            return file.toString();
         }
     }
 }

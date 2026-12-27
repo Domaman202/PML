@@ -147,18 +147,14 @@ public final class SimpleCommandService implements CommandService {
             return true;
         }
 
-        // Basic required-arg validation
-        int required = 0;
-        for (CommandArg arg : target.args()) {
-            if (arg.isRequired()) required++;
-        }
-        if (tail.size() < required) {
-            sender.sendMessage("§cНедостаточно аргументов.");
+        ParseArgsResult parsed = parseArgs(target.args(), tail);
+        if (parsed.error != null) {
+            sender.sendMessage("§c" + parsed.error);
             sender.sendMessage("§7Использование: §f" + target.usage(joinPath(label, match.path)));
             return true;
         }
 
-        CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail);
+        CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail, parsed.parsedByName, parsed.parsedByIndex);
         try {
             target.handler().execute(ctx);
         } catch (Exception e) {
@@ -207,10 +203,10 @@ public final class SimpleCommandService implements CommandService {
 
         // Suggest args for the target command if user is in its arg area (or it has no children matching)
         if (target.handler() != null && hasPermission(sender, target.permission())) {
-            int argIndex = remaining.size(); // completing this index
+            int argIndex = resolveArgIndex(target.args(), remaining.size());
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
-                CommandContext ctx = new SimpleCommandContext(sender, label, match.path, appendToken(remaining, prefix));
+                CommandContext ctx = new SimpleCommandContext(sender, label, match.path, appendToken(remaining, prefix), Collections.<String, Object>emptyMap(), Collections.<Integer, Object>emptyMap());
                 for (String s : arg.suggest(ctx)) addIfStarts(out, s, prefix);
             } else if (argIndex == 0 && target.args().isEmpty() && !target.children().isEmpty()) {
                 // nothing
@@ -222,6 +218,21 @@ public final class SimpleCommandService implements CommandService {
 
         // Fallback: if resolving consumed into a child but remaining has tokens beyond args, no suggestions.
         return new ArrayList<String>(out);
+    }
+
+    /**
+     * Определяет индекс аргумента спецификации для текущей позиции автодополнения.
+     * Для greedy-аргумента всегда возвращается его индекс.
+     */
+    private static int resolveArgIndex(List<CommandArg> specArgs, int tokenIndex) {
+        if (specArgs == null || specArgs.isEmpty()) return tokenIndex;
+        for (int i = 0; i < specArgs.size(); i++) {
+            CommandArg a = specArgs.get(i);
+            if (a != null && a.isGreedy()) {
+                if (tokenIndex >= i) return i;
+            }
+        }
+        return tokenIndex;
     }
 
     private List<String> suggestRoots(CommandSender sender, String prefix) {
@@ -280,6 +291,72 @@ public final class SimpleCommandService implements CommandService {
         return m;
     }
 
+    private static ParseArgsResult parseArgs(List<CommandArg> specArgs, List<String> tail) {
+        Map<String, Object> byName = new LinkedHashMap<String, Object>();
+        Map<Integer, Object> byIndex = new LinkedHashMap<Integer, Object>();
+
+        if (specArgs == null || specArgs.isEmpty()) {
+            return ParseArgsResult.ok(byName, byIndex);
+        }
+
+        int tokenIndex = 0;
+        for (int i = 0; i < specArgs.size(); i++) {
+            CommandArg spec = specArgs.get(i);
+            if (spec == null) continue;
+
+            if (spec.isGreedy()) {
+                if (tokenIndex >= tail.size()) {
+                    if (spec.isRequired()) {
+                        return ParseArgsResult.fail("Недостаточно аргументов: отсутствует аргумент '" + spec.name() + "'.");
+                    }
+                    break;
+                }
+                String joined = joinTokens(tail, tokenIndex);
+                CommandArg.ParseResult pr = spec.parse(joined);
+                if (!pr.isSuccess()) {
+                    return ParseArgsResult.fail(typeError(spec, joined, pr.error()));
+                }
+                byName.put(spec.name(), pr.value());
+                byIndex.put(i, pr.value());
+                tokenIndex = tail.size();
+                break;
+            }
+
+            if (tokenIndex >= tail.size()) {
+                if (spec.isRequired()) {
+                    return ParseArgsResult.fail("Недостаточно аргументов: отсутствует аргумент '" + spec.name() + "'.");
+                }
+                continue;
+            }
+
+            String raw = tail.get(tokenIndex++);
+            CommandArg.ParseResult pr = spec.parse(raw);
+            if (!pr.isSuccess()) {
+                return ParseArgsResult.fail(typeError(spec, raw, pr.error()));
+            }
+            byName.put(spec.name(), pr.value());
+            byIndex.put(i, pr.value());
+        }
+
+        // Лишние хвостовые токены сохраняются в raw args контекста (обратная совместимость).
+        return ParseArgsResult.ok(byName, byIndex);
+    }
+
+    private static String typeError(CommandArg spec, String raw, String detail) {
+        String expected = spec.type() == null ? "значение" : spec.type().displayName();
+        String reason = (detail == null || detail.trim().isEmpty()) ? ("ожидалось " + expected) : detail;
+        return "Неверный аргумент '" + spec.name() + "': '" + raw + "' (" + reason + ").";
+    }
+
+    private static String joinTokens(List<String> tokens, int start) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < tokens.size(); i++) {
+            if (i > start) sb.append(' ');
+            sb.append(tokens.get(i));
+        }
+        return sb.toString();
+    }
+
     private Match resolve(CommandSpec root, List<String> args) {
         CommandSpec current = root;
         List<String> path = new ArrayList<String>();
@@ -319,8 +396,9 @@ public final class SimpleCommandService implements CommandService {
         if (!cmd.args().isEmpty()) {
             sender.sendMessage("§7Аргументы:");
             for (CommandArg arg : cmd.args()) {
+                String type = arg.type() == null ? "" : " §8[" + arg.type().displayName() + "]";
                 String desc = arg.description() == null || arg.description().trim().isEmpty() ? "" : " §7- §f" + arg.description();
-                sender.sendMessage("  §e" + arg.usageToken() + desc);
+                sender.sendMessage("  §e" + arg.usageToken() + type + desc);
             }
         }
         if (!cmd.children().isEmpty()) {
@@ -373,14 +451,37 @@ public final class SimpleCommandService implements CommandService {
         }
     }
 
+    private static final class ParseArgsResult {
+        final Map<String, Object> parsedByName;
+        final Map<Integer, Object> parsedByIndex;
+        final String error;
+
+        private ParseArgsResult(Map<String, Object> parsedByName, Map<Integer, Object> parsedByIndex, String error) {
+            this.parsedByName = parsedByName;
+            this.parsedByIndex = parsedByIndex;
+            this.error = error;
+        }
+
+        static ParseArgsResult ok(Map<String, Object> byName, Map<Integer, Object> byIndex) {
+            return new ParseArgsResult(byName, byIndex, null);
+        }
+
+        static ParseArgsResult fail(String error) {
+            return new ParseArgsResult(Collections.<String, Object>emptyMap(), Collections.<Integer, Object>emptyMap(), error);
+        }
+    }
+
     private static final class SimpleCommandContext implements CommandContext {
         private final CommandSender sender;
         private final String label;
         private final List<String> path;
         private final List<String> args;
         private final String rawArgs;
+        private final Map<String, Object> parsedByName;
+        private final Map<Integer, Object> parsedByIndex;
 
-        private SimpleCommandContext(CommandSender sender, String label, List<String> path, List<String> args) {
+        private SimpleCommandContext(CommandSender sender, String label, List<String> path, List<String> args,
+                                     Map<String, Object> parsedByName, Map<Integer, Object> parsedByIndex) {
             this.sender = sender;
             this.label = label;
             this.path = Collections.unmodifiableList(new ArrayList<String>(path));
@@ -391,6 +492,8 @@ public final class SimpleCommandService implements CommandService {
                 sb.append(args.get(i));
             }
             this.rawArgs = sb.toString();
+            this.parsedByName = parsedByName == null ? Collections.<String, Object>emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<String, Object>(parsedByName));
+            this.parsedByIndex = parsedByIndex == null ? Collections.<Integer, Object>emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<Integer, Object>(parsedByIndex));
         }
 
         @Override public @NotNull CommandSender sender() { return sender; }
@@ -398,5 +501,14 @@ public final class SimpleCommandService implements CommandService {
         @Override public @NotNull List<String> path() { return path; }
         @Override public @NotNull List<String> args() { return args; }
         @Override public @NotNull String rawArgs() { return rawArgs; }
+        @Override public @NotNull Map<String, Object> parsed() { return parsedByName; }
+
+        @Override
+        public Object get(int index) {
+            if (parsedByIndex.containsKey(Integer.valueOf(index))) {
+                return parsedByIndex.get(Integer.valueOf(index));
+            }
+            return CommandContext.super.get(index);
+        }
     }
 }

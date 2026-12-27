@@ -42,7 +42,10 @@ public final class ExampleMod implements UniversalMod {
             CommandSpec hello = CommandSpec.builder("hello")
                     .description("Example PML mod subcommand")
                     .permission("pml.example.hello")
-                    .arg(CommandArg.optional("name").description("Name to greet").suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
+                    .arg(CommandArg.word("name")
+                            .optional()
+                            .description("Name to greet")
+                            .suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
                     .executes(c -> {
                         PermissionService perms = ctx.optionalService(PermissionService.class).orElse(null);
                         Object subject = c.sender().nativeHandle() != null ? c.sender().nativeHandle() : c.sender();
@@ -52,7 +55,7 @@ public final class ExampleMod implements UniversalMod {
                             c.reply("§c[ExampleMod] §fNo permission: §epml.example.hello");
                             return;
                         }
-                        String name = c.arg(0, c.sender().name());
+                        String name = c.getString("name", c.sender().name());
                         c.reply("§a§lExampleMod §8» §fHello, §b" + name + "§f!");
                         c.reply("§7platform=§f" + ctx.platform() + " §7side=§f" + ctx.side().name());
                     })

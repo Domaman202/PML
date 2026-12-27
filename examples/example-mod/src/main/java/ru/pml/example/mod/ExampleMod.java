@@ -2,15 +2,24 @@ package ru.pml.example.mod;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.command.v1.CommandArg;
-import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.command.v1.CommandCooldowns;
 import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.display.v1.BossBar;
+import ru.pml.api.display.v1.BossBarColor;
+import ru.pml.api.display.v1.BossBarStyle;
+import ru.pml.api.display.v1.DisplayService;
+import ru.pml.api.display.v1.Sidebar;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.PlayerEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
+import ru.pml.api.network.v1.NetworkService;
+import ru.pml.api.network.v1.Payloads;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
 import ru.pml.api.text.v1.TextColor;
@@ -22,6 +31,9 @@ import ru.pml.loader.api.UniversalMod;
  * Минимальный пример мода для PML.
  */
 public final class ExampleMod implements UniversalMod {
+
+    private final CommandCooldowns helloCooldowns = new CommandCooldowns();
+    private volatile BossBar helloBossBar;
 
     /**
      * Создаёт пример мода.
@@ -44,9 +56,47 @@ public final class ExampleMod implements UniversalMod {
         });
         bus.listen(PlayerEvents.Join.class, event -> {
             Logger.of(ctx).info("[ExampleMod] player joined: " + event.playerName() + " (" + event.playerId() + ")");
+            ctx.optionalService(ServerService.class).ifPresent(server -> {
+                server.player(event.playerId()).ifPresent(p -> {
+                    if (!(p instanceof PlayerAudience)) return;
+                    PlayerAudience pa = (PlayerAudience) p;
+                    pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
+                    pa.sendTitle(Text.literal("PML").color(TextColor.GREEN).bold(), Text.literal("Hello " + event.playerName()).color(TextColor.WHITE), 5, 40, 5);
+                    pa.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
+                    ctx.optionalService(DisplayService.class).ifPresent(display -> {
+                        try {
+                            display.setTabList(pa, Text.literal("PML Server").color(TextColor.AQUA).bold(), Text.literal("example-mod loaded").color(TextColor.GRAY));
+                            display.setSidebar(pa, Sidebar.builder()
+                                    .title(Text.literal("PML").color(TextColor.GREEN).bold())
+                                    .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(event.playerName()).color(TextColor.WHITE)))
+                                    .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
+                                    .build());
+                            BossBar bar = helloBossBar;
+                            if (bar == null) {
+                                bar = display.createBossBar(Text.literal("PML Ready").color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
+                                helloBossBar = bar;
+                            }
+                            bar.setProgress(1.0f);
+                            bar.addViewer(pa);
+                        } catch (Throwable t) {
+                            log.warn("[ExampleMod] display demo failed: " + t);
+                        }
+                    });
+                });
+            });
         });
         bus.listen(CommandEvents.Dispatch.class, event -> {
             Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());
+        });
+
+        // Network demo: register channel handler.
+        ctx.optionalService(NetworkService.class).ifPresent(net -> {
+            try {
+                net.register("pml:ping", msg -> Logger.of(ctx).info("[ExampleMod] net ping from " + msg.senderName().orElse("unknown")
+                        + " payload=" + Payloads.utf8(msg.payload())));
+            } catch (Throwable t) {
+                log.warn("[ExampleMod] network demo register failed: " + t);
+            }
         });
 
         // Пример регистрации permission-ноды и команды.
@@ -64,6 +114,13 @@ public final class ExampleMod implements UniversalMod {
                             .suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
                     .arg(CommandArg.choice("mode", java.util.Arrays.asList("plain", "fancy")).optional().description("Greeting style"))
                     .executes(c -> {
+                        String cdKey = "hello:" + c.sender().name();
+                        long rem = helloCooldowns.remainingMillis(cdKey);
+                        if (rem > 0) {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Cooldown " + rem + "ms").color(TextColor.WHITE)));
+                            return;
+                        }
+                        helloCooldowns.set(cdKey, 1000);
                         PermissionService perms = ctx.optionalService(PermissionService.class).orElse(null);
                         Object subject = c.sender().nativeHandle() != null ? c.sender().nativeHandle() : c.sender();
                         boolean allowed = perms == null
@@ -88,10 +145,33 @@ public final class ExampleMod implements UniversalMod {
                                 .append(Text.literal(ctx.platform()).color(TextColor.WHITE))
                                 .append(Text.literal(" side=").color(TextColor.GRAY))
                                 .append(Text.literal(ctx.side().name()).color(TextColor.WHITE)));
+
                         ctx.optionalService(ServerService.class).ifPresent(server -> {
                             server.broadcast(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                     .append(Text.literal(name).color(TextColor.AQUA))
                                     .append(Text.literal(" was greeted (online=" + server.onlineCount() + ")").color(TextColor.GRAY)));
+                            server.player(c.sender().name()).ifPresent(p -> {
+                                if (p instanceof PlayerAudience) {
+                                    PlayerAudience pa = (PlayerAudience) p;
+                                    pa.sendActionBar(Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
+                                    ctx.optionalService(DisplayService.class).ifPresent(display -> {
+                                        try {
+                                            display.setSidebar(pa, Sidebar.builder()
+                                                    .title(Text.literal("PML").color(TextColor.GREEN).bold())
+                                                    .line(Text.literal("Hello: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
+                                                    .line(Text.literal("Mode: ").color(TextColor.GRAY).append(Text.literal(mode).color(TextColor.WHITE)))
+                                                    .build());
+                                        } catch (Throwable ignored) {}
+                                    });
+                                    ctx.optionalService(NetworkService.class).ifPresent(net -> {
+                                        try {
+                                            net.sendToPlayer(pa.handle(), "pml:ping", Payloads.utf8("hello:" + name));
+                                        } catch (Throwable t) {
+                                            log.warn("[ExampleMod] network send demo failed: " + t);
+                                        }
+                                    });
+                                }
+                            });
                         });
                     })
                     .build();

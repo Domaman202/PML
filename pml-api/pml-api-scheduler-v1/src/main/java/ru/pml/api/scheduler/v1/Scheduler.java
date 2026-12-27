@@ -52,6 +52,30 @@ public interface Scheduler {
     void runGlobal(@NotNull Runnable task);
 
     /**
+     * Выполняет задачу в глобальном/платформенном игровом потоке и возвращает
+     * отменяемый дескриптор. Если задача уже поставлена в очередь, фактическая отмена
+     * выполнения может быть невозможна, но дескриптор пометит задачу как отменённую
+     * и обёртка не выполнит её.
+     *
+     * @param task задача для выполнения (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask submitGlobal(@NotNull Runnable task) {
+        final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable r = java.util.Objects.requireNonNull(task, "task");
+        runGlobal(new Runnable() {
+            @Override
+            public void run() {
+                if (!cancelled.get()) {
+                    r.run();
+                }
+            }
+        });
+        return new CancelFlagScheduledTask(cancelled);
+    }
+
+    /**
      * Планирует отложенную задачу в глобальном/платформенном игровом потоке.
      *
      * @param delayTicks задержка в тиках
@@ -60,6 +84,18 @@ public interface Scheduler {
      */
     @AnyThread
     @NotNull ScheduledTask runGlobalLater(long delayTicks, @NotNull Runnable task);
+
+    /**
+     * Алиас для {@link #runGlobalLater(long, Runnable)}.
+     *
+     * @param delayTicks задержка в тиках
+     * @param task задача для выполнения (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runLater(long delayTicks, @NotNull Runnable task) {
+        return runGlobalLater(delayTicks, task);
+    }
 
     /**
      * Планирует повторяющуюся задачу в глобальном/платформенном игровом потоке.
@@ -73,12 +109,48 @@ public interface Scheduler {
     @NotNull ScheduledTask runGlobalRepeating(long initialDelayTicks, long periodTicks, @NotNull Runnable task);
 
     /**
+     * Алиас для {@link #runGlobalRepeating(long, long, Runnable)}.
+     *
+     * @param initialDelayTicks начальная задержка в тиках
+     * @param periodTicks период повторения в тиках
+     * @param task задача для выполнения (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runRepeating(long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        return runGlobalRepeating(initialDelayTicks, periodTicks, task);
+    }
+
+    /**
      * Выполняет задачу асинхронно.
      *
      * @param task задача для выполнения (не должна быть {@code null})
      */
     @AnyThread
     void runAsync(@NotNull Runnable task);
+
+    /**
+     * Выполняет задачу асинхронно и возвращает отменяемый дескриптор. Если задача уже
+     * поставлена в очередь, фактическая отмена выполнения может быть невозможна, но
+     * дескриптор пометит задачу как отменённую и обёртка не выполнит её.
+     *
+     * @param task задача для выполнения (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask submitAsync(@NotNull Runnable task) {
+        final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable r = java.util.Objects.requireNonNull(task, "task");
+        runAsync(new Runnable() {
+            @Override
+            public void run() {
+                if (!cancelled.get()) {
+                    r.run();
+                }
+            }
+        });
+        return new CancelFlagScheduledTask(cancelled);
+    }
 
     /**
      * Планирует отложенную асинхронную задачу.
@@ -113,10 +185,46 @@ public interface Scheduler {
     boolean isMainThread();
 
     /**
+     * Алиас для {@link #isMainThread()}.
+     *
+     * @return является ли текущий поток глобальным/основным потоком платформы
+     */
+    @AnyThread
+    default boolean isGlobalThread() {
+        return isMainThread();
+    }
+
+    /**
      * Возвращает текущее значение счетчика тиков платформы.
      *
      * @return текущий тик (семантика зависит от платформы)
      */
     @AnyThread
     long currentTick();
+
+    /**
+     * Простой дескриптор, основанный на флаге отмены (для задач, поставленных в очередь без нативного handle).
+     */
+    final class CancelFlagScheduledTask implements ScheduledTask {
+        private final java.util.concurrent.atomic.AtomicBoolean cancelled;
+
+        CancelFlagScheduledTask(@NotNull java.util.concurrent.atomic.AtomicBoolean cancelled) {
+            this.cancelled = java.util.Objects.requireNonNull(cancelled, "cancelled");
+        }
+
+        @Override
+        public void cancel() {
+            cancelled.set(true);
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled.get();
+        }
+
+        @Override
+        public String toString() {
+            return "ScheduledTask{cancelled=" + cancelled.get() + ", mode=cancel-flag}";
+        }
+    }
 }

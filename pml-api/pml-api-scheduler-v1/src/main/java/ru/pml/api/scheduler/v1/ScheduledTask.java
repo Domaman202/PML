@@ -27,4 +27,11 @@ public interface ScheduledTask {
      * @return {@code true}, если задача отменена или больше не активна
      */
     boolean isCancelled();
+
+    /**
+     * @return {@code true}, если задача еще активна (не отменена)
+     */
+    default boolean isActive() {
+        return !isCancelled();
+    }
 }

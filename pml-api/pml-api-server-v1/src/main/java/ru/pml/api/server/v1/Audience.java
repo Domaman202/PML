@@ -35,6 +35,33 @@ public interface Audience {
     }
 
     /**
+     * Отправляет сообщение в action bar. По умолчанию использует fallback в обычное сообщение.
+     *
+     * @param message сообщение (не {@code null})
+     */
+    default void sendActionBar(@NotNull Text message) {
+        Objects.requireNonNull(message, "message");
+        sendMessage(message);
+    }
+
+    /**
+     * Отправляет сообщение в action bar.
+     *
+     * @param message сообщение (не {@code null})
+     */
+    default void sendActionBar(@NotNull String message) {
+        Objects.requireNonNull(message, "message");
+        sendActionBar(Text.literal(message));
+    }
+
+    /**
+     * Очищает текущий title/subtitle у аудитории. По умолчанию ничего не делает.
+     */
+    default void clearTitle() {
+        // no-op
+    }
+
+    /**
      * Платформенный объект-источник (если доступен).
      */
     default @Nullable Object handle() {

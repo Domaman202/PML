@@ -44,6 +44,47 @@ final class FoliaServerService extends AbstractServerService {
             @Override public void sendMessage(Text message) { try { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); } catch (Throwable t) { sendMessage(message == null ? "" : message.toPlain()); } }
             @Override public @NotNull String name() { return p.getName(); }
             @Override public Object handle() { return p; }
+
+            @Override
+            public void sendActionBar(@NotNull Text message) {
+                try { p.sendActionBar(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
+                catch (Throwable t) { PlayerAudience.super.sendActionBar(message); }
+            }
+
+            @Override
+            public void sendTitle(@NotNull Text title, @NotNull Text subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
+                try {
+                    net.kyori.adventure.title.Title.Times times = net.kyori.adventure.title.Title.Times.times(
+                            java.time.Duration.ofMillis(Math.max(0, fadeInTicks) * 50L),
+                            java.time.Duration.ofMillis(Math.max(0, stayTicks) * 50L),
+                            java.time.Duration.ofMillis(Math.max(0, fadeOutTicks) * 50L));
+                    p.showTitle(net.kyori.adventure.title.Title.title(
+                            FoliaTexts.toAdventure(title == null ? Text.empty() : title),
+                            FoliaTexts.toAdventure(subtitle == null ? Text.empty() : subtitle),
+                            times));
+                } catch (Throwable t) {
+                    PlayerAudience.super.sendTitle(title, subtitle, fadeInTicks, stayTicks, fadeOutTicks);
+                }
+            }
+
+            @Override
+            public void clearTitle() {
+                try { p.clearTitle(); } catch (Throwable ignored) { }
+            }
+
+            @Override
+            public void kick(@NotNull Text reason) {
+                try { p.kick(FoliaTexts.toAdventure(reason == null ? Text.empty() : reason)); }
+                catch (Throwable ignored) { }
+            }
+
+            @Override
+            public void playSound(@NotNull String key, float volume, float pitch) {
+                try {
+                    net.kyori.adventure.key.Key k = net.kyori.adventure.key.Key.key(key);
+                    p.playSound(net.kyori.adventure.sound.Sound.sound(k, net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch));
+                } catch (Throwable ignored) { }
+            }
         };
     }
 }

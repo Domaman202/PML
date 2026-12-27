@@ -75,6 +75,119 @@ class AbstractServerServiceTest {
         assertEquals(Collections.singletonList("plain"), audience.plainMessages);
     }
 
+    @Test
+    void audienceActionBarTextDefaultsToSendMessage() {
+        RecordingAudience audience = new RecordingAudience("X");
+        audience.sendActionBar(Text.literal("bar").bold());
+
+        assertEquals(Collections.singletonList("bar"), audience.plainMessages);
+        assertEquals(1, audience.textMessages.size());
+        assertEquals("bar", audience.textMessages.get(0).toPlain());
+    }
+
+    @Test
+    void audienceActionBarStringDefaultsToSendMessage() {
+        RecordingAudience audience = new RecordingAudience("X");
+        audience.sendActionBar("bar2");
+
+        assertEquals(Collections.singletonList("bar2"), audience.plainMessages);
+        assertEquals(1, audience.textMessages.size());
+        assertEquals("bar2", audience.textMessages.get(0).toPlain());
+    }
+
+    @Test
+    void audienceClearTitleDefaultIsNoOp() {
+        RecordingAudience audience = new RecordingAudience("X");
+        assertDoesNotThrow(new org.junit.jupiter.api.function.Executable() {
+            @Override
+            public void execute() {
+                audience.clearTitle();
+            }
+        });
+        assertTrue(audience.plainMessages.isEmpty());
+    }
+
+    @Test
+    void playerSendTitleDefaultsToTitleAndSubtitleMessages() {
+        RecordingPlayer player = new RecordingPlayer(UUID.fromString("00000000-0000-0000-0000-000000000001"), "Alex");
+        player.sendTitle(Text.literal("Hello"), Text.literal("World"), 10, 70, 20);
+
+        assertEquals(Arrays.asList("Hello", "World"), player.plainMessages);
+        assertEquals(2, player.textMessages.size());
+        assertEquals("Hello", player.textMessages.get(0).toPlain());
+        assertEquals("World", player.textMessages.get(1).toPlain());
+    }
+
+    @Test
+    void playerDefaultsForKickAndPlaySoundAreNoOp() {
+        RecordingPlayer player = new RecordingPlayer(UUID.fromString("00000000-0000-0000-0000-000000000001"), "Alex");
+
+        assertDoesNotThrow(new org.junit.jupiter.api.function.Executable() {
+            @Override
+            public void execute() {
+                player.kick(Text.literal("bye"));
+            }
+        });
+        assertDoesNotThrow(new org.junit.jupiter.api.function.Executable() {
+            @Override
+            public void execute() {
+                player.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
+            }
+        });
+
+        assertTrue(player.plainMessages.isEmpty());
+        assertTrue(player.textMessages.isEmpty());
+    }
+
+    @Test
+    void minimalAudienceUsesDefaults() {
+        final List<String> messages = new ArrayList<String>();
+        Audience audience = new Audience() {
+            @Override
+            public String name() {
+                return "Min";
+            }
+
+            @Override
+            public void sendMessage(String message) {
+                messages.add(message);
+            }
+        };
+
+        audience.sendActionBar(Text.literal("ab"));
+        audience.sendActionBar("ab2");
+        audience.clearTitle();
+
+        assertEquals(Arrays.asList("ab", "ab2"), messages);
+    }
+
+    @Test
+    void minimalPlayerUsesDefaults() {
+        final List<String> messages = new ArrayList<String>();
+        PlayerAudience player = new PlayerAudience() {
+            @Override
+            public UUID uniqueId() {
+                return UUID.fromString("00000000-0000-0000-0000-000000000099");
+            }
+
+            @Override
+            public String name() {
+                return "MinP";
+            }
+
+            @Override
+            public void sendMessage(String message) {
+                messages.add(message);
+            }
+        };
+
+        player.sendTitle(Text.literal("T"), Text.literal("S"), 1, 2, 3);
+        player.kick(Text.literal("reason"));
+        player.playSound("minecraft:block.note_block.pling", 0.5f, 2.0f);
+
+        assertEquals(Arrays.asList("T", "S"), messages);
+    }
+
     private static final class TestServer extends AbstractServerService {
         private final Audience console;
         private final Collection<? extends Audience> players;

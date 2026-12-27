@@ -1,7 +1,9 @@
 package ru.pml.api.server.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.text.v1.Text;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -21,4 +23,42 @@ public interface PlayerAudience extends Audience {
     @Override
     @NotNull
     String name();
+
+    /**
+     * Отправляет title/subtitle. По умолчанию использует fallback в обычные сообщения.
+     *
+     * @param title        заголовок (не {@code null})
+     * @param subtitle     подзаголовок (не {@code null})
+     * @param fadeInTicks  время появления в тиках
+     * @param stayTicks    время удержания в тиках
+     * @param fadeOutTicks время исчезновения в тиках
+     */
+    default void sendTitle(@NotNull Text title, @NotNull Text subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(subtitle, "subtitle");
+        sendMessage(title);
+        sendMessage(subtitle);
+    }
+
+    /**
+     * Отключает игрока с указанной причиной. По умолчанию ничего не делает.
+     *
+     * @param reason причина (не {@code null})
+     */
+    default void kick(@NotNull Text reason) {
+        Objects.requireNonNull(reason, "reason");
+        // no-op
+    }
+
+    /**
+     * Воспроизводит звук игроку. По умолчанию ничего не делает.
+     *
+     * @param key    namespaced id звука (например, {@code minecraft:entity.player.levelup})
+     * @param volume громкость
+     * @param pitch  высота тона
+     */
+    default void playSound(@NotNull String key, float volume, float pitch) {
+        Objects.requireNonNull(key, "key");
+        // no-op
+    }
 }

@@ -53,6 +53,49 @@ final class FabricServerService extends AbstractServerService {
             @Override public void sendMessage(Text message) { p.sendSystemMessage(FabricTexts.toMinecraft(message == null ? Text.empty() : message)); }
             @Override public @NotNull String name() { return p.getGameProfile().name(); }
             @Override public Object handle() { return p; }
+
+            @Override
+            public void sendActionBar(@NotNull Text message) {
+                try {
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(FabricTexts.toMinecraft(message == null ? Text.empty() : message)));
+                } catch (Throwable t) {
+                    PlayerAudience.super.sendActionBar(message);
+                }
+            }
+
+            @Override
+            public void sendTitle(@NotNull Text title, @NotNull Text subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
+                try {
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(Math.max(0, fadeInTicks), Math.max(0, stayTicks), Math.max(0, fadeOutTicks)));
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(FabricTexts.toMinecraft(title == null ? Text.empty() : title)));
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(FabricTexts.toMinecraft(subtitle == null ? Text.empty() : subtitle)));
+                } catch (Throwable t) {
+                    PlayerAudience.super.sendTitle(title, subtitle, fadeInTicks, stayTicks, fadeOutTicks);
+                }
+            }
+
+            @Override
+            public void clearTitle() {
+                try {
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false));
+                } catch (Throwable ignored) { }
+            }
+
+            @Override
+            public void kick(@NotNull Text reason) {
+                try {
+                    p.connection.disconnect(FabricTexts.toMinecraft(reason == null ? Text.empty() : reason));
+                } catch (Throwable ignored) { }
+            }
+
+            @Override
+            public void playSound(@NotNull String key, float volume, float pitch) {
+                try {
+                    net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(key);
+                    net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
+                    p.playSound(ev, volume, pitch);
+                } catch (Throwable ignored) { }
+            }
         };
     }
 }

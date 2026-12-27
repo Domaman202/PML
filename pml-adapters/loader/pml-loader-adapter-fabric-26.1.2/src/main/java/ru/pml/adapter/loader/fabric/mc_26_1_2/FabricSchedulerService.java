@@ -15,10 +15,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Fabric implementation of the portable {@link Scheduler} API.
+ * Реализация переносимого API {@link Scheduler} для Fabric.
  *
- * <p>Global tasks are drained on the server tick thread (via Fabric tick event hook).
- * Async tasks use a dedicated executor.</p>
+ * <p>Глобальные задачи выполняются в потоке тика сервера (через хук события тика Fabric).
+ * Асинхронные задачи используют выделенный исполнитель.</p>
  */
 public final class FabricSchedulerService implements Scheduler {
 
@@ -100,7 +100,7 @@ public final class FabricSchedulerService implements Scheduler {
     }
 
     /**
-     * Called from Fabric server tick (server thread).
+     * Вызывается из тика сервера Fabric (поток сервера).
      */
     public void onServerTick() {
         this.serverThread = Thread.currentThread();

@@ -4,27 +4,27 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Stable;
 
 /**
- * Handle for a scheduled task.
+ * Дескриптор запланированной задачи.
  */
 @Stable
 public interface ScheduledTask {
 
     /**
-     * No-op task handle (nothing was scheduled / already inactive).
+     * Дескриптор задачи-заглушки (ничего не было запланировано / уже неактивна).
      *
-     * @return shared no-op task handle (never {@code null})
+     * @return общий дескриптор задачи-заглушки (никогда не {@code null})
      */
     static @NotNull ScheduledTask noop() {
         return NoopScheduledTask.INSTANCE;
     }
 
     /**
-     * Cancels the task. Safe to call multiple times.
+     * Отменяет задачу. Безопасно вызывать несколько раз.
      */
     void cancel();
 
     /**
-     * @return {@code true} if the task is cancelled or no longer active
+     * @return {@code true}, если задача отменена или больше не активна
      */
     boolean isCancelled();
 }

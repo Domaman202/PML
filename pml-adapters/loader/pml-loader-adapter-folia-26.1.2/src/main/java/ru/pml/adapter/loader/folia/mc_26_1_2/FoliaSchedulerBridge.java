@@ -14,20 +14,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Scheduler bridge for Folia/Paper.
+ * Мост планировщика для Folia/Paper.
  *
- * <p>Folia has no single main thread. This bridge exposes safe primitives for
- * global-region, region, entity and async scheduling, plus small thread/ownership
- * helpers. All task methods validate arguments and never throw from Folia callbacks.</p>
+ * <p>В Folia нет единого главного потока. Этот мост предоставляет безопасные примитивы
+ * для планирования в global region, region, entity и async контекстах, а также небольшие
+ * вспомогательные методы проверки потока/владения. Все методы планирования проверяют
+ * аргументы и не пробрасывают исключения из callback-ов Folia.</p>
  */
 public final class FoliaSchedulerBridge {
 
-    /** Cancellable handle for a scheduled task. */
+    /** Отменяемый дескриптор запланированной задачи. */
     public interface TaskHandle {
-        /** Cancels the task (idempotent). */
+        /** Отменяет задачу (идемпотентно). */
         void cancel();
 
-        /** @return {@code true} if cancellation was requested or the task is cancelled */
+        /** @return {@code true}, если отмена была запрошена или задача отменена */
         boolean isCancelled();
     }
 
@@ -38,7 +39,7 @@ public final class FoliaSchedulerBridge {
         this.plugin = plugin;
     }
 
-    /** @return owning plugin */
+    /** @return владеющий плагин */
     public @NotNull Plugin plugin() {
         return plugin;
     }
@@ -47,13 +48,13 @@ public final class FoliaSchedulerBridge {
     // Global region
     // ---------------------------------------------------------------------
 
-    /** Runs a task on Folia global region scheduler. */
+    /** Выполняет задачу в планировщике global region Folia. */
     public void runGlobal(@NotNull Runnable task) {
         Runnable safe = safe("runGlobal", task);
         Bukkit.getGlobalRegionScheduler().execute(plugin, safe);
     }
 
-    /** Runs a task on global region after delay (ticks). */
+    /** Выполняет задачу в global region с задержкой (в тиках). */
     public @NotNull TaskHandle runGlobalLater(@NotNull Runnable task, long delayTicks) {
         Runnable safe = safe("runGlobalLater", task);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
@@ -63,7 +64,7 @@ public final class FoliaSchedulerBridge {
         return wrap(st, cancelled);
     }
 
-    /** Runs a repeating task on global region scheduler (ticks). */
+    /** Выполняет повторяющуюся задачу в планировщике global region (в тиках). */
     public @NotNull TaskHandle runGlobalRepeating(@NotNull Runnable task, long initialDelayTicks, long periodTicks) {
         Runnable safe = safe("runGlobalRepeating", task);
         validatePeriod(periodTicks);
@@ -79,13 +80,13 @@ public final class FoliaSchedulerBridge {
     // Async
     // ---------------------------------------------------------------------
 
-    /** Runs an async task. */
+    /** Выполняет асинхронную задачу. */
     public void runAsync(@NotNull Runnable task) {
         Runnable safe = safe("runAsync", task);
         Bukkit.getAsyncScheduler().runNow(plugin, st -> safe.run());
     }
 
-    /** Runs an async task after delay. */
+    /** Выполняет асинхронную задачу с задержкой. */
     public @NotNull TaskHandle runAsyncLater(@NotNull Runnable task, long delay, @NotNull TimeUnit unit) {
         Runnable safe = safe("runAsyncLater", task);
         if (unit == null) throw new IllegalArgumentException("unit must not be null");
@@ -97,7 +98,7 @@ public final class FoliaSchedulerBridge {
         return wrap(st, cancelled);
     }
 
-    /** Runs a repeating async task. */
+    /** Выполняет повторяющуюся асинхронную задачу. */
     public @NotNull TaskHandle runAsyncRepeating(@NotNull Runnable task, long initialDelay, long period, @NotNull TimeUnit unit) {
         Runnable safe = safe("runAsyncRepeating", task);
         if (unit == null) throw new IllegalArgumentException("unit must not be null");
@@ -110,7 +111,7 @@ public final class FoliaSchedulerBridge {
         return wrap(st, cancelled);
     }
 
-    /** Cancels async tasks scheduled by this plugin via Folia async scheduler. */
+    /** Отменяет асинхронные задачи этого плагина, запланированные через async-планировщик Folia. */
     public void cancelAsyncTasks() {
         try {
             Bukkit.getAsyncScheduler().cancelTasks(plugin);
@@ -123,7 +124,7 @@ public final class FoliaSchedulerBridge {
     // Region (location / chunk)
     // ---------------------------------------------------------------------
 
-    /** Runs task on the region owning the location. */
+    /** Выполняет задачу в регионе, которому принадлежит локация. */
     public void runAt(@NotNull Location location, @NotNull Runnable task) {
         Runnable safe = safe("runAt", task);
         Location loc = requireLocation(location);
@@ -131,14 +132,14 @@ public final class FoliaSchedulerBridge {
         Bukkit.getRegionScheduler().execute(plugin, world, chunkX(loc), chunkZ(loc), safe);
     }
 
-    /** Runs task on the region owning the chunk. */
+    /** Выполняет задачу в регионе, которому принадлежит чанк. */
     public void runAt(@NotNull World world, int chunkX, int chunkZ, @NotNull Runnable task) {
         Runnable safe = safe("runAt(chunk)", task);
         if (world == null) throw new IllegalArgumentException("world must not be null");
         Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, safe);
     }
 
-    /** Runs task on the region owning the location after delay (ticks). */
+    /** Выполняет задачу в регионе локации с задержкой (в тиках). */
     public @NotNull TaskHandle runAtLater(@NotNull Location location, @NotNull Runnable task, long delayTicks) {
         Runnable safe = safe("runAtLater", task);
         Location loc = requireLocation(location);
@@ -150,7 +151,7 @@ public final class FoliaSchedulerBridge {
         return wrap(st, cancelled);
     }
 
-    /** Runs repeating task on the region owning the location (ticks). */
+    /** Выполняет повторяющуюся задачу в регионе локации (в тиках). */
     public @NotNull TaskHandle runAtRepeating(@NotNull Location location, @NotNull Runnable task,
                                               long initialDelayTicks, long periodTicks) {
         Runnable safe = safe("runAtRepeating", task);
@@ -165,7 +166,7 @@ public final class FoliaSchedulerBridge {
         return wrap(st, cancelled);
     }
 
-    /** Runs repeating task on the region owning the chunk (ticks). */
+    /** Выполняет повторяющуюся задачу в регионе чанка (в тиках). */
     public @NotNull TaskHandle runAtRepeating(@NotNull World world, int chunkX, int chunkZ, @NotNull Runnable task,
                                               long initialDelayTicks, long periodTicks) {
         Runnable safe = safe("runAtRepeating(chunk)", task);
@@ -184,10 +185,10 @@ public final class FoliaSchedulerBridge {
     // ---------------------------------------------------------------------
 
     /**
-     * Runs task on the entity's scheduler.
+     * Выполняет задачу в планировщике сущности.
      *
-     * @param retired callback run if entity is retired before execution (may be {@code null})
-     * @return {@code true} if task was scheduled
+     * @param retired callback, вызываемый если сущность была удалена (retired) до выполнения (может быть {@code null})
+     * @return {@code true}, если задача была запланирована
      */
     public boolean runFor(@NotNull Entity entity, @NotNull Runnable task, @Nullable Runnable retired) {
         Runnable safe = safe("runFor", task);
@@ -195,12 +196,12 @@ public final class FoliaSchedulerBridge {
         return e.getScheduler().execute(plugin, safe, safeRetired(retired), 1L);
     }
 
-    /** Runs task on the entity's scheduler (no retired callback). */
+    /** Выполняет задачу в планировщике сущности (без retired-callback). */
     public boolean runFor(@NotNull Entity entity, @NotNull Runnable task) {
         return runFor(entity, task, null);
     }
 
-    /** Runs delayed task on the entity's scheduler. */
+    /** Выполняет отложенную задачу в планировщике сущности. */
     public @Nullable TaskHandle runForLater(@NotNull Entity entity, @NotNull Runnable task,
                                             long delayTicks, @Nullable Runnable retired) {
         Runnable safe = safe("runForLater", task);
@@ -213,12 +214,12 @@ public final class FoliaSchedulerBridge {
         return st == null ? null : wrap(st, cancelled);
     }
 
-    /** Runs delayed task on the entity's scheduler (no retired callback). */
+    /** Выполняет отложенную задачу в планировщике сущности (без retired-callback). */
     public @Nullable TaskHandle runForLater(@NotNull Entity entity, @NotNull Runnable task, long delayTicks) {
         return runForLater(entity, task, delayTicks, null);
     }
 
-    /** Runs repeating task on the entity's scheduler. */
+    /** Выполняет повторяющуюся задачу в планировщике сущности. */
     public @Nullable TaskHandle runForRepeating(@NotNull Entity entity, @NotNull Runnable task,
                                                 long initialDelayTicks, long periodTicks,
                                                 @Nullable Runnable retired) {
@@ -234,7 +235,7 @@ public final class FoliaSchedulerBridge {
         return st == null ? null : wrap(st, cancelled);
     }
 
-    /** Runs repeating task on the entity's scheduler (no retired callback). */
+    /** Выполняет повторяющуюся задачу в планировщике сущности (без retired-callback). */
     public @Nullable TaskHandle runForRepeating(@NotNull Entity entity, @NotNull Runnable task,
                                                 long initialDelayTicks, long periodTicks) {
         return runForRepeating(entity, task, initialDelayTicks, periodTicks, null);
@@ -244,7 +245,7 @@ public final class FoliaSchedulerBridge {
     // Thread / ownership helpers
     // ---------------------------------------------------------------------
 
-    /** @return {@code true} if current thread is Folia global tick thread */
+    /** @return {@code true}, если текущий поток — global tick thread Folia */
     public boolean isGlobalTickThread() {
         try {
             return Bukkit.isGlobalTickThread();
@@ -253,7 +254,7 @@ public final class FoliaSchedulerBridge {
         }
     }
 
-    /** @return {@code true} if current thread owns the location's region */
+    /** @return {@code true}, если текущий поток владеет регионом локации */
     public boolean isOwnedByCurrentRegion(@NotNull Location location) {
         Location loc = requireLocation(location);
         World world = requireWorld(loc);
@@ -265,13 +266,13 @@ public final class FoliaSchedulerBridge {
         return isOwnedByCurrentRegion(world, loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
     }
 
-    /** @return {@code true} if current thread owns the block position's region */
+    /** @return {@code true}, если текущий поток владеет регионом позиции блока */
     public boolean isOwnedByCurrentRegion(@NotNull World world, int blockX, int blockY, int blockZ) {
         if (world == null) throw new IllegalArgumentException("world must not be null");
         return isOwnedByCurrentRegion(world, blockX >> 4, blockZ >> 4);
     }
 
-    /** @return {@code true} if current thread owns the chunk's region */
+    /** @return {@code true}, если текущий поток владеет регионом чанка */
     public boolean isOwnedByCurrentRegion(@NotNull World world, int chunkX, int chunkZ) {
         if (world == null) throw new IllegalArgumentException("world must not be null");
         try {
@@ -281,7 +282,7 @@ public final class FoliaSchedulerBridge {
         }
     }
 
-    /** @return {@code true} if current thread owns the entity's region */
+    /** @return {@code true}, если текущий поток владеет регионом сущности */
     public boolean isOwnedByCurrentRegion(@NotNull Entity entity) {
         Entity e = requireEntity(entity);
         try {

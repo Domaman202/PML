@@ -13,12 +13,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Simple platform-neutral scheduler.
+ * Простой платформенно-независимый планировщик.
  *
- * <p>Global tasks run on a dedicated single-thread executor. Async tasks run on a
- * dedicated scheduled executor. A periodic tick task increments {@link #currentTick()}
- * (50 ms per tick by default). This implementation is suitable as a fallback/default
- * when the platform does not provide a native scheduler.</p>
+ * <p>Глобальные задачи выполняются в выделенном однопоточном исполнителе. Асинхронные задачи
+ * выполняются в выделенном планирующем исполнителе. Периодическая задача тика увеличивает
+ * {@link #currentTick()} (по умолчанию 50 мс на тик). Эта реализация подходит как резервный/стандартный
+ * вариант, когда платформа не предоставляет нативный планировщик.</p>
  */
 public class SimpleScheduler implements Scheduler {
 
@@ -166,7 +166,7 @@ public class SimpleScheduler implements Scheduler {
     }
 
     /**
-     * Stops scheduler executors. Pending tasks may not run.
+     * Останавливает исполнители планировщика. Ожидающие задачи могут не выполниться.
      */
     public void shutdown() {
         try {
@@ -178,7 +178,7 @@ public class SimpleScheduler implements Scheduler {
         shutdownExecutor(asyncExecutor);
     }
 
-    /** @return tick period in milliseconds */
+    /** @return период тика в миллисекундах */
     public long tickPeriodMillis() {
         return tickPeriodMillis;
     }

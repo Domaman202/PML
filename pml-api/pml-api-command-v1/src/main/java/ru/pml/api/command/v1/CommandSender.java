@@ -5,34 +5,34 @@ import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
 
 /**
- * Platform-neutral command sender.
+ * Платформенно-независимый отправитель команды.
  */
 @Stable
 public interface CommandSender {
 
-    /** @return sender name (never {@code null}) */
+    /** @return имя отправителя (никогда не {@code null}) */
     @NotNull String name();
 
-    /** Sends a plain text message to this sender. */
+    /** Отправляет этому отправителю обычное текстовое сообщение. */
     void sendMessage(@NotNull String message);
 
     /**
-     * Checks a permission node.
+     * Проверяет право доступа.
      *
-     * @param permission permission node (may be {@code null}/empty = allowed)
-     * @return {@code true} if allowed
+     * @param permission узел права доступа (может быть {@code null}/пустым = разрешено)
+     * @return {@code true}, если доступ разрешён
      */
     boolean hasPermission(@Nullable String permission);
 
-    /** @return {@code true} for console/server sender */
+    /** @return {@code true} для консольного/серверного отправителя */
     boolean isConsole();
 
-    /** @return {@code true} for player sender */
+    /** @return {@code true} для отправителя-игрока */
     default boolean isPlayer() {
         return !isConsole();
     }
 
-    /** @return native platform handle, if any */
+    /** @return нативный платформенный объект, если есть */
     default @Nullable Object nativeHandle() {
         return null;
     }

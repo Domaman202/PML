@@ -6,39 +6,39 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Execution context for a command.
+ * Контекст выполнения команды.
  */
 public interface CommandContext {
 
-    /** @return command sender (never {@code null}) */
+    /** @return отправитель команды (никогда не {@code null}) */
     @NotNull CommandSender sender();
 
-    /** @return root command label used (never {@code null}) */
+    /** @return использованная корневая метка команды (никогда не {@code null}) */
     @NotNull String label();
 
-    /** @return command path (root + selected subcommands), never {@code null} */
+    /** @return путь команды (корень + выбранные подкоманды), никогда не {@code null} */
     @NotNull List<String> path();
 
-    /** @return raw argument tokens after the matched command path (never {@code null}) */
+    /** @return необработанные токены аргументов после совпавшего пути команды (никогда не {@code null}) */
     @NotNull List<String> args();
 
-    /** @return raw argument string after the matched command path (never {@code null}) */
+    /** @return необработанная строка аргументов после совпавшего пути команды (никогда не {@code null}) */
     @NotNull String rawArgs();
 
-    /** @return argument by index or {@code null} */
+    /** @return аргумент по индексу или {@code null} */
     default @Nullable String arg(int index) {
         List<String> args = args();
         if (index < 0 || index >= args.size()) return null;
         return args.get(index);
     }
 
-    /** @return argument by index or fallback */
+    /** @return аргумент по индексу или значение по умолчанию */
     default @NotNull String arg(int index, @NotNull String fallback) {
         String v = arg(index);
         return v != null ? v : fallback;
     }
 
-    /** Sends a message to sender. */
+    /** Отправляет сообщение отправителю. */
     default void reply(@NotNull String message) {
         sender().sendMessage(message);
     }

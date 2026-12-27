@@ -1,22 +1,35 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
-import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.command.v1.CommandSender;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
 
 final class FabricCommandSender implements CommandSender {
 
     private final CommandSourceStack source;
+    private final PermissionService permissions;
+
+    FabricCommandSender(CommandSourceStack source, PermissionService permissions) {
+        this.source = source;
+        this.permissions = permissions;
+    }
+
+    FabricCommandSender(Object source, PermissionService permissions) {
+        this((CommandSourceStack) source, permissions);
+    }
 
     FabricCommandSender(CommandSourceStack source) {
-        this.source = source;
+        this(source, null);
     }
 
     FabricCommandSender(Object source) {
-        this((CommandSourceStack) source);
+        this((CommandSourceStack) source, null);
     }
 
     @Override
@@ -43,19 +56,27 @@ final class FabricCommandSender implements CommandSender {
     public boolean hasPermission(@Nullable String permission) {
         if (permission == null || permission.trim().isEmpty()) return true;
         try {
-            // Console / command blocks / server-side no-entity sources.
             if (isConsole() || source.getEntity() == null) return true;
-
             String p = permission.trim();
-            return Permissions.check(source, p, defaultVanillaLevel(p));
+            PermissionDefault def = defaultForNode(p);
+            PermissionService svc = this.permissions;
+            if (svc != null) {
+                return svc.check(this, p, def);
+            }
+            // Fallback: vanilla MC permission level.
+            int level = (def == PermissionDefault.OP) ? 2 : 0;
+            return source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(level)));
         } catch (Throwable t) {
             return false;
         }
     }
 
-    private static int defaultVanillaLevel(@NotNull String permission) {
+    private static PermissionDefault defaultForNode(@NotNull String permission) {
         String p = permission.trim().toLowerCase(java.util.Locale.ROOT);
-        return (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) ? 2 : 0;
+        if (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) {
+            return PermissionDefault.OP;
+        }
+        return PermissionDefault.TRUE;
     }
 
     @Override

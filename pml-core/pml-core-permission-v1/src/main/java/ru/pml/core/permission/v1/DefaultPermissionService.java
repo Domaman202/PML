@@ -1,0 +1,27 @@
+package ru.pml.core.permission.v1;
+
+import org.jetbrains.annotations.NotNull;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
+
+/**
+ * Fallback permission service. Platform adapters should replace this with a native integration.
+ */
+public final class DefaultPermissionService implements PermissionService {
+
+    @Override
+    public boolean check(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (subject == null) throw new IllegalArgumentException("subject must not be null");
+        if (node == null) throw new IllegalArgumentException("node must not be null");
+        if (defaultValue == null) throw new IllegalArgumentException("defaultValue must not be null");
+        switch (defaultValue) {
+            case TRUE:
+            case NOT_OP:
+                return true;
+            case FALSE:
+            case OP:
+            default:
+                return false;
+        }
+    }
+}

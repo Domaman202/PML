@@ -12,6 +12,7 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
@@ -76,6 +77,7 @@ public final class FabricPmlLoaderAdapter {
         EventBus eventBus = new SimpleEventBus();
         FabricSchedulerService schedulerService = new FabricSchedulerService();
         CommandService commandService = new SimpleCommandService();
+        PermissionService permissionService = new FabricPermissionService();
         this.schedulerService = schedulerService;
         this.commandService = commandService;
 
@@ -96,6 +98,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
+                .service(PermissionService.class, permissionService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
         this.context = ctx;
@@ -104,7 +107,7 @@ public final class FabricPmlLoaderAdapter {
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
 
         registerBuiltinCommands(commandService);
-        new FabricCommandBridge(commandService).register();
+        new FabricCommandBridge(commandService, permissionService).register();
 
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;

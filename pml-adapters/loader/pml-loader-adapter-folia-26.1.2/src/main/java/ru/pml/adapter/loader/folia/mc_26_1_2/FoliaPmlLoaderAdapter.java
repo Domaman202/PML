@@ -11,6 +11,7 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
@@ -45,6 +46,7 @@ public final class FoliaPmlLoaderAdapter {
     private FoliaSchedulerBridge scheduler;
     private FoliaSchedulerService schedulerService;
     private CommandService commandService;
+    private PermissionService permissionService;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -86,9 +88,12 @@ public final class FoliaPmlLoaderAdapter {
         FoliaSchedulerService schedulerService = new FoliaSchedulerService(plugin);
         EventBus eventBus = new SimpleEventBus();
         CommandService commandService = new SimpleCommandService();
+        PermissionService permissionService = new FoliaPermissionService();
         this.scheduler = scheduler;
         this.schedulerService = schedulerService;
         this.commandService = commandService;
+        this.permissionService = permissionService;
+        this.permissionService = permissionService;
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -107,6 +112,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
+                .service(PermissionService.class, permissionService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
@@ -252,7 +258,7 @@ public final class FoliaPmlLoaderAdapter {
             return true;
         }
         List<String> argList = args == null ? Collections.<String>emptyList() : Arrays.asList(args);
-        return service.dispatch(new FoliaCommandSender(sender), label == null ? command.getName() : label, argList);
+        return service.dispatch(new FoliaCommandSender(sender, permissionService), label == null ? command.getName() : label, argList);
     }
 
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
@@ -260,7 +266,7 @@ public final class FoliaPmlLoaderAdapter {
         CommandService service = this.commandService;
         if (service == null) return Collections.emptyList();
         List<String> argList = args == null ? Collections.<String>emptyList() : Arrays.asList(args);
-        return service.suggest(new FoliaCommandSender(sender), alias == null ? command.getName() : alias, argList);
+        return service.suggest(new FoliaCommandSender(sender, permissionService), alias == null ? command.getName() : alias, argList);
     }
 
     private static void tryInitMixinAgent(Logger log) {

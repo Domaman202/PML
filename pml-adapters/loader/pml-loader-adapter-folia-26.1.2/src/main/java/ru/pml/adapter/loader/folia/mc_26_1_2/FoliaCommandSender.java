@@ -4,13 +4,21 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
 
 final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
 
     private final CommandSender handle;
+    private final PermissionService permissions;
+
+    FoliaCommandSender(@NotNull CommandSender handle, @Nullable PermissionService permissions) {
+        this.handle = handle;
+        this.permissions = permissions;
+    }
 
     FoliaCommandSender(@NotNull CommandSender handle) {
-        this.handle = handle;
+        this(handle, null);
     }
 
     @Override
@@ -36,10 +44,22 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
     public boolean hasPermission(@Nullable String permission) {
         if (permission == null || permission.trim().isEmpty()) return true;
         try {
+            PermissionService svc = this.permissions;
+            if (svc != null) {
+                return svc.check(this, permission.trim(), defaultForNode(permission));
+            }
             return handle.hasPermission(permission);
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    private static PermissionDefault defaultForNode(@NotNull String permission) {
+        String p = permission.trim().toLowerCase(java.util.Locale.ROOT);
+        if (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) {
+            return PermissionDefault.OP;
+        }
+        return PermissionDefault.TRUE;
     }
 
     @Override

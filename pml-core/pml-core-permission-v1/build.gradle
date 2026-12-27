@@ -1,0 +1,6 @@
+/*
+ * Default permission implementation.
+ */
+dependencies {
+    api project(':pml-api:pml-api-permission-v1')
+}

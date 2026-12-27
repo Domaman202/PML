@@ -1,0 +1,6 @@
+/*
+ * Permission API for PML mods.
+ */
+dependencies {
+    api project(':pml-loader:pml-loader-api')
+}

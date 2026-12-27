@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.permission.v1.PermissionService;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,9 +28,11 @@ import java.util.concurrent.CompletableFuture;
 final class FabricCommandBridge {
 
     private final CommandService commands;
+    private final PermissionService permissions;
 
-    FabricCommandBridge(CommandService commands) {
+    FabricCommandBridge(CommandService commands, PermissionService permissions) {
         this.commands = commands;
+        this.permissions = permissions;
     }
 
     void register() {
@@ -171,7 +174,7 @@ final class FabricCommandBridge {
 
     private boolean canUse(Object source, String permission) {
         try {
-            CommandSender sender = new FabricCommandSender(source);
+            CommandSender sender = new FabricCommandSender(source, permissions);
             return permission == null || permission.trim().isEmpty() || sender.hasPermission(permission);
         } catch (Throwable t) {
             return false;
@@ -180,7 +183,7 @@ final class FabricCommandBridge {
 
     private int execute(CommandContext<Object> ctx, String commandName, List<String> args) {
         try {
-            CommandSender sender = new FabricCommandSender(ctx.getSource());
+            CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
             commands.dispatch(sender, commandName, args);
             return 1;
         } catch (Throwable t) {
@@ -191,7 +194,7 @@ final class FabricCommandBridge {
 
     private CompletableFuture<Suggestions> suggest(CommandContext<Object> ctx, String commandName, SuggestionsBuilder builder) {
         try {
-            CommandSender sender = new FabricCommandSender(ctx.getSource());
+            CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
             String input = ctx.getInput();
             List<String> args = extractArgsForCompletion(input);
             List<String> suggestions = commands.suggest(sender, commandName, args);

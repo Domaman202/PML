@@ -1,0 +1,52 @@
+package ru.pml.adapter.loader.folia.mc_26_1_2;
+
+import org.bukkit.command.CommandSender;
+import org.bukkit.permissions.Permission;
+import org.jetbrains.annotations.NotNull;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
+
+final class FoliaPermissionService implements PermissionService {
+
+    @Override
+    public boolean check(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (subject == null) throw new IllegalArgumentException("subject must not be null");
+        if (node == null || node.trim().isEmpty()) throw new IllegalArgumentException("node must not be empty");
+        if (defaultValue == null) throw new IllegalArgumentException("defaultValue must not be null");
+
+        CommandSender sender = asBukkitSender(subject);
+        if (sender == null) {
+            return defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
+        }
+
+        String n = node.trim();
+        Permission registered = sender.getServer().getPluginManager().getPermission(n);
+        if (registered != null || sender.isPermissionSet(n)) {
+            return sender.hasPermission(n);
+        }
+        return applyDefault(sender, defaultValue);
+    }
+
+    private static boolean applyDefault(CommandSender sender, PermissionDefault def) {
+        switch (def) {
+            case TRUE:
+                return true;
+            case FALSE:
+                return false;
+            case NOT_OP:
+                return !sender.isOp();
+            case OP:
+            default:
+                return sender.isOp();
+        }
+    }
+
+    private static CommandSender asBukkitSender(Object subject) {
+        if (subject instanceof CommandSender) return (CommandSender) subject;
+        if (subject instanceof ru.pml.api.command.v1.CommandSender) {
+            Object nativeHandle = ((ru.pml.api.command.v1.CommandSender) subject).nativeHandle();
+            if (nativeHandle instanceof CommandSender) return (CommandSender) nativeHandle;
+        }
+        return null;
+    }
+}

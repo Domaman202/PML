@@ -54,6 +54,10 @@ public final class MixinConfigRegistrar {
     public static @NotNull List<String> discover(@Nullable ClassLoader loader, @Nullable Logger log, @Nullable File pmlModsDir) {
         ClassLoader effective = loader != null ? loader : MixinConfigRegistrar.class.getClassLoader();
         Set<String> configs = new LinkedHashSet<String>();
+        // Встроенный мост (Minecraft Identifier -> PML Identifier)
+        if (effective.getResource("pml-builtin.mixins.json") != null) {
+            configs.add("pml-builtin.mixins.json");
+        }
         discoverFromClasspath(effective, log, configs);
         discoverFromPmlModsDir(pmlModsDir, log, configs);
         return new ArrayList<String>(configs);

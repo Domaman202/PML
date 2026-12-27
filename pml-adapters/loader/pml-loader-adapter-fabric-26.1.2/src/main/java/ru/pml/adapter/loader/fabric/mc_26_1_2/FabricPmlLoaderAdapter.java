@@ -114,9 +114,9 @@ public final class FabricPmlLoaderAdapter {
         this.context = ctx;
 
         Logger log = Logger.of(ctx);
+        registerBuiltinMixinConfigEarly(log);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
 
-        registerBuiltinMixins(mixinService, log);
         registerBuiltinCommands(commandService);
         new FabricCommandBridge(commandService, permissionService).register();
 
@@ -157,6 +157,18 @@ public final class FabricPmlLoaderAdapter {
     }
 
 
+
+    private static void registerBuiltinMixinConfigEarly(Logger log) {
+        try {
+            ClassLoader cl = FabricPmlLoaderAdapter.class.getClassLoader();
+            if (cl.getResource("pml-builtin.mixins.json") == null) return;
+            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
+            mixins.getMethod("addConfiguration", String.class).invoke(null, "pml-builtin.mixins.json");
+            log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
+        } catch (Throwable t) {
+            // mixin not present or too late - ignore
+        }
+    }
     private void registerBuiltinMixins(MixinService mixinService, Logger log) {
         if (mixinService == null || !mixinService.supported()) return;
         try {

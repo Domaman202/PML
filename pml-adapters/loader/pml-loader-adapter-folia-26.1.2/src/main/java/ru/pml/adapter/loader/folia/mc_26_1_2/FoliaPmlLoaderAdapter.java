@@ -130,8 +130,8 @@ public final class FoliaPmlLoaderAdapter {
 
         // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
         tryInitMixinAgent(log);
+        registerBuiltinMixinConfigEarly(log);
 
-        registerBuiltinMixins(mixinService, log);
         registerBuiltinCommands(commandService, plugin);
 
         ModLoader loader = new ModLoader(ctx);
@@ -168,6 +168,18 @@ public final class FoliaPmlLoaderAdapter {
     }
 
 
+
+    private static void registerBuiltinMixinConfigEarly(Logger log) {
+        try {
+            ClassLoader cl = FoliaPmlLoaderAdapter.class.getClassLoader();
+            if (cl.getResource("pml-builtin.mixins.json") == null) return;
+            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
+            mixins.getMethod("addConfiguration", String.class).invoke(null, "pml-builtin.mixins.json");
+            log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
+        } catch (Throwable t) {
+            // mixin not present or too late - ignore
+        }
+    }
     private void registerBuiltinMixins(MixinService mixinService, Logger log) {
         if (mixinService == null || !mixinService.supported()) return;
         try {

@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "ru.pml.core.mixin.v1.mixins",
+  "compatibilityLevel": "JAVA_8",
+  "priority": 1000,
+  "mixins": [
+    "MinecraftIdentifierMixin"
+  ],
+  "client": [],
+  "server": [],
+  "injectors": { "defaultRequire": 1 }
+}

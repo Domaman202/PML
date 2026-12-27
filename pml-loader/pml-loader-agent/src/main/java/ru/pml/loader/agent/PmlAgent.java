@@ -99,7 +99,11 @@ public final class PmlAgent {
         }
         LOG.info("Mixin bootstrapped via MixinBootstrap (" + boot.detail() + ")");
 
-        List<String> configs = MixinConfigRegistrar.discover(loader, LOG);
+        List<String> configs = new java.util.ArrayList<String>(MixinConfigRegistrar.discover(loader, LOG));
+        if (PmlAgent.class.getClassLoader().getResource("pml-builtin.mixins.json") != null && !configs.contains("pml-builtin.mixins.json")) {
+            configs.add(0, "pml-builtin.mixins.json");
+            LOG.info("PML: added builtin mixin config pml-builtin.mixins.json");
+        }
         MixinDiscoveryResult discovery = MixinAgentBootstrap.register(configs, LOG);
         LOG.info("mixin configs: " + discovery);
         gotoPhaseDefault();

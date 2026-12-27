@@ -20,6 +20,9 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Bridges PML CommandService to Fabric Brigadier.
+ *
+ * <p>Registers literal subcommand nodes for better native autocomplete/help,
+ * while keeping greedy-args fallback so PML dispatcher remains authoritative.</p>
  */
 final class FabricCommandBridge {
 
@@ -37,25 +40,142 @@ final class FabricCommandBridge {
     private void registerAll(CommandDispatcher<?> dispatcherRaw) {
         CommandDispatcher<Object> dispatcher = (CommandDispatcher<Object>) dispatcherRaw;
         for (CommandSpec spec : commands.commands()) {
-            registerRoot(dispatcher, spec.name(), spec.name());
+            dispatcher.register(buildLiteral(spec.name(), spec.name(), spec));
             for (String alias : spec.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {
-                    registerRoot(dispatcher, alias, spec.name());
+                    dispatcher.register(buildLiteral(alias, spec.name(), spec));
                 }
             }
         }
     }
 
-    private void registerRoot(CommandDispatcher<Object> dispatcher, String literal, String canonicalName) {
-        LiteralArgumentBuilder<Object> root = LiteralArgumentBuilder.literal(literal);
-        root.executes(ctx -> execute(ctx, canonicalName, Collections.<String>emptyList()));
-        root.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
-                .suggests((ctx, builder) -> suggest(ctx, canonicalName, builder))
+    private LiteralArgumentBuilder<Object> buildLiteral(String literal, String canonicalRoot, CommandSpec spec) {
+        LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(literal);
+        node.requires(src -> canUse(src, spec.permission()));
+
+        // Execute this node directly (e.g. "/pml", "/pml list")
+        node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
+
+        // Greedy args fallback for positional args / unknown-tail handling by PML dispatcher.
+        // Attach only where useful (handler present, or node has args). Root groups still need it for "help" etc.
+        if (spec.handler() != null || !spec.args().isEmpty() || spec.children().isEmpty()) {
+            node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
+                    .requires(src -> canUse(src, spec.permission()))
+                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
+                    .executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "args");
+                        List<String> args = splitArgs(raw);
+                        // When attached to a child literal, the literal path is already in context; rebuild full path args.
+                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
+                    }));
+        } else {
+            // For group nodes, still provide suggestions after space (children handled by literals, but help/args may vary)
+            node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
+                    .requires(src -> canUse(src, spec.permission()))
+                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
+                    .executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "args");
+                        List<String> args = splitArgs(raw);
+                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
+                    }));
+        }
+
+        // Native literal children for discoverability/autocomplete.
+        for (CommandSpec child : spec.children()) {
+            node.then(buildChildLiteral(child, canonicalRoot));
+            for (String alias : child.aliases()) {
+                if (alias != null && !alias.trim().isEmpty()) {
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                }
+            }
+        }
+
+        return node;
+    }
+
+    private static CommandSpec aliasChild(String alias, CommandSpec child) {
+        // Reuse child metadata/handler but expose under alias literal.
+        CommandSpec.Builder b = CommandSpec.builder(alias)
+                .description(child.description())
+                .permission(child.permission())
+                .hidden(child.hidden());
+        for (CommandSpec gc : child.children()) b.then(gc);
+        // args
+        try {
+            for (ru.pml.api.command.v1.CommandArg arg : child.args()) b.arg(arg);
+        } catch (Throwable ignored) {}
+        if (child.handler() != null) b.executes(child.handler());
+        return b.build();
+    }
+
+    private LiteralArgumentBuilder<Object> buildChildLiteral(CommandSpec spec, String canonicalRoot) {
+        LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(spec.name());
+        node.requires(src -> canUse(src, spec.permission()));
+        node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
+
+        // Greedy tail for this node.
+        node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
+                .requires(src -> canUse(src, spec.permission()))
+                .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
                 .executes(ctx -> {
                     String raw = StringArgumentType.getString(ctx, "args");
-                    return execute(ctx, canonicalName, splitArgs(raw));
+                    List<String> tail = splitArgs(raw);
+                    return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, tail));
                 }));
-        dispatcher.register(root);
+
+        for (CommandSpec child : spec.children()) {
+            node.then(buildChildLiteral(child, canonicalRoot));
+            for (String alias : child.aliases()) {
+                if (alias != null && !alias.trim().isEmpty()) {
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                }
+            }
+        }
+        return node;
+    }
+
+    private List<String> extractArgs(CommandContext<Object> ctx, String canonicalRoot) {
+        // Parse from input: "/<root> <args...>"
+        try {
+            String input = ctx.getInput();
+            if (input == null) return Collections.emptyList();
+            String s = input.trim();
+            if (s.startsWith("/")) s = s.substring(1);
+            List<String> parts = splitArgs(s);
+            if (parts.isEmpty()) return Collections.emptyList();
+            // drop root literal token
+            if (parts.size() == 1) return Collections.emptyList();
+            return new ArrayList<String>(parts.subList(1, parts.size()));
+        } catch (Throwable t) {
+            return Collections.emptyList();
+        }
+    }
+
+    private List<String> withPathPrefix(CommandContext<Object> ctx, String canonicalRoot, List<String> tail) {
+        // Brigadier gives us only the greedy tail for this node; recover literal path from input.
+        List<String> full = extractArgs(ctx, canonicalRoot);
+        if (full.isEmpty()) return tail;
+        // extractArgs parses full input, so it's the best source.
+        return full;
+    }
+
+    private List<String> extractArgsForCompletion(String input) {
+        if (input == null) return Collections.singletonList("");
+        String s = input;
+        if (s.startsWith("/")) s = s.substring(1);
+        int sp = s.indexOf(' ');
+        if (sp < 0) return Collections.singletonList("");
+        String afterRoot = s.substring(sp + 1);
+        return splitArgsForCompletion(afterRoot);
+    }
+
+    private boolean canUse(Object source, String permission) {
+        try {
+            CommandSender sender = new FabricCommandSender(source);
+            return permission == null || permission.trim().isEmpty() || sender.hasPermission(permission);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private int execute(CommandContext<Object> ctx, String commandName, List<String> args) {
@@ -72,8 +192,8 @@ final class FabricCommandBridge {
     private CompletableFuture<Suggestions> suggest(CommandContext<Object> ctx, String commandName, SuggestionsBuilder builder) {
         try {
             CommandSender sender = new FabricCommandSender(ctx.getSource());
-            String remaining = builder.getRemaining();
-            List<String> args = splitArgsForCompletion(remaining);
+            String input = ctx.getInput();
+            List<String> args = extractArgsForCompletion(input);
             List<String> suggestions = commands.suggest(sender, commandName, args);
             for (String s : suggestions) {
                 if (s != null) builder.suggest(s);
@@ -95,7 +215,6 @@ final class FabricCommandBridge {
         if (raw == null || raw.isEmpty()) {
             return Collections.singletonList("");
         }
-        // Preserve trailing empty token so dispatcher knows we are completing a new arg.
         List<String> out = new ArrayList<String>();
         StringBuilder cur = new StringBuilder();
         for (int i = 0; i < raw.length(); i++) {
@@ -105,11 +224,7 @@ final class FabricCommandBridge {
                     out.add(cur.toString());
                     cur.setLength(0);
                 }
-                // skip consecutive spaces but remember there was a separator
             } else {
-                // if we had a separator and cur is empty, nothing special
-                // but we need to detect "token1 token2 " (trailing space)
-                // handle by looking ahead
                 cur.append(c);
             }
         }

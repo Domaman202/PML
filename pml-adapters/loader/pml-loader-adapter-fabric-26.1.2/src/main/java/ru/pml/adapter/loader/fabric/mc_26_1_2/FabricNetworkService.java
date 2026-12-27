@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.network.v1.NetworkSide;
+import ru.pml.core.network.v1.PmlNetWire;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
 
@@ -18,9 +19,9 @@ final class FabricNetworkService extends SimpleNetworkService {
     private final Supplier<net.minecraft.server.MinecraftServer> server;
 
     // Wire-compatible with Folia adapter: single channel pml:net and payload
-    // [int channelUtf8Len][channelUtf8Bytes][int payloadLen][payloadBytes]
+    // [int channelUtf8Len][channelUtf8Bytes][int payloadLen][payloadBytes] (see PmlNetWire).
     static final CustomPacketPayload.Type<PmlNetPayload> TYPE =
-            new CustomPacketPayload.Type<PmlNetPayload>(Identifier.fromNamespaceAndPath("pml", "net"));
+            new CustomPacketPayload.Type<PmlNetPayload>(Identifier.parse(PmlNetWire.WIRE_CHANNEL));
     static final StreamCodec<RegistryFriendlyByteBuf, PmlNetPayload> CODEC = StreamCodec.of(
             (buf, payload) -> {
                 byte[] ch = payload.channel().getBytes(java.nio.charset.StandardCharsets.UTF_8);

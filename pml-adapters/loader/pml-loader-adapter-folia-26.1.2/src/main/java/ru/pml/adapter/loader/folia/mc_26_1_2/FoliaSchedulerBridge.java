@@ -1,54 +1,392 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
- * Minimal scheduler bridge for Folia/Paper.
+ * Scheduler bridge for Folia/Paper.
  *
- * <p>Folia has no global main-thread scheduler; this bridge exposes safe
- * global/async/region scheduling primitives for adapters/mod code.</p>
+ * <p>Folia has no single main thread. This bridge exposes safe primitives for
+ * global-region, region, entity and async scheduling, plus small thread/ownership
+ * helpers. All task methods validate arguments and never throw from Folia callbacks.</p>
  */
 public final class FoliaSchedulerBridge {
+
+    /** Cancellable handle for a scheduled task. */
+    public interface TaskHandle {
+        /** Cancels the task (idempotent). */
+        void cancel();
+
+        /** @return {@code true} if cancellation was requested or the task is cancelled */
+        boolean isCancelled();
+    }
 
     private final Plugin plugin;
 
     public FoliaSchedulerBridge(@NotNull Plugin plugin) {
+        if (plugin == null) throw new IllegalArgumentException("plugin must not be null");
         this.plugin = plugin;
-    }
-
-    /** Runs a task on Folia global region scheduler. */
-    public void runGlobal(@NotNull Runnable task) {
-        Bukkit.getGlobalRegionScheduler().execute(plugin, task);
-    }
-
-    /** Runs an async task. */
-    public void runAsync(@NotNull Runnable task) {
-        Bukkit.getAsyncScheduler().runNow(plugin, scheduledTask -> task.run());
-    }
-
-    /** Runs an async task after delay. */
-    public void runAsyncLater(@NotNull Runnable task, long delay, @NotNull TimeUnit unit) {
-        Bukkit.getAsyncScheduler().runDelayed(plugin, scheduledTask -> task.run(), delay, unit);
-    }
-
-    /** Runs task on the region owning the location. */
-    public void runAt(@NotNull Location location, @NotNull Runnable task) {
-        Bukkit.getRegionScheduler().execute(plugin, location, task);
-    }
-
-    /** Runs task on the region owning the entity. */
-    public void runFor(@NotNull Entity entity, @NotNull Runnable task) {
-        entity.getScheduler().execute(plugin, task, null, 1L);
     }
 
     /** @return owning plugin */
     public @NotNull Plugin plugin() {
         return plugin;
+    }
+
+    // ---------------------------------------------------------------------
+    // Global region
+    // ---------------------------------------------------------------------
+
+    /** Runs a task on Folia global region scheduler. */
+    public void runGlobal(@NotNull Runnable task) {
+        Runnable safe = safe("runGlobal", task);
+        Bukkit.getGlobalRegionScheduler().execute(plugin, safe);
+    }
+
+    /** Runs a task on global region after delay (ticks). */
+    public @NotNull TaskHandle runGlobalLater(@NotNull Runnable task, long delayTicks) {
+        Runnable safe = safe("runGlobalLater", task);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getGlobalRegionScheduler().runDelayed(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                Math.max(1L, delayTicks));
+        return wrap(st, cancelled);
+    }
+
+    /** Runs a repeating task on global region scheduler (ticks). */
+    public @NotNull TaskHandle runGlobalRepeating(@NotNull Runnable task, long initialDelayTicks, long periodTicks) {
+        Runnable safe = safe("runGlobalRepeating", task);
+        validatePeriod(periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                Math.max(1L, initialDelayTicks),
+                Math.max(1L, periodTicks));
+        return wrap(st, cancelled);
+    }
+
+    // ---------------------------------------------------------------------
+    // Async
+    // ---------------------------------------------------------------------
+
+    /** Runs an async task. */
+    public void runAsync(@NotNull Runnable task) {
+        Runnable safe = safe("runAsync", task);
+        Bukkit.getAsyncScheduler().runNow(plugin, st -> safe.run());
+    }
+
+    /** Runs an async task after delay. */
+    public @NotNull TaskHandle runAsyncLater(@NotNull Runnable task, long delay, @NotNull TimeUnit unit) {
+        Runnable safe = safe("runAsyncLater", task);
+        if (unit == null) throw new IllegalArgumentException("unit must not be null");
+        if (delay < 0) throw new IllegalArgumentException("delay must not be negative: " + delay);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getAsyncScheduler().runDelayed(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                delay, unit);
+        return wrap(st, cancelled);
+    }
+
+    /** Runs a repeating async task. */
+    public @NotNull TaskHandle runAsyncRepeating(@NotNull Runnable task, long initialDelay, long period, @NotNull TimeUnit unit) {
+        Runnable safe = safe("runAsyncRepeating", task);
+        if (unit == null) throw new IllegalArgumentException("unit must not be null");
+        if (initialDelay < 0) throw new IllegalArgumentException("initialDelay must not be negative: " + initialDelay);
+        if (period <= 0) throw new IllegalArgumentException("period must be positive: " + period);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getAsyncScheduler().runAtFixedRate(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                initialDelay, period, unit);
+        return wrap(st, cancelled);
+    }
+
+    /** Cancels async tasks scheduled by this plugin via Folia async scheduler. */
+    public void cancelAsyncTasks() {
+        try {
+            Bukkit.getAsyncScheduler().cancelTasks(plugin);
+        } catch (Throwable ignored) {
+            // no-op
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Region (location / chunk)
+    // ---------------------------------------------------------------------
+
+    /** Runs task on the region owning the location. */
+    public void runAt(@NotNull Location location, @NotNull Runnable task) {
+        Runnable safe = safe("runAt", task);
+        Location loc = requireLocation(location);
+        World world = requireWorld(loc);
+        Bukkit.getRegionScheduler().execute(plugin, world, chunkX(loc), chunkZ(loc), safe);
+    }
+
+    /** Runs task on the region owning the chunk. */
+    public void runAt(@NotNull World world, int chunkX, int chunkZ, @NotNull Runnable task) {
+        Runnable safe = safe("runAt(chunk)", task);
+        if (world == null) throw new IllegalArgumentException("world must not be null");
+        Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, safe);
+    }
+
+    /** Runs task on the region owning the location after delay (ticks). */
+    public @NotNull TaskHandle runAtLater(@NotNull Location location, @NotNull Runnable task, long delayTicks) {
+        Runnable safe = safe("runAtLater", task);
+        Location loc = requireLocation(location);
+        World world = requireWorld(loc);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getRegionScheduler().runDelayed(plugin, world, chunkX(loc), chunkZ(loc),
+                t -> { if (!cancelled.get()) safe.run(); },
+                Math.max(1L, delayTicks));
+        return wrap(st, cancelled);
+    }
+
+    /** Runs repeating task on the region owning the location (ticks). */
+    public @NotNull TaskHandle runAtRepeating(@NotNull Location location, @NotNull Runnable task,
+                                              long initialDelayTicks, long periodTicks) {
+        Runnable safe = safe("runAtRepeating", task);
+        Location loc = requireLocation(location);
+        World world = requireWorld(loc);
+        validatePeriod(periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getRegionScheduler().runAtFixedRate(plugin, world, chunkX(loc), chunkZ(loc),
+                t -> { if (!cancelled.get()) safe.run(); },
+                Math.max(1L, initialDelayTicks),
+                Math.max(1L, periodTicks));
+        return wrap(st, cancelled);
+    }
+
+    /** Runs repeating task on the region owning the chunk (ticks). */
+    public @NotNull TaskHandle runAtRepeating(@NotNull World world, int chunkX, int chunkZ, @NotNull Runnable task,
+                                              long initialDelayTicks, long periodTicks) {
+        Runnable safe = safe("runAtRepeating(chunk)", task);
+        if (world == null) throw new IllegalArgumentException("world must not be null");
+        validatePeriod(periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = Bukkit.getRegionScheduler().runAtFixedRate(plugin, world, chunkX, chunkZ,
+                t -> { if (!cancelled.get()) safe.run(); },
+                Math.max(1L, initialDelayTicks),
+                Math.max(1L, periodTicks));
+        return wrap(st, cancelled);
+    }
+
+    // ---------------------------------------------------------------------
+    // Entity
+    // ---------------------------------------------------------------------
+
+    /**
+     * Runs task on the entity's scheduler.
+     *
+     * @param retired callback run if entity is retired before execution (may be {@code null})
+     * @return {@code true} if task was scheduled
+     */
+    public boolean runFor(@NotNull Entity entity, @NotNull Runnable task, @Nullable Runnable retired) {
+        Runnable safe = safe("runFor", task);
+        Entity e = requireEntity(entity);
+        return e.getScheduler().execute(plugin, safe, safeRetired(retired), 1L);
+    }
+
+    /** Runs task on the entity's scheduler (no retired callback). */
+    public boolean runFor(@NotNull Entity entity, @NotNull Runnable task) {
+        return runFor(entity, task, null);
+    }
+
+    /** Runs delayed task on the entity's scheduler. */
+    public @Nullable TaskHandle runForLater(@NotNull Entity entity, @NotNull Runnable task,
+                                            long delayTicks, @Nullable Runnable retired) {
+        Runnable safe = safe("runForLater", task);
+        Entity e = requireEntity(entity);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = e.getScheduler().runDelayed(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                safeRetired(retired),
+                Math.max(1L, delayTicks));
+        return st == null ? null : wrap(st, cancelled);
+    }
+
+    /** Runs delayed task on the entity's scheduler (no retired callback). */
+    public @Nullable TaskHandle runForLater(@NotNull Entity entity, @NotNull Runnable task, long delayTicks) {
+        return runForLater(entity, task, delayTicks, null);
+    }
+
+    /** Runs repeating task on the entity's scheduler. */
+    public @Nullable TaskHandle runForRepeating(@NotNull Entity entity, @NotNull Runnable task,
+                                                long initialDelayTicks, long periodTicks,
+                                                @Nullable Runnable retired) {
+        Runnable safe = safe("runForRepeating", task);
+        Entity e = requireEntity(entity);
+        validatePeriod(periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        ScheduledTask st = e.getScheduler().runAtFixedRate(plugin,
+                t -> { if (!cancelled.get()) safe.run(); },
+                safeRetired(retired),
+                Math.max(1L, initialDelayTicks),
+                Math.max(1L, periodTicks));
+        return st == null ? null : wrap(st, cancelled);
+    }
+
+    /** Runs repeating task on the entity's scheduler (no retired callback). */
+    public @Nullable TaskHandle runForRepeating(@NotNull Entity entity, @NotNull Runnable task,
+                                                long initialDelayTicks, long periodTicks) {
+        return runForRepeating(entity, task, initialDelayTicks, periodTicks, null);
+    }
+
+    // ---------------------------------------------------------------------
+    // Thread / ownership helpers
+    // ---------------------------------------------------------------------
+
+    /** @return {@code true} if current thread is Folia global tick thread */
+    public boolean isGlobalTickThread() {
+        try {
+            return Bukkit.isGlobalTickThread();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** @return {@code true} if current thread owns the location's region */
+    public boolean isOwnedByCurrentRegion(@NotNull Location location) {
+        Location loc = requireLocation(location);
+        World world = requireWorld(loc);
+        try {
+            return Bukkit.isOwnedByCurrentRegion(loc);
+        } catch (Throwable ignored) {
+            // Fallback to chunk-based check.
+        }
+        return isOwnedByCurrentRegion(world, loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+    }
+
+    /** @return {@code true} if current thread owns the block position's region */
+    public boolean isOwnedByCurrentRegion(@NotNull World world, int blockX, int blockY, int blockZ) {
+        if (world == null) throw new IllegalArgumentException("world must not be null");
+        return isOwnedByCurrentRegion(world, blockX >> 4, blockZ >> 4);
+    }
+
+    /** @return {@code true} if current thread owns the chunk's region */
+    public boolean isOwnedByCurrentRegion(@NotNull World world, int chunkX, int chunkZ) {
+        if (world == null) throw new IllegalArgumentException("world must not be null");
+        try {
+            return Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** @return {@code true} if current thread owns the entity's region */
+    public boolean isOwnedByCurrentRegion(@NotNull Entity entity) {
+        Entity e = requireEntity(entity);
+        try {
+            return Bukkit.isOwnedByCurrentRegion(e);
+        } catch (Throwable t) {
+            // Best-effort fallback: check entity location.
+            try {
+                Location loc = e.getLocation();
+                if (loc != null && loc.getWorld() != null) {
+                    return Bukkit.isOwnedByCurrentRegion(loc);
+                }
+            } catch (Throwable ignored) {
+                // no-op
+            }
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Internals
+    // ---------------------------------------------------------------------
+
+    private static @NotNull TaskHandle wrap(@NotNull final ScheduledTask task, @NotNull final AtomicBoolean cancelled) {
+        if (task == null) throw new IllegalArgumentException("task must not be null");
+        return new TaskHandle() {
+            @Override
+            public void cancel() {
+                cancelled.set(true);
+                try {
+                    task.cancel();
+                } catch (Throwable ignored) {
+                    // no-op
+                }
+            }
+
+            @Override
+            public boolean isCancelled() {
+                if (cancelled.get()) return true;
+                try {
+                    return task.isCancelled();
+                } catch (Throwable t) {
+                    return cancelled.get();
+                }
+            }
+        };
+    }
+
+    private Runnable safe(final String name, final Runnable task) {
+        if (task == null) throw new IllegalArgumentException("task must not be null");
+        return new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    task.run();
+                } catch (Throwable t) {
+                    try {
+                        plugin.getLogger().severe("[PML] FoliaSchedulerBridge task '" + name + "' failed: " + t);
+                        t.printStackTrace(System.err);
+                    } catch (Throwable ignored) {
+                        // no-op
+                    }
+                }
+            }
+        };
+    }
+
+    private static @Nullable Runnable safeRetired(final Runnable retired) {
+        if (retired == null) return null;
+        return new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    retired.run();
+                } catch (Throwable ignored) {
+                    // no-op
+                }
+            }
+        };
+    }
+
+    private static void validatePeriod(long periodTicks) {
+        if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
+    }
+
+    private static @NotNull Location requireLocation(Location location) {
+        if (location == null) throw new IllegalArgumentException("location must not be null");
+        return location;
+    }
+
+    private static @NotNull World requireWorld(Location location) {
+        World world = location.getWorld();
+        if (world == null) throw new IllegalArgumentException("location.world must not be null");
+        return world;
+    }
+
+    private static @NotNull Entity requireEntity(Entity entity) {
+        if (entity == null) throw new IllegalArgumentException("entity must not be null");
+        return entity;
+    }
+
+    private static int chunkX(Location loc) {
+        return loc.getBlockX() >> 4;
+    }
+
+    private static int chunkZ(Location loc) {
+        return loc.getBlockZ() >> 4;
     }
 }

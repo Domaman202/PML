@@ -31,6 +31,7 @@ public final class FoliaPmlLoaderAdapter {
 
     private ModLoader modLoader;
     private PlatformContext context;
+    private FoliaSchedulerBridge scheduler;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -69,6 +70,7 @@ public final class FoliaPmlLoaderAdapter {
 
         MixinService mixinService = new ReflectiveMixinService();
         FoliaSchedulerBridge scheduler = new FoliaSchedulerBridge(plugin);
+        this.scheduler = scheduler;
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -108,7 +110,7 @@ public final class FoliaPmlLoaderAdapter {
             loader.loadAll(mods);
             loader.start();
             log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
-            log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region)");
+            log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
@@ -162,6 +164,15 @@ public final class FoliaPmlLoaderAdapter {
     }
 
     public void onDisable() {
+        FoliaSchedulerBridge scheduler = this.scheduler;
+        if (scheduler != null) {
+            try {
+                scheduler.cancelAsyncTasks();
+            } catch (Throwable ignored) {
+                // no-op
+            }
+            this.scheduler = null;
+        }
         ModLoader loader = this.modLoader;
         if (loader != null) {
             try {

@@ -168,6 +168,28 @@ public final class FabricPmlLoaderAdapter {
                             ctx.reply("[PML] mods=" + (modLoader == null ? 0 : modLoader.mods().size())
                                     + " commands=" + commands.commands().size());
                         }).build())
+                .then(CommandSpec.builder("status")
+                        .description("Show PML services and runtime status")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            PlatformContext c = this.context;
+                            if (c == null) { ctx.reply("[PML] context not initialized"); return; }
+                            ctx.reply("[PML] platform=" + c.platform() + " mc=" + c.mcVersion() + " side=" + c.side().name());
+                            ctx.reply("[PML] mods=" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " commands=" + commands.commands().size());
+                            ctx.reply("[PML] capabilities: bytecodeTransform=" + c.capabilities().bytecodeTransform()
+                                    + " regionScheduler=" + c.capabilities().regionScheduler()
+                                    + " clientRendering=" + c.capabilities().clientRendering());
+                            StringBuilder sv = new StringBuilder();
+                            for (Class<?> t : c.services()) {
+                                if (sv.length() > 0) sv.append(", ");
+                                sv.append(t.getSimpleName());
+                            }
+                            ctx.reply("[PML] services (" + c.services().size() + "): " + (sv.length() == 0 ? "<none>" : sv.toString()));
+                            ctx.reply("[PML] mixin=" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
+                                    + " eventBus=" + c.optionalService(EventBus.class).isPresent()
+                                    + " scheduler=" + c.optionalService(Scheduler.class).isPresent());
+                        }).build())
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods")
                         .permission("pml.command.reload")
@@ -193,7 +215,7 @@ public final class FabricPmlLoaderAdapter {
                         }).build())
                 .executes(ctx -> {
                     ctx.reply("[PML] Use /pml help for subcommands.");
-                    ctx.reply("Available: list, info, reload, commands, help");
+                    ctx.reply("Available: list, info, status, reload, commands, help");
                 })
                 .build());
     }

@@ -185,6 +185,29 @@ public final class FoliaPmlLoaderAdapter {
                                     + " §fcommands=§e" + commands.commands().size());
                         })
                         .build())
+                .then(CommandSpec.builder("status")
+                        .description("Show PML services and runtime status")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            PlatformContext c = this.context;
+                            if (c == null) { ctx.reply("§c[PML] context not initialized"); return; }
+                            ctx.reply("§6[PML] §fplatform=§e" + c.platform() + " §fmc=§e" + c.mcVersion() + " §fside=§e" + c.side().name());
+                            ctx.reply("§6[PML] §fmods=§e" + (modLoader == null ? 0 : modLoader.mods().size())
+                                    + " §fcommands=§e" + commands.commands().size());
+                            ctx.reply("§6[PML] §fcapabilities: bytecodeTransform=§e" + c.capabilities().bytecodeTransform()
+                                    + " §fregionScheduler=§e" + c.capabilities().regionScheduler()
+                                    + " §fclientRendering=§e" + c.capabilities().clientRendering());
+                            StringBuilder sv = new StringBuilder();
+                            for (Class<?> t : c.services()) {
+                                if (sv.length() > 0) sv.append(", ");
+                                sv.append(t.getSimpleName());
+                            }
+                            ctx.reply("§6[PML] §fservices (§e" + c.services().size() + "§f): §7" + (sv.length() == 0 ? "<none>" : sv.toString()));
+                            ctx.reply("§6[PML] §fmixin=§e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
+                                    + " §feventBus=§e" + c.optionalService(EventBus.class).isPresent()
+                                    + " §fscheduler=§e" + c.optionalService(Scheduler.class).isPresent());
+                        })
+                        .build())
                 .then(CommandSpec.builder("reload")
                         .description("Soft-reload loaded PML mods")
                         .permission("pml.command.reload")
@@ -216,7 +239,7 @@ public final class FoliaPmlLoaderAdapter {
                 .executes(ctx -> {
                     // default: show help-like summary
                     ctx.reply("§6[PML] §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Доступно: §flist, info, reload, commands, help");
+                    ctx.reply("§7Доступно: §flist, info, status, reload, commands, help");
                 })
                 .build());
     }

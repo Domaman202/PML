@@ -86,19 +86,27 @@ final class FoliaPermissionService implements PermissionService {
     }
 
     @Override
-    public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
-        if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) return "invalid";
+    public @NotNull ru.pml.api.permission.v1.PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) {
+            return new ru.pml.api.permission.v1.PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
+        }
         CommandSender sender = asBukkitSender(subject);
+        String n = node.trim();
         if (sender == null) {
             boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-            return (allowed ? "allowed" : "denied") + " (default=" + defaultValue + ")";
+            return new ru.pml.api.permission.v1.PermissionDecision(allowed, "default", defaultValue, n);
         }
-        String n = node.trim();
         Permission registered = sender.getServer().getPluginManager().getPermission(n);
         if (registered != null || sender.isPermissionSet(n)) {
-            return (sender.hasPermission(n) ? "allowed" : "denied") + " (bukkit)";
+            return new ru.pml.api.permission.v1.PermissionDecision(sender.hasPermission(n), "bukkit", defaultValue, n);
         }
         boolean allowed = applyDefault(sender, defaultValue);
-        return (allowed ? "allowed" : "denied") + " (bukkit default=" + defaultValue + ")";
+        return new ru.pml.api.permission.v1.PermissionDecision(allowed, "bukkit-default", defaultValue, n);
+    }
+
+    @Override
+    public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        ru.pml.api.permission.v1.PermissionDecision d = resolve(subject, node, defaultValue);
+        return (d.allowed() ? "allowed" : "denied") + " (" + d.source() + ", default=" + d.defaultValue() + ")";
     }
 }

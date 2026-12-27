@@ -5,7 +5,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandService;
-import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.EventBus;
@@ -520,8 +519,8 @@ public final class FoliaPmlLoaderAdapter {
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
         @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
         @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+        @Override public boolean dispatch(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public java.util.List<String> suggest(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
 
         private void registerPermissions(CommandSpec spec) {
             if (spec == null || permissions == null) return;

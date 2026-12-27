@@ -285,10 +285,53 @@ public final class FoliaPmlLoaderAdapter {
                             }
                         })
                         .build())
+                .then(CommandSpec.builder("perms")
+                        .description("List registered permission nodes")
+                        .permission("pml.command")
+                        .arg(ru.pml.api.command.v1.CommandArg.optional("filter").description("Node filter").suggests(c -> {
+                            java.util.List<String> out = new java.util.ArrayList<String>();
+                            PlatformContext pc = this.context;
+                            if (pc != null && pc.optionalService(PermissionService.class).isPresent()) {
+                                for (PermissionNode n : pc.service(PermissionService.class).nodes()) out.add(n.node());
+                            }
+                            return out;
+                        }))
+                        .executes(ctx -> {
+                            PlatformContext c = this.context;
+                            if (c == null || !c.optionalService(PermissionService.class).isPresent()) {
+                                ctx.reply("§c§lPML §8» §fPermissionService unavailable");
+                                return;
+                            }
+                            String filter = ctx.arg(0, null);
+                            PermissionService ps = c.service(PermissionService.class);
+                            int shown = 0;
+                            ctx.reply("§6§lPML §8» §fPermission nodes:");
+                            for (PermissionNode n : ps.nodes()) {
+                                if (filter != null && !filter.trim().isEmpty()) {
+                                    String f = filter.trim().toLowerCase(java.util.Locale.ROOT);
+                                    String nn = n.node().toLowerCase(java.util.Locale.ROOT);
+                                    if (!nn.contains(f)) continue;
+                                }
+                                String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
+                                ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
+                                shown++;
+                            }
+                            if (shown == 0) ctx.reply(" §8• §7(no matches)");
+                        })
+                        .build())
+                .then(CommandSpec.builder("about")
+                        .description("Show PML loader info")
+                        .permission("pml.command")
+                        .executes(ctx -> {
+                            ctx.reply("§6§lPML §8» §fProgrammable Mod Loader");
+                            ctx.reply("§7Platform: §b" + (context == null ? "unknown" : context.platform()) + " §7MC: §b" + (context == null ? "unknown" : context.mcVersion()));
+                            ctx.reply("§7Mods loaded: §e" + (modLoader == null ? 0 : modLoader.mods().size()) + " §7Commands: §e" + commands.commands().size());
+                        })
+                        .build())
                 .executes(ctx -> {
                     // default: show help-like summary
                     ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Доступно: §flist§7, §finfo§7, §fstatus§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
+                    ctx.reply("§7Доступно: §flist§7, §finfo§7, §fstatus§7, §fperms§7, §freload§7, §fcommands§7, §fabout§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build());
     }

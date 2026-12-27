@@ -8,7 +8,8 @@
   "license": "Apache-2.0",
   "environment": "*",
   "entrypoints": {
-    "main": ["ru.pml.adapter.loader.fabric.mc_26_1_2.FabricPmlMod"]
+    "main": ["ru.pml.adapter.loader.fabric.mc_26_1_2.FabricPmlMod"],
+    "client": ["ru.pml.adapter.loader.fabric.mc_26_1_2.FabricPmlClientMod"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

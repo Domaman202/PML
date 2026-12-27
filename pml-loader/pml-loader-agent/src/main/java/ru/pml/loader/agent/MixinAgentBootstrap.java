@@ -20,6 +20,22 @@ public final class MixinAgentBootstrap {
     private MixinAgentBootstrap() {
     }
 
+    private static void gotoPhaseDefault() {
+        try {
+            Class<?> env = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
+            Object phaseDefault = env.getField("DEFAULT_PHASE").get(null);
+            if (phaseDefault == null) {
+                // fallback to enum constant
+                @SuppressWarnings({"unchecked","rawtypes"})
+                Class<? extends Enum> phaseEnum = (Class<? extends Enum>) Class.forName("org.spongepowered.asm.mixin.MixinEnvironment$Phase");
+                phaseDefault = Enum.valueOf(phaseEnum, "DEFAULT");
+            }
+            env.getMethod("gotoPhase", Class.forName("org.spongepowered.asm.mixin.MixinEnvironment$Phase")).invoke(null, phaseDefault);
+        } catch (Throwable ignored) {
+            // best-effort
+        }
+    }
+
     /**
      * Инициализирует Mixin.
      *
@@ -34,9 +50,7 @@ public final class MixinAgentBootstrap {
         System.setProperty("mixin.env.remapRefMap", "false");
         try {
             // Если платформа уже подняла Mixin (Fabric/Forge и т.п.), init() не нужен.
-            if (Mixins.class == null) {
-                return new MixinAgentResult(false, "mixin runtime not present");
-            }
+            Class.forName("org.spongepowered.asm.mixin.Mixins");
             try {
                 MixinBootstrap.init();
                 try { MixinBootstrap.getPlatform().prepare(null); } catch (Throwable ignored) {}

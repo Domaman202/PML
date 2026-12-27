@@ -1,8 +1,6 @@
 package ru.pml.core.mixin.v1;
 
 import org.jetbrains.annotations.NotNull;
-import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.Mixins;
 import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.mixin.v1.MixinSpec;
 
@@ -10,12 +8,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * MixinService, который регистрирует конфиги через SpongePowered Mixin API.
+ * MixinService, который регистрирует конфиги через SpongePowered Mixin reflection API.
  * Работает на платформах, где Mixin есть в runtime.
  */
 public final class ReflectiveMixinService implements MixinService {
@@ -35,8 +34,8 @@ public final class ReflectiveMixinService implements MixinService {
 
     private static boolean detect() {
         try {
-            Class<?> cls = Mixins.class;
-            return cls != null;
+            Class.forName("org.spongepowered.asm.mixin.Mixins");
+            return true;
         } catch (Throwable t) {
             return false;
         }
@@ -89,7 +88,9 @@ public final class ReflectiveMixinService implements MixinService {
 
             addToClasspath(generatedDir);
 
-            Mixins.addConfiguration(configName);
+            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
+            Method add = mixins.getMethod("addConfiguration", String.class);
+            add.invoke(null, configName);
         } catch (RuntimeException e) {
             throw e;
         } catch (Throwable t) {
@@ -99,9 +100,12 @@ public final class ReflectiveMixinService implements MixinService {
 
     private static void ensureEarlyPhase(@NotNull MixinSpec spec) {
         try {
-            MixinEnvironment env = MixinEnvironment.getCurrentEnvironment();
+            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
+            Method getCurrent = envClass.getMethod("getCurrentEnvironment");
+            Object env = getCurrent.invoke(null);
             if (env == null) return;
-            Object phase = env.getPhase();
+            Method getPhase = env.getClass().getMethod("getPhase");
+            Object phase = getPhase.invoke(env);
             if (phase == null) return;
             String name = String.valueOf(phase);
             // PML standalone agent moves to DEFAULT after registration; configs registered at DEFAULT/MOD may be too late.
@@ -144,6 +148,8 @@ public final class ReflectiveMixinService implements MixinService {
         try (Writer w = new OutputStreamWriter(new FileOutputStream(configFile), StandardCharsets.UTF_8)) {
             w.write(sb.toString());
         }
+        // target/remap are carried by the mixin annotation itself; spec.targetClass() is validated/mapped metadata.
+        // remap option is exposed via spec.remap()/options for generators that emit mixin source/config variants.
     }
 
     private static String optionOrDefault(MixinSpec spec, String key, String def) {
@@ -193,19 +199,55 @@ public final class ReflectiveMixinService implements MixinService {
     }
 
     private static void addToClasspath(File dir) throws Exception {
-        // Best-effort: if the generated directory is already visible to the classloader, no-op.
-        // Avoid reflection; callers should ensure generated config resources are loadable.
         ClassLoader cl = ReflectiveMixinService.class.getClassLoader();
         URL url = dir.toURI().toURL();
-        if (cl == null) return;
-        // No-op when resource access is already available through system properties.
-        String existing = System.getProperty("java.class.path");
-        if (existing != null && !existing.isEmpty()) {
-            // keep dir available for loaders that read classpath property (best-effort, no mutation)
+        // URLClassLoader
+        try {
+            Method m = java.net.URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
+            m.setAccessible(true);
+            m.invoke(cl, url);
+            return;
+        } catch (Throwable ignored) {
         }
-        // Intentionally no reflective classloader mutation.
-        if (url == null) {
-            throw new IllegalStateException("Generated mixin config URL is null");
+        for (String name : new String[] {"addUrlFwd", "addUrl", "addURL"}) {
+            try {
+                Method m = cl.getClass().getMethod(name, URL.class);
+                m.invoke(cl, url);
+                return;
+            } catch (Throwable ignored) {
+            }
+            try {
+                Method m = cl.getClass().getDeclaredMethod(name, URL.class);
+                m.setAccessible(true);
+                m.invoke(cl, url);
+                return;
+            } catch (Throwable ignored) {
+            }
         }
+        for (String name : new String[] {"addCodeSource", "addPath"}) {
+            try {
+                Method m = cl.getClass().getMethod(name, java.nio.file.Path.class);
+                m.invoke(cl, dir.toPath());
+                return;
+            } catch (Throwable ignored) {
+            }
+            try {
+                Method m = cl.getClass().getDeclaredMethod(name, java.nio.file.Path.class);
+                m.setAccessible(true);
+                m.invoke(cl, dir.toPath());
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            Class<?> iface = Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClassLoaderInterface");
+            if (iface.isInstance(cl)) {
+                Method m = iface.getMethod("addCodeSource", java.nio.file.Path.class);
+                m.invoke(cl, dir.toPath());
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        // If we cannot add, registration may still work if dir is already on classpath.
     }
 }

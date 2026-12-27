@@ -47,9 +47,7 @@ public final class StandaloneMixinService implements IMixinService {
 
     private static boolean hasClass(String name) {
         try {
-            ClassLoader cl = StandaloneMixinService.class.getClassLoader();
-            if (cl == null) return false;
-            cl.loadClass(name);
+            Class.forName(name, false, StandaloneMixinService.class.getClassLoader());
             return true;
         } catch (Throwable t) {
             return false;
@@ -173,19 +171,15 @@ public final class StandaloneMixinService implements IMixinService {
     }
 
     private static Class<?> loadClassAny(String name, boolean initialize) throws ClassNotFoundException {
-        // initialize flag is not supported without reflection; class initialization happens on first use.
         try {
-            return cl().loadClass(name);
+            return Class.forName(name, initialize, cl());
         } catch (ClassNotFoundException ignored) {
         }
         try {
-            ClassLoader own = StandaloneMixinService.class.getClassLoader();
-            if (own != null) return own.loadClass(name);
+            return Class.forName(name, initialize, StandaloneMixinService.class.getClassLoader());
         } catch (ClassNotFoundException ignored) {
         }
-        ClassLoader sys = ClassLoader.getSystemClassLoader();
-        if (sys != null) return sys.loadClass(name);
-        throw new ClassNotFoundException(name);
+        return Class.forName(name, initialize, ClassLoader.getSystemClassLoader());
     }
 
     static final class ClassProvider implements IClassProvider {
@@ -206,9 +200,7 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public Class<?> findAgentClass(String name, boolean initialize) throws ClassNotFoundException {
-            ClassLoader own = StandaloneMixinService.class.getClassLoader();
-            if (own != null) return own.loadClass(name);
-            return loadClassAny(name, initialize);
+            return Class.forName(name, initialize, StandaloneMixinService.class.getClassLoader());
         }
     }
 

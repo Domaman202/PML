@@ -1,0 +1,171 @@
+package ru.pml.adapter.loader.folia.mc_26_1_2;
+
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.NotNull;
+import ru.pml.api.scheduler.v1.ScheduledTask;
+import ru.pml.api.scheduler.v1.Scheduler;
+
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Folia implementation of the portable {@link Scheduler} API.
+ *
+ * <p>Global tasks are dispatched to Folia's global region scheduler. Async tasks use
+ * Folia's async scheduler. Region/entity-specific scheduling is exposed by
+ * {@link FoliaSchedulerBridge} (platform service).</p>
+ */
+public final class FoliaSchedulerService implements Scheduler {
+
+    private final Plugin plugin;
+    private final AtomicLong tick = new AtomicLong(0L);
+    private final ScheduledTask tickCounter;
+
+    public FoliaSchedulerService(@NotNull Plugin plugin) {
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
+        // Best-effort tick counter on global region.
+        this.tickCounter = runGlobalRepeating(1L, 1L, new Runnable() {
+            @Override
+            public void run() {
+                tick.incrementAndGet();
+            }
+        });
+    }
+
+    @Override
+    public void runGlobal(@NotNull Runnable task) {
+        Runnable safe = safe(task);
+        Bukkit.getGlobalRegionScheduler().execute(plugin, safe);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runGlobalLater(long delayTicks, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st =
+                Bukkit.getGlobalRegionScheduler().runDelayed(plugin,
+                        t -> { if (!cancelled.get()) safe.run(); },
+                        Math.max(1L, delayTicks));
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runGlobalRepeating(long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st =
+                Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin,
+                        t -> { if (!cancelled.get()) safe.run(); },
+                        Math.max(1L, initialDelayTicks),
+                        Math.max(1L, periodTicks));
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public void runAsync(@NotNull Runnable task) {
+        Runnable safe = safe(task);
+        Bukkit.getAsyncScheduler().runNow(plugin, st -> safe.run());
+    }
+
+    @Override
+    public @NotNull ScheduledTask runAsyncLater(long delayMillis, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        if (delayMillis < 0) throw new IllegalArgumentException("delayMillis must not be negative: " + delayMillis);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st =
+                Bukkit.getAsyncScheduler().runDelayed(plugin,
+                        t -> { if (!cancelled.get()) safe.run(); },
+                        delayMillis, TimeUnit.MILLISECONDS);
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runAsyncRepeating(long initialDelayMillis, long periodMillis, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        if (initialDelayMillis < 0) throw new IllegalArgumentException("initialDelayMillis must not be negative: " + initialDelayMillis);
+        if (periodMillis <= 0) throw new IllegalArgumentException("periodMillis must be positive: " + periodMillis);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st =
+                Bukkit.getAsyncScheduler().runAtFixedRate(plugin,
+                        t -> { if (!cancelled.get()) safe.run(); },
+                        initialDelayMillis, periodMillis, TimeUnit.MILLISECONDS);
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public boolean isMainThread() {
+        try {
+            return Bukkit.isGlobalTickThread();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    public long currentTick() {
+        return tick.get();
+    }
+
+    /** Cancels internal tasks (tick counter). */
+    public void shutdown() {
+        try {
+            tickCounter.cancel();
+        } catch (Throwable ignored) {
+            // no-op
+        }
+    }
+
+    private Runnable safe(final Runnable task) {
+        Objects.requireNonNull(task, "task");
+        final Runnable t = task;
+        return new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    t.run();
+                } catch (Throwable ex) {
+                    try {
+                        plugin.getLogger().severe("[PML] Scheduler task failed: " + ex);
+                        ex.printStackTrace(System.err);
+                    } catch (Throwable ignored) {
+                        // no-op
+                    }
+                }
+            }
+        };
+    }
+
+    private static @NotNull ScheduledTask wrap(@NotNull final io.papermc.paper.threadedregions.scheduler.ScheduledTask task,
+                                               @NotNull final AtomicBoolean cancelled) {
+        return new ScheduledTask() {
+            @Override
+            public void cancel() {
+                cancelled.set(true);
+                try {
+                    task.cancel();
+                } catch (Throwable ignored) {
+                    // no-op
+                }
+            }
+
+            @Override
+            public boolean isCancelled() {
+                if (cancelled.get()) return true;
+                try {
+                    return task.isCancelled();
+                } catch (Throwable t) {
+                    return cancelled.get();
+                }
+            }
+
+            @Override
+            public String toString() {
+                return "ScheduledTask{cancelled=" + isCancelled() + "}";
+            }
+        };
+    }
+}

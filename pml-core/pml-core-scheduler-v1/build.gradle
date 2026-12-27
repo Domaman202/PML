@@ -1,0 +1,6 @@
+/*
+ * Универсальная реализация Scheduler.
+ */
+dependencies {
+    api project(':pml-api:pml-api-scheduler-v1')
+}

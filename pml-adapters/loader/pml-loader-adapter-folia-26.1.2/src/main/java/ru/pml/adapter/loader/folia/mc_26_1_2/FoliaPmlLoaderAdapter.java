@@ -5,6 +5,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.mixin.v1.MixinService;
+import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
@@ -32,6 +33,7 @@ public final class FoliaPmlLoaderAdapter {
     private ModLoader modLoader;
     private PlatformContext context;
     private FoliaSchedulerBridge scheduler;
+    private FoliaSchedulerService schedulerService;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -70,7 +72,9 @@ public final class FoliaPmlLoaderAdapter {
 
         MixinService mixinService = new ReflectiveMixinService();
         FoliaSchedulerBridge scheduler = new FoliaSchedulerBridge(plugin);
+        FoliaSchedulerService schedulerService = new FoliaSchedulerService(plugin);
         this.scheduler = scheduler;
+        this.schedulerService = schedulerService;
         PlatformContext ctx = new ContextBuilder()
                 .platform("folia")
                 .mcVersion("26.1.2")
@@ -86,6 +90,7 @@ public final class FoliaPmlLoaderAdapter {
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
                 .service(MixinService.class, mixinService)
+                .service(Scheduler.class, schedulerService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
@@ -172,6 +177,15 @@ public final class FoliaPmlLoaderAdapter {
                 // no-op
             }
             this.scheduler = null;
+        }
+        FoliaSchedulerService schedulerService = this.schedulerService;
+        if (schedulerService != null) {
+            try {
+                schedulerService.shutdown();
+            } catch (Throwable ignored) {
+                // no-op
+            }
+            this.schedulerService = null;
         }
         ModLoader loader = this.modLoader;
         if (loader != null) {

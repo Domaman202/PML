@@ -69,6 +69,18 @@ public final class PmlAgent {
         start(null, inst);
     }
 
+    private static @Nullable String detectAgentJarPath() {
+        try {
+            java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
+            if (loc != null) {
+                File f = new File(loc.toURI());
+                if (f.isFile() && f.getName().endsWith(".jar")) return f.getAbsolutePath();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private static void start(@Nullable String args, @Nullable Instrumentation inst) {
         if (started) {
             return;
@@ -175,10 +187,15 @@ public final class PmlAgent {
                 // Self-attach does not magically give Instrumentation object; it can load an agent jar.
                 // If agent jar path is known, load it.
                 String jar = System.getProperty("pml.agent.jar", "");
+                if (jar == null || jar.trim().isEmpty()) {
+                    jar = detectAgentJarPath();
+                }
                 if (jar != null && !jar.trim().isEmpty()) {
                     Method loadAgent = vmClass.getMethod("loadAgent", String.class);
                     loadAgent.invoke(vm, jar);
                     LOG.info("PML: requested self-attach loadAgent(" + jar + ")");
+                } else {
+                    LOG.warn("PML: cannot self-attach: agent jar path not found (set -Dpml.agent.jar=...)");
                 }
             } finally {
                 vmClass.getMethod("detach").invoke(vm);

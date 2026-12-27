@@ -84,6 +84,9 @@ public final class FoliaPmlLoaderAdapter {
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
         log.info("[PML] config dir: " + configDir.toAbsolutePath());
 
+        // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
+        tryInitMixinAgent(log);
+
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
         try {
@@ -99,6 +102,19 @@ public final class FoliaPmlLoaderAdapter {
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
+        }
+    }
+
+    private static void tryInitMixinAgent(Logger log) {
+        try {
+            ClassLoader cl = ClassLoader.getSystemClassLoader();
+            Class<?> agent = Class.forName("ru.pml.loader.agent.PmlAgent", true, cl);
+            agent.getMethod("initIfNeeded").invoke(null);
+            log.info("[PML] Mixin agent initIfNeeded() invoked (no -javaagent path)");
+        } catch (ClassNotFoundException e) {
+            // agent not on classpath - ok
+        } catch (Throwable t) {
+            log.warn("[PML] Mixin agent initIfNeeded() failed: " + t);
         }
     }
 

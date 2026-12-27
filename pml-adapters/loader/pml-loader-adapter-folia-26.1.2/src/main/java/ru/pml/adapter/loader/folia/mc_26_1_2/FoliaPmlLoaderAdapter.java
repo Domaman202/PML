@@ -105,7 +105,6 @@ public final class FoliaPmlLoaderAdapter {
         log.info("[PML] Folia loader adapter bootstrap (platform=folia, mc=26.1.2, side=SERVER)");
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
         log.info("[PML] config dir: " + configDir.toAbsolutePath());
-        eventBus.post(new LifecycleEvents.Init(ctx));
 
         // Optional: self-attach mixin agent (no -javaagent flag) when agent classes are on classpath.
         tryInitMixinAgent(log);
@@ -123,11 +122,20 @@ public final class FoliaPmlLoaderAdapter {
             loader.start();
             log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
             log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
-            try {
-                eventBus.post(new ServerEvents.Ready(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Failed to post ServerEvents.Ready", t);
-            }
+
+            // Global tick event (Folia global region). Region-local ticks are intentionally not emitted.
+            final EventBus bus = eventBus;
+            final PlatformContext tickCtx = ctx;
+            schedulerService.runGlobalRepeating(1L, 1L, new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        bus.post(new ServerEvents.Tick(tickCtx, schedulerService.currentTick()));
+                    } catch (Throwable t) {
+                        log.error("[PML] Tick event dispatch failed", t);
+                    }
+                }
+            });
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
@@ -207,9 +215,9 @@ public final class FoliaPmlLoaderAdapter {
                     EventBus bus = ctx.optionalService(EventBus.class).orElse(null);
                     if (bus != null) {
                         try { bus.post(new ServerEvents.Stopping()); } catch (Throwable ignored) {}
-                        try { bus.post(new LifecycleEvents.Shutdown()); } catch (Throwable ignored) {}
                     }
                 }
+                // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
                 loader.shutdown();
                 System.out.println("[PML] Folia loader adapter shutdown complete");
             } catch (Throwable t) {

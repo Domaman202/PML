@@ -96,8 +96,6 @@ public final class FabricPmlLoaderAdapter {
         Logger log = Logger.of(ctx);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
 
-        eventBus.post(new LifecycleEvents.Init(ctx));
-
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
         try {
@@ -120,13 +118,6 @@ public final class FabricPmlLoaderAdapter {
                 eventBus.post(new ServerEvents.Tick(ctx, schedulerService.currentTick()));
             } catch (Throwable t) {
                 log.error("[PML] Server tick event dispatch failed", t);
-            }
-        });
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            try {
-                eventBus.post(new ServerEvents.Ready(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Server ready event dispatch failed", t);
             }
         });
         // Server lifecycle covers dedicated server and integrated server.
@@ -160,14 +151,7 @@ public final class FabricPmlLoaderAdapter {
         }
         Logger log = Logger.of(ctx);
         try {
-            EventBus eventBus = ctx.optionalService(EventBus.class).orElse(null);
-            if (eventBus != null) {
-                try {
-                    eventBus.post(new LifecycleEvents.Shutdown());
-                } catch (Throwable t) {
-                    log.error("[PML] Shutdown event dispatch failed", t);
-                }
-            }
+            // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
             log.info("[PML] Shutting down mods...");
             loader.shutdown();
             log.info("[PML] Shutdown complete");

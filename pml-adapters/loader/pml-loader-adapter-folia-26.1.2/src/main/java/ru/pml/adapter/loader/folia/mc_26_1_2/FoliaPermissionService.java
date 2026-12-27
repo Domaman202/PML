@@ -3,6 +3,7 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 import org.bukkit.command.CommandSender;
 import org.bukkit.permissions.Permission;
 import org.jetbrains.annotations.NotNull;
+import PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
@@ -86,27 +87,27 @@ final class FoliaPermissionService implements PermissionService {
     }
 
     @Override
-    public @NotNull ru.pml.api.permission.v1.PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+    public @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) {
-            return new ru.pml.api.permission.v1.PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
+            return new PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
         }
         CommandSender sender = asBukkitSender(subject);
         String n = node.trim();
         if (sender == null) {
             boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-            return new ru.pml.api.permission.v1.PermissionDecision(allowed, "default", defaultValue, n);
+            return new PermissionDecision(allowed, "default", defaultValue, n);
         }
         Permission registered = sender.getServer().getPluginManager().getPermission(n);
         if (registered != null || sender.isPermissionSet(n)) {
-            return new ru.pml.api.permission.v1.PermissionDecision(sender.hasPermission(n), "bukkit", defaultValue, n);
+            return new PermissionDecision(sender.hasPermission(n), "bukkit", defaultValue, n);
         }
         boolean allowed = applyDefault(sender, defaultValue);
-        return new ru.pml.api.permission.v1.PermissionDecision(allowed, "bukkit-default", defaultValue, n);
+        return new PermissionDecision(allowed, "bukkit-default", defaultValue, n);
     }
 
     @Override
     public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
-        ru.pml.api.permission.v1.PermissionDecision d = resolve(subject, node, defaultValue);
+        PermissionDecision d = resolve(subject, node, defaultValue);
         return (d.allowed() ? "allowed" : "denied") + " (" + d.source() + ", default=" + d.defaultValue() + ")";
     }
 }

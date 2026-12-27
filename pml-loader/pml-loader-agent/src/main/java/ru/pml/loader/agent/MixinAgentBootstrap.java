@@ -33,8 +33,15 @@ public final class MixinAgentBootstrap {
         System.setProperty("mixin.env.disableRefMap", "true");
         System.setProperty("mixin.env.remapRefMap", "false");
         try {
-            MixinBootstrap.init();
-            return new MixinAgentResult(true, null);
+            // Если платформа уже подняла Mixin (Fabric/Forge и т.п.), init() не нужен.
+            Class.forName("org.spongepowered.asm.mixin.Mixins");
+            try {
+                MixinBootstrap.init();
+                return new MixinAgentResult(true, "initialized");
+            } catch (Throwable already) {
+                // Уже инициализировано/нет сервиса bootstrap — но класс Mixins доступен, можно регистрировать.
+                return new MixinAgentResult(true, "mixin runtime present, init skipped: " + already);
+            }
         } catch (Throwable error) {
             Throwable cause = error.getCause() == null ? error : error.getCause();
             return new MixinAgentResult(false, cause.toString());

@@ -14,9 +14,19 @@ dependencies {
     implementation project(':pml-core:pml-core-json')
     implementation project(':pml-core:pml-core-mixin-v1')
 
-    // Mixin вызывается напрямую: compileOnly для компиляции + runtimeOnly для fat-jar.
-    compileOnly 'org.spongepowered:mixin:0.8.5'
-    runtimeOnly 'org.spongepowered:mixin:0.8.5'
+    // Mixin вызывается напрямую; implementation чтобы shadowJar включил transitives.
+    implementation 'org.spongepowered:mixin:0.8.5'
+    // Mixin 0.8.5 runtime deps (явно, т.к. часть transitives может не подтянуться).
+    implementation 'com.google.guava:guava:21.0'
+    implementation 'com.google.code.gson:gson:2.2.4'
+    implementation 'org.ow2.asm:asm:9.2'
+    implementation 'org.ow2.asm:asm-tree:9.2'
+    implementation 'org.ow2.asm:asm-commons:9.2'
+    implementation 'org.ow2.asm:asm-util:9.2'
+    implementation 'org.ow2.asm:asm-analysis:9.2'
+    implementation 'commons-io:commons-io:2.5'
+    implementation 'org.apache.logging.log4j:log4j-api:2.14.1'
+    implementation 'org.apache.logging.log4j:log4j-core:2.14.1'
 }
 
 jar {

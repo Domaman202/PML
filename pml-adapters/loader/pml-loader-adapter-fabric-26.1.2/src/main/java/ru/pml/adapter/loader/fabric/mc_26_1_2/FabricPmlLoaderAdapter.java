@@ -9,7 +9,7 @@ import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
-import ru.pml.core.mixin.v1.NoopMixinService;
+import ru.pml.core.mixin.v1.ReflectiveMixinService;
 import ru.pml.loader.api.Capabilities;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.ModContainer;
@@ -75,7 +75,7 @@ public final class FabricPmlLoaderAdapter {
                         .bytecodeTransform(true) // Fabric имеет нативный Mixin
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir))
-                .service(MixinService.class, new NoopMixinService())
+                .service(MixinService.class, new ReflectiveMixinService())
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
         this.context = ctx;
@@ -89,7 +89,7 @@ public final class FabricPmlLoaderAdapter {
             List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
             List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
             if (!mixinConfigs.isEmpty()) {
-                log.warn("[PML] Discovered mixin configs in pml.mod.json, but runtime registration is not wired yet: " + mixinConfigs);
+                log.info("[PML] Discovered PML mixin configs: " + mixinConfigs + " (native bootstrap plugin/agent should register them early)");
             }
             loader.loadAll(mods);
             loader.start();

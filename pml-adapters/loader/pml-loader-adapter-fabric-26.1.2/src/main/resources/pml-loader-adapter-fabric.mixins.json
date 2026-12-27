@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ru.pml.adapter.loader.fabric.mc_26_1_2.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "ru.pml.core.mixin.v1.PmlMixinBootstrapPlugin",
+  "mixins": [],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

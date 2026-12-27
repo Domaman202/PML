@@ -1,8 +1,17 @@
 /*
  * Обнаружение/регистрация mixin-конфигов из pml.mod.json.
  */
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+
 dependencies {
     api project(':pml-api:pml-api-mixin-v1')
     api project(':pml-core:pml-core-json')
     api project(':pml-loader:pml-loader-api')
+
+    // Только для компиляции MixinConfigPlugin; рантайм даёт платформа/агент.
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    compileOnly 'org.ow2.asm:asm-tree:9.7.1'
 }

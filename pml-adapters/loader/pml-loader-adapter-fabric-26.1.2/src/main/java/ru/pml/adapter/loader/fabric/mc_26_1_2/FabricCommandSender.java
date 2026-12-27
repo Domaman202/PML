@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.text.v1.Text;
 
 final class FabricCommandSender implements CommandSender {
 
@@ -49,6 +50,15 @@ final class FabricCommandSender implements CommandSender {
             source.sendSystemMessage(Component.literal(msg));
         } catch (Throwable t) {
             System.out.println(msg);
+        }
+    }
+
+    @Override
+    public void sendMessage(@NotNull Text message) {
+        try {
+            source.sendSystemMessage(FabricTexts.toMinecraft(message == null ? Text.empty() : message));
+        } catch (Throwable t) {
+            sendMessage(message == null ? "" : message.toPlain());
         }
     }
 

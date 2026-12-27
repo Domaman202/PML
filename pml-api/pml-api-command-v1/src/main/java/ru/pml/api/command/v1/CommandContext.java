@@ -2,6 +2,7 @@ package ru.pml.api.command.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.text.v1.Text;
 
 import java.util.Collections;
 import java.util.List;
@@ -15,6 +16,11 @@ public interface CommandContext {
 
     /** @return отправитель команды (никогда не {@code null}) */
     @NotNull CommandSender sender();
+
+    /** Отправляет текстовый компонент отправителю команды. */
+    default void reply(@NotNull Text message) {
+        sender().sendMessage(message);
+    }
 
     /** @return использованная корневая метка команды (никогда не {@code null}) */
     @NotNull String label();

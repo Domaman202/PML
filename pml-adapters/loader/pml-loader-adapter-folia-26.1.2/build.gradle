@@ -27,7 +27,9 @@ dependencies {
     implementation project(':pml-core:pml-core-mixin-v1')
     implementation project(':pml-api:pml-api-scheduler-v1')
     implementation project(':pml-api:pml-api-command-v1')
+    implementation project(':pml-api:pml-api-text-v1')
     implementation project(':pml-core:pml-core-command-v1')
+    implementation project(':pml-core:pml-core-text-v1')
     implementation project(':pml-api:pml-api-permission-v1')
     implementation project(':pml-core:pml-core-permission-v1')
 }

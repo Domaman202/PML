@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.text.v1.Text;
 
 final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
 
@@ -37,6 +38,18 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
             handle.sendMessage(message == null ? "" : message);
         } catch (Throwable ignored) {
             // no-op
+        }
+    }
+
+    @Override
+    public void sendMessage(@NotNull Text message) {
+        try {
+            handle.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message));
+        } catch (Throwable t) {
+            try {
+                handle.sendMessage(message == null ? "" : message.toPlain());
+            } catch (Throwable ignored) {
+            }
         }
     }
 

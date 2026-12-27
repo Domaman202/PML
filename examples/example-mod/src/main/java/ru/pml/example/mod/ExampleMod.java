@@ -8,6 +8,8 @@ import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.text.v1.Text;
+import ru.pml.api.text.v1.TextColor;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.loader.api.UniversalMod;
@@ -52,12 +54,21 @@ public final class ExampleMod implements UniversalMod {
                         boolean allowed = perms == null
                                 || perms.check(subject, "pml.example.hello", PermissionDefault.TRUE);
                         if (!allowed) {
-                            c.reply("§c[ExampleMod] §fNo permission: §epml.example.hello");
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
+                                    .append(Text.literal("No permission: ").color(TextColor.WHITE))
+                                    .append(Text.literal("pml.example.hello").color(TextColor.YELLOW)));
                             return;
                         }
                         String name = c.getString("name", c.sender().name());
-                        c.reply("§a§lExampleMod §8» §fHello, §b" + name + "§f!");
-                        c.reply("§7platform=§f" + ctx.platform() + " §7side=§f" + ctx.side().name());
+                        c.reply(Text.literal("ExampleMod").color(TextColor.GREEN).bold()
+                                .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                .append(Text.literal("Hello, ").color(TextColor.WHITE))
+                                .append(Text.literal(name).color(TextColor.AQUA))
+                                .append(Text.literal("!").color(TextColor.WHITE)));
+                        c.reply(Text.literal("platform=").color(TextColor.GRAY)
+                                .append(Text.literal(ctx.platform()).color(TextColor.WHITE))
+                                .append(Text.literal(" side=").color(TextColor.GRAY))
+                                .append(Text.literal(ctx.side().name()).color(TextColor.WHITE)));
                     })
                     .build();
 

@@ -3,6 +3,7 @@ package ru.pml.api.command.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
+import ru.pml.api.text.v1.Text;
 
 /**
  * Платформенно-независимый отправитель команды.
@@ -15,6 +16,11 @@ public interface CommandSender {
 
     /** Отправляет этому отправителю обычное текстовое сообщение. */
     void sendMessage(@NotNull String message);
+
+    /** Отправляет этому отправителю текстовый компонент. */
+    default void sendMessage(@NotNull Text message) {
+        sendMessage(message == null ? "" : message.toPlain());
+    }
 
     /**
      * Проверяет право доступа.

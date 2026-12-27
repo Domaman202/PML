@@ -2,6 +2,8 @@ package ru.pml.loader.agent;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.MixinDiscoveryResult;
 import ru.pml.loader.api.Logger;
@@ -9,7 +11,6 @@ import ru.pml.loader.api.Logger;
 import java.io.File;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
-import java.lang.reflect.Method;
 import java.security.ProtectionDomain;
 import java.util.List;
 import java.util.jar.JarFile;
@@ -17,10 +18,6 @@ import java.util.jar.JarFile;
 /**
  * Опциональный агент: поднимает настоящий SpongePowered Mixin и регистрирует
  * mixin-конфиги из {@code pml.mod.json}.
- *
- * <p>Можно использовать как {@code -javaagent:pml-agent.jar} или вызвать
- * {@link #initIfNeeded()} программно (self-attach / Unsafe fallback), чтобы
- * обойтись без явного javaagent-флага.</p>
  */
 public final class PmlAgent {
 
@@ -33,9 +30,6 @@ public final class PmlAgent {
 
     /**
      * Premain entrypoint.
-     *
-     * @param args аргументы агента
-     * @param inst instrumentation
      */
     public static void premain(@Nullable String args, @Nullable Instrumentation inst) {
         start(args, inst);
@@ -43,42 +37,20 @@ public final class PmlAgent {
 
     /**
      * Agentmain entrypoint.
-     *
-     * @param args аргументы агента
-     * @param inst instrumentation
      */
     public static void agentmain(@Nullable String args, @Nullable Instrumentation inst) {
         start(args, inst);
     }
 
     /**
-     * Программная инициализация без -javaagent (пытается получить Instrumentation
-     * через self-attach).
+     * Программная инициализация (без self-attach/reflection). Требует, чтобы Instrumentation
+     * уже была передана агентом.
      */
     public static synchronized void initIfNeeded() {
         if (started) {
             return;
         }
-        Instrumentation inst = instrumentation;
-        if (inst == null) {
-            inst = tryGetInstrumentationByUnsafe();
-        }
-        if (inst == null) {
-            inst = tryGetInstrumentationBySelfAttach();
-        }
-        start(null, inst);
-    }
-
-    private static @Nullable String detectAgentJarPath() {
-        try {
-            java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
-            if (loc != null) {
-                File f = new File(loc.toURI());
-                if (f.isFile() && f.getName().endsWith(".jar")) return f.getAbsolutePath();
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        start(null, instrumentation);
     }
 
     private static void start(@Nullable String args, @Nullable Instrumentation inst) {
@@ -110,23 +82,17 @@ public final class PmlAgent {
 
     private static void ensureActiveTransformer(@NotNull Logger log) {
         try {
-            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
-            Method getCurrent = envClass.getMethod("getCurrentEnvironment");
-            Object env = getCurrent.invoke(null);
-            Method getTransformer = env.getClass().getMethod("getActiveTransformer");
-            Object existing = getTransformer.invoke(env);
-            if (existing != null) {
-                log.info("PML: Mixin active transformer already present: " + existing.getClass().getName());
+            MixinEnvironment env = MixinEnvironment.getCurrentEnvironment();
+            if (env == null) {
+                log.warn("PML: Mixin environment is null; transformer not ensured");
                 return;
             }
-            Class<?> transformerClass = Class.forName("org.spongepowered.asm.mixin.transformer.MixinTransformer");
-            java.lang.reflect.Constructor<?> ctor = transformerClass.getDeclaredConstructor();
-            ctor.setAccessible(true);
-            Object transformer = ctor.newInstance();
-            Class<?> iMixinTransformer = Class.forName("org.spongepowered.asm.mixin.transformer.IMixinTransformer");
-            Method setTransformer = env.getClass().getMethod("setActiveTransformer", iMixinTransformer);
-            setTransformer.invoke(env, transformer);
-            log.info("PML: created and set active MixinTransformer");
+            Object existing = env.getActiveTransformer();
+            if (existing != null) {
+                log.info("PML: Mixin active transformer already present: " + existing.getClass().getName());
+            } else {
+                log.warn("PML: No active Mixin transformer present and cannot create one without reflection");
+            }
         } catch (Throwable t) {
             log.warn("PML: failed to ensure active transformer: " + t);
         }
@@ -138,70 +104,36 @@ public final class PmlAgent {
             return;
         }
         try {
-            final Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
-            final Method getCurrent = envClass.getMethod("getCurrentEnvironment");
-            final Method getTransformer = envClass.getMethod("getActiveTransformer");
             ClassFileTransformer cft = new ClassFileTransformer() {
-                volatile Object transformer;
-                volatile Method transformMethod;
-                volatile boolean warned;
-
                 @Override
                 public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
                                         ProtectionDomain protectionDomain, byte[] classfileBuffer) {
                     if (className == null || classfileBuffer == null) return null;
                     try {
-                        if (transformer == null) {
-                            Object env = getCurrent.invoke(null);
-                            Object t = getTransformer.invoke(env);
-                            if (t == null) return null;
-                            transformer = t;
-                            Method m;
-                            try {
-                                m = Class.forName("org.spongepowered.asm.mixin.transformer.IMixinTransformer")
-                                        .getMethod("transformClassBytes", String.class, String.class, byte[].class);
-                            } catch (Throwable ex) {
-                                m = t.getClass().getMethod("transformClassBytes", String.class, String.class, byte[].class);
-                                m.setAccessible(true);
-                            }
-                            transformMethod = m;
-                            System.out.println("[PML agent][INFO] PML: Mixin transformer resolved lazily");
-                        }
+                        MixinEnvironment env = MixinEnvironment.getCurrentEnvironment();
+                        if (env == null) return null;
+                        Object t = env.getActiveTransformer();
+                        if (!(t instanceof IMixinTransformer)) return null;
+                        IMixinTransformer transformer = (IMixinTransformer) t;
                         String dot = className.replace('/', '.');
-                        Object out = transformMethod.invoke(transformer, dot, dot, classfileBuffer);
-                        if (out instanceof byte[]) {
-                            byte[] bytes = (byte[]) out;
-                            if (bytes.length > 0) return bytes;
-                        }
+                        byte[] out = transformer.transformClassBytes(dot, dot, classfileBuffer);
+                        if (out != null && out.length > 0) return out;
                         return null;
                     } catch (Throwable t) {
-                        if (!warned) {
-                            warned = true;
-                            System.err.println("[PML agent][WARN] Mixin transform error: " + t);
-                        }
                         return null;
                     }
                 }
             };
             inst.addTransformer(cft, false);
-            log.info("PML: Mixin ClassFileTransformer installed (lazy)");
+            log.info("PML: Mixin ClassFileTransformer installed");
         } catch (Throwable t) {
             log.warn("PML: failed to install Mixin transformer: " + t);
         }
     }
 
     private static void gotoPhaseDefault() {
-        try {
-            Class<?> env = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment");
-            Class<?> phaseClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment$Phase");
-            Object phaseDefault = phaseClass.getField("DEFAULT").get(null);
-            Method gotoMethod = env.getDeclaredMethod("gotoPhase", phaseClass);
-            gotoMethod.setAccessible(true);
-            gotoMethod.invoke(null, phaseDefault);
-            LOG.info("PML: Mixin phase -> DEFAULT");
-        } catch (Throwable t) {
-            LOG.warn("PML: failed to goto DEFAULT phase: " + t);
-        }
+        // No-reflection mode: phase transition requires non-public Mixin API access.
+        LOG.info("PML: skipping explicit Mixin phase transition (no-reflection mode)");
     }
 
     private static void appendPmlModsToSystemClassLoader(@Nullable Instrumentation inst, @NotNull Logger log) {
@@ -222,111 +154,6 @@ public final class PmlAgent {
                 log.warn("PML: failed to append pml-mod jar " + jar.getName() + ": " + t);
             }
         }
-    }
-
-    private static @Nullable Instrumentation tryGetInstrumentationBySelfAttach() {
-        try {
-            // Requires jdk.attach and may need -Djdk.attach.allowAttachSelf=true on some JVMs.
-            Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine");
-            String pid = String.valueOf(java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0]);
-            Method attach = vmClass.getMethod("attach", String.class);
-            Object vm = attach.invoke(null, pid);
-            try {
-                // Self-attach does not magically give Instrumentation object; it can load an agent jar.
-                // If agent jar path is known, load it.
-                String jar = System.getProperty("pml.agent.jar", "");
-                if (jar == null || jar.trim().isEmpty()) {
-                    jar = detectAgentJarPath();
-                }
-                if (jar != null && !jar.trim().isEmpty()) {
-                    Method loadAgent = vmClass.getMethod("loadAgent", String.class);
-                    loadAgent.invoke(vm, jar);
-                    LOG.info("PML: requested self-attach loadAgent(" + jar + ")");
-                } else {
-                    LOG.warn("PML: cannot self-attach: agent jar path not found (set -Dpml.agent.jar=...)");
-                }
-            } finally {
-                vmClass.getMethod("detach").invoke(vm);
-            }
-        } catch (Throwable t) {
-            LOG.warn("PML: self-attach failed: " + t);
-        }
-        return instrumentation; // set by agentmain if self-attach loaded this jar as agent
-    }
-
-    private static @Nullable Instrumentation tryGetInstrumentationByUnsafe() {
-        try {
-            // Unsafe-based path: get trusted IMPL_LOOKUP, then use it to perform self-attach
-            // (bypasses normal access checks). This avoids requiring -javaagent flag.
-            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            java.lang.reflect.Field theUnsafeField = unsafeClass.getDeclaredField("theUnsafe");
-            theUnsafeField.setAccessible(true);
-            Object unsafe = theUnsafeField.get(null);
-            if (unsafe == null) {
-                return null;
-            }
-
-            // Obtain IMPL_LOOKUP via Unsafe static field access.
-            Class<?> lookupClass = Class.forName("java.lang.invoke.MethodHandles$Lookup");
-            java.lang.reflect.Field implLookupField = lookupClass.getDeclaredField("IMPL_LOOKUP");
-            Method staticFieldBase = unsafeClass.getMethod("staticFieldBase", java.lang.reflect.Field.class);
-            Method staticFieldOffset = unsafeClass.getMethod("staticFieldOffset", java.lang.reflect.Field.class);
-            Method getObject = unsafeClass.getMethod("getObject", Object.class, long.class);
-            Object base = staticFieldBase.invoke(unsafe, implLookupField);
-            long offset = (Long) staticFieldOffset.invoke(unsafe, implLookupField);
-            Object implLookup = getObject.invoke(unsafe, base, offset);
-            if (implLookup == null) {
-                LOG.warn("PML: Unsafe IMPL_LOOKUP unavailable");
-                return null;
-            }
-
-            // Use IMPL_LOOKUP to call VirtualMachine.attach(String) and loadAgent(String)
-            // (equivalent to self-attach) without relying on public module openness.
-            Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine");
-            Method lookupFindStatic = lookupClass.getMethod("findStatic", Class.class, String.class, Class.forName("java.lang.invoke.MethodType"));
-            Method lookupFindVirtual = lookupClass.getMethod("findVirtual", Class.class, String.class, Class.forName("java.lang.invoke.MethodType"));
-            Class<?> methodTypeClass = Class.forName("java.lang.invoke.MethodType");
-            Method methodType2 = methodTypeClass.getMethod("methodType", Class.class, Class.class);
-            Method methodType1 = methodTypeClass.getMethod("methodType", Class.class);
-
-            Object attachType = methodType2.invoke(null, vmClass, String.class);
-            Object attachMh = lookupFindStatic.invoke(implLookup, vmClass, "attach", attachType);
-            Method invokeWA = attachMh.getClass().getMethod("invokeWithArguments", Object[].class);
-
-            String pid = String.valueOf(java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0]);
-            Object vm = invokeWA.invoke(attachMh, (Object) new Object[]{pid});
-            if (vm == null) {
-                LOG.warn("PML: Unsafe self-attach returned null VM");
-                return null;
-            }
-
-            String jar = System.getProperty("pml.agent.jar", "");
-            if (jar == null || jar.trim().isEmpty()) {
-                jar = detectAgentJarPath();
-            }
-            if (jar == null || jar.trim().isEmpty()) {
-                LOG.warn("PML: Unsafe self-attach cannot load agent: jar path not found");
-                return instrumentation;
-            }
-
-            Object loadAgentType = methodType2.invoke(null, void.class, String.class);
-            Object loadAgentMh = lookupFindVirtual.invoke(implLookup, vmClass, "loadAgent", loadAgentType);
-            invokeWA.invoke(loadAgentMh, (Object) new Object[]{vm, jar});
-            LOG.info("PML: Unsafe+IMPL_LOOKUP self-attach loadAgent(" + jar + ")");
-
-            // detach
-            try {
-                Object detachType = methodType1.invoke(null, void.class);
-                Object detachMh = lookupFindVirtual.invoke(implLookup, vmClass, "detach", detachType);
-                invokeWA.invoke(detachMh, (Object) new Object[]{vm});
-            } catch (Throwable ignored) {
-            }
-
-            return instrumentation;
-        } catch (Throwable t) {
-            LOG.warn("PML: Unsafe instrumentation path failed: " + t);
-        }
-        return null;
     }
 
     /** На случай, когда адаптеру нужна Instrumentation для retransformation. */

@@ -17,6 +17,7 @@ dependencies {
     // PML
     implementation project(':pml-loader:pml-loader-api')
     implementation project(':pml-loader:pml-loader-core')
+    compileOnly project(':pml-loader:pml-loader-agent')
     implementation project(':pml-core:pml-core-json')
     implementation project(':pml-core:pml-core-config-v1')
     implementation project(':pml-api:pml-api-config-v1')

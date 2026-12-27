@@ -242,14 +242,18 @@ public final class FoliaPmlLoaderAdapter {
 
     private static void tryInitMixinAgent(Logger log) {
         try {
-            ClassLoader cl = ClassLoader.getSystemClassLoader();
-            Class<?> agent = Class.forName("ru.pml.loader.agent.PmlAgent", true, cl);
-            agent.getMethod("initIfNeeded").invoke(null);
+            PmlAgentInvoker.init();
             log.info("[PML] Mixin agent initIfNeeded() invoked (no -javaagent path)");
-        } catch (ClassNotFoundException e) {
+        } catch (NoClassDefFoundError e) {
             // agent not on classpath - ok
         } catch (Throwable t) {
             log.warn("[PML] Mixin agent initIfNeeded() failed: " + t);
+        }
+    }
+
+    private static final class PmlAgentInvoker {
+        private static void init() {
+            ru.pml.loader.agent.PmlAgent.initIfNeeded();
         }
     }
 

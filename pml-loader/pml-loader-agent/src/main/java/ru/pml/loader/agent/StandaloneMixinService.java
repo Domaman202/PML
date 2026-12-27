@@ -47,7 +47,9 @@ public final class StandaloneMixinService implements IMixinService {
 
     private static boolean hasClass(String name) {
         try {
-            Class.forName(name, false, StandaloneMixinService.class.getClassLoader());
+            ClassLoader cl = StandaloneMixinService.class.getClassLoader();
+            if (cl == null) return false;
+            cl.loadClass(name);
             return true;
         } catch (Throwable t) {
             return false;
@@ -171,15 +173,19 @@ public final class StandaloneMixinService implements IMixinService {
     }
 
     private static Class<?> loadClassAny(String name, boolean initialize) throws ClassNotFoundException {
+        // initialize flag is not supported without reflection; class initialization happens on first use.
         try {
-            return Class.forName(name, initialize, cl());
+            return cl().loadClass(name);
         } catch (ClassNotFoundException ignored) {
         }
         try {
-            return Class.forName(name, initialize, StandaloneMixinService.class.getClassLoader());
+            ClassLoader own = StandaloneMixinService.class.getClassLoader();
+            if (own != null) return own.loadClass(name);
         } catch (ClassNotFoundException ignored) {
         }
-        return Class.forName(name, initialize, ClassLoader.getSystemClassLoader());
+        ClassLoader sys = ClassLoader.getSystemClassLoader();
+        if (sys != null) return sys.loadClass(name);
+        throw new ClassNotFoundException(name);
     }
 
     static final class ClassProvider implements IClassProvider {
@@ -200,7 +206,9 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public Class<?> findAgentClass(String name, boolean initialize) throws ClassNotFoundException {
-            return Class.forName(name, initialize, StandaloneMixinService.class.getClassLoader());
+            ClassLoader own = StandaloneMixinService.class.getClassLoader();
+            if (own != null) return own.loadClass(name);
+            return loadClassAny(name, initialize);
         }
     }
 

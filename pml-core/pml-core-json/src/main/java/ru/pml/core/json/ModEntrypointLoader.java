@@ -26,7 +26,7 @@ public final class ModEntrypointLoader {
      */
     public static @NotNull UniversalMod load(@NotNull String className, @NotNull ClassLoader loader) {
         try {
-            Class<?> type = Class.forName(className, true, loader);
+            Class<?> type = loader.loadClass(className);
             if (!UniversalMod.class.isAssignableFrom(type)) {
                 throw new IllegalArgumentException(className + " does not implement UniversalMod");
             }

@@ -61,10 +61,10 @@ public final class PmlAgent {
         }
         Instrumentation inst = instrumentation;
         if (inst == null) {
-            inst = tryGetInstrumentationBySelfAttach();
+            inst = tryGetInstrumentationByUnsafe();
         }
         if (inst == null) {
-            inst = tryGetInstrumentationByUnsafe();
+            inst = tryGetInstrumentationBySelfAttach();
         }
         start(null, inst);
     }
@@ -208,16 +208,75 @@ public final class PmlAgent {
 
     private static @Nullable Instrumentation tryGetInstrumentationByUnsafe() {
         try {
-            // Best-effort Unsafe probe: find InstrumentationImpl instance via class statics.
+            // Unsafe-based path: get trusted IMPL_LOOKUP, then use it to perform self-attach
+            // (bypasses normal access checks). This avoids requiring -javaagent flag.
             Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            java.lang.reflect.Field f = unsafeClass.getDeclaredField("theUnsafe");
-            f.setAccessible(true);
-            Object unsafe = f.get(null);
-            // No portable field to read; keep as explicit fallback point.
-            if (unsafe != null) {
-                LOG.warn("PML: Unsafe available but portable Instrumentation extraction is not implemented; use -javaagent or self-attach with pml.agent.jar");
+            java.lang.reflect.Field theUnsafeField = unsafeClass.getDeclaredField("theUnsafe");
+            theUnsafeField.setAccessible(true);
+            Object unsafe = theUnsafeField.get(null);
+            if (unsafe == null) {
+                return null;
             }
-        } catch (Throwable ignored) {
+
+            // Obtain IMPL_LOOKUP via Unsafe static field access.
+            Class<?> lookupClass = Class.forName("java.lang.invoke.MethodHandles$Lookup");
+            java.lang.reflect.Field implLookupField = lookupClass.getDeclaredField("IMPL_LOOKUP");
+            Method staticFieldBase = unsafeClass.getMethod("staticFieldBase", java.lang.reflect.Field.class);
+            Method staticFieldOffset = unsafeClass.getMethod("staticFieldOffset", java.lang.reflect.Field.class);
+            Method getObject = unsafeClass.getMethod("getObject", Object.class, long.class);
+            Object base = staticFieldBase.invoke(unsafe, implLookupField);
+            long offset = (Long) staticFieldOffset.invoke(unsafe, implLookupField);
+            Object implLookup = getObject.invoke(unsafe, base, offset);
+            if (implLookup == null) {
+                LOG.warn("PML: Unsafe IMPL_LOOKUP unavailable");
+                return null;
+            }
+
+            // Use IMPL_LOOKUP to call VirtualMachine.attach(String) and loadAgent(String)
+            // (equivalent to self-attach) without relying on public module openness.
+            Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine");
+            Method lookupFindStatic = lookupClass.getMethod("findStatic", Class.class, String.class, Class.forName("java.lang.invoke.MethodType"));
+            Method lookupFindVirtual = lookupClass.getMethod("findVirtual", Class.class, String.class, Class.forName("java.lang.invoke.MethodType"));
+            Class<?> methodTypeClass = Class.forName("java.lang.invoke.MethodType");
+            Method methodType2 = methodTypeClass.getMethod("methodType", Class.class, Class.class);
+            Method methodType1 = methodTypeClass.getMethod("methodType", Class.class);
+
+            Object attachType = methodType2.invoke(null, vmClass, String.class);
+            Object attachMh = lookupFindStatic.invoke(implLookup, vmClass, "attach", attachType);
+            Method invokeWA = attachMh.getClass().getMethod("invokeWithArguments", Object[].class);
+
+            String pid = String.valueOf(java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0]);
+            Object vm = invokeWA.invoke(attachMh, (Object) new Object[]{pid});
+            if (vm == null) {
+                LOG.warn("PML: Unsafe self-attach returned null VM");
+                return null;
+            }
+
+            String jar = System.getProperty("pml.agent.jar", "");
+            if (jar == null || jar.trim().isEmpty()) {
+                jar = detectAgentJarPath();
+            }
+            if (jar == null || jar.trim().isEmpty()) {
+                LOG.warn("PML: Unsafe self-attach cannot load agent: jar path not found");
+                return instrumentation;
+            }
+
+            Object loadAgentType = methodType2.invoke(null, void.class, String.class);
+            Object loadAgentMh = lookupFindVirtual.invoke(implLookup, vmClass, "loadAgent", loadAgentType);
+            invokeWA.invoke(loadAgentMh, (Object) new Object[]{vm, jar});
+            LOG.info("PML: Unsafe+IMPL_LOOKUP self-attach loadAgent(" + jar + ")");
+
+            // detach
+            try {
+                Object detachType = methodType1.invoke(null, void.class);
+                Object detachMh = lookupFindVirtual.invoke(implLookup, vmClass, "detach", detachType);
+                invokeWA.invoke(detachMh, (Object) new Object[]{vm});
+            } catch (Throwable ignored) {
+            }
+
+            return instrumentation;
+        } catch (Throwable t) {
+            LOG.warn("PML: Unsafe instrumentation path failed: " + t);
         }
         return null;
     }

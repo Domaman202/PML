@@ -46,9 +46,13 @@ dependencies {
     implementation project(':pml-api:pml-api-command-v1')
     implementation project(':pml-api:pml-api-text-v1')
     implementation project(':pml-api:pml-api-server-v1')
+    implementation project(':pml-api:pml-api-display-v1')
+    implementation project(':pml-api:pml-api-network-v1')
     implementation project(':pml-core:pml-core-command-v1')
     implementation project(':pml-core:pml-core-text-v1')
     implementation project(':pml-core:pml-core-server-v1')
+    implementation project(':pml-core:pml-core-display-v1')
+    implementation project(':pml-core:pml-core-network-v1')
     implementation project(':pml-api:pml-api-permission-v1')
     implementation project(':pml-core:pml-core-permission-v1')
 }

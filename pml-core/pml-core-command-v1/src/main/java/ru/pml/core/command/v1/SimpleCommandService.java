@@ -150,7 +150,8 @@ public final class SimpleCommandService implements CommandService {
         ParseArgsResult parsed = parseArgs(target.args(), tail);
         if (parsed.error != null) {
             sender.sendMessage("§c" + parsed.error);
-            sender.sendMessage("§7Использование: §f" + target.usage(joinPath(label, match.path)));
+            sender.sendMessage("§7Использование: §f" + usage(target, label, match.path));
+            sendHelpHint(sender, label, match.path, target);
             return true;
         }
 
@@ -416,6 +417,15 @@ public final class SimpleCommandService implements CommandService {
     private static String formatAliases(List<String> aliases) {
         if (aliases == null || aliases.isEmpty()) return "";
         return " §8(" + join(aliases, ", ") + ")";
+    }
+
+    private static String usage(CommandSpec cmd, String label, List<String> path) {
+        return cmd.usage(joinPath(label, path));
+    }
+
+    private static void sendHelpHint(CommandSender sender, String label, List<String> path, CommandSpec cmd) {
+        if (sender == null || cmd == null) return;
+        sender.sendMessage("§7Подсказка: §f/" + joinPath(label, path) + " help");
     }
 
     private static String joinPath(String label, List<String> path) {

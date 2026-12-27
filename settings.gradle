@@ -33,6 +33,8 @@ include ':pml-api:pml-api-command-v1'
 include ':pml-api:pml-api-permission-v1'
 include ':pml-api:pml-api-text-v1'
 include ':pml-api:pml-api-server-v1'
+include ':pml-api:pml-api-network-v1'
+include ':pml-api:pml-api-display-v1'
 
 // --- Loader ---
 include ':pml-loader:pml-loader-api'
@@ -50,6 +52,8 @@ include ':pml-core:pml-core-command-v1'
 include ':pml-core:pml-core-permission-v1'
 include ':pml-core:pml-core-text-v1'
 include ':pml-core:pml-core-server-v1'
+include ':pml-core:pml-core-network-v1'
+include ':pml-core:pml-core-display-v1'
 
 // --- Adapters (loader) ---
 include ':pml-adapters:loader:pml-loader-adapter-fabric-26.1.2'

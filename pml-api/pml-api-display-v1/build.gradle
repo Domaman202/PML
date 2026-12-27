@@ -1,0 +1,9 @@
+/*
+ * API отображения (bossbar/tablist/sidebar).
+ */
+dependencies {
+    api project(':pml-api:pml-api-base')
+    api project(':pml-api:pml-api-text-v1')
+    api project(':pml-api:pml-api-server-v1')
+    api project(':pml-loader:pml-loader-api')
+}

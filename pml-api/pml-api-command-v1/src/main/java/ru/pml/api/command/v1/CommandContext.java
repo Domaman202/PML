@@ -28,6 +28,43 @@ public interface CommandContext {
         sender().sendMessage(message);
     }
 
+    /** @return {@code true}, если команду выполняет игрок */
+    default boolean isPlayer() {
+        return sender().isPlayer();
+    }
+
+    /** @return {@code true}, если команду выполняет консоль/сервер */
+    default boolean isConsole() {
+        return sender().isConsole();
+    }
+
+    /** @return имя отправителя команды */
+    default @NotNull String senderName() {
+        return sender().name();
+    }
+
+    /**
+     * Требует, чтобы команду выполнял игрок.
+     *
+     * @throws IllegalStateException если отправитель не игрок
+     */
+    default void requirePlayer() {
+        if (!isPlayer()) {
+            throw new IllegalStateException("Эта команда доступна только для игрока.");
+        }
+    }
+
+    /**
+     * Требует, чтобы команду выполняла консоль.
+     *
+     * @throws IllegalStateException если отправитель не консоль
+     */
+    default void requireConsole() {
+        if (!isConsole()) {
+            throw new IllegalStateException("Эта команда доступна только для консоли.");
+        }
+    }
+
     /** @return использованная корневая метка команды (никогда не {@code null}) */
     @NotNull String label();
 

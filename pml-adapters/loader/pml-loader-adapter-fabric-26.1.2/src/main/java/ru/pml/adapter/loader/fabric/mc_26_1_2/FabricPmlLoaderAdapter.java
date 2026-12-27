@@ -28,6 +28,8 @@ import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.ServerService;
+import ru.pml.api.display.v1.DisplayService;
+import ru.pml.api.network.v1.NetworkService;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
@@ -118,6 +120,8 @@ public final class FabricPmlLoaderAdapter {
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
                 .service(ServerService.class, new FabricServerService(() -> this.mcServer))
+                .service(DisplayService.class, new FabricDisplayService())
+                .service(NetworkService.class, new FabricNetworkService())
                 .service(PermissionService.class, permissionService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();

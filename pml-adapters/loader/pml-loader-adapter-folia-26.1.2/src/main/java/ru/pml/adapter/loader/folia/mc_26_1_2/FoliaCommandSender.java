@@ -81,6 +81,14 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
     }
 
     @Override
+    public @Nullable java.util.UUID uniqueId() {
+        try {
+            if (handle instanceof org.bukkit.entity.Player) return ((org.bukkit.entity.Player) handle).getUniqueId();
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    @Override
     public @Nullable Object nativeHandle() {
         return handle;
     }

@@ -17,6 +17,7 @@ import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
+import ru.pml.api.server.v1.ServerService;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
@@ -118,6 +119,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
+                .service(ServerService.class, new FoliaServerService())
                 .service(PermissionService.class, permissionService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)

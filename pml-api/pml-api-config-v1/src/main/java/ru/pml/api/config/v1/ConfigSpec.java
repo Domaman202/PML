@@ -22,4 +22,14 @@ public interface ConfigSpec {
      */
     @Nullable
     ConfigEntry entry(@NotNull String key);
+
+    /** Создаёт спецификацию из записей. */
+    static @NotNull ConfigSpec of(@NotNull ConfigEntry... entries) {
+        return SimpleConfigSpec.of(entries);
+    }
+
+    /** @return builder для сборки спецификации. */
+    static @NotNull SimpleConfigSpec.Builder builder() {
+        return SimpleConfigSpec.builder();
+    }
 }

@@ -99,6 +99,16 @@ final class FabricCommandSender implements CommandSender {
     }
 
     @Override
+    public @Nullable java.util.UUID uniqueId() {
+        try {
+            var e = source.getEntity();
+            return e == null ? null : e.getUUID();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    @Override
     public @Nullable Object nativeHandle() {
         return source;
     }

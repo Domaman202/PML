@@ -3,6 +3,7 @@ package ru.pml.api.command.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -25,8 +26,14 @@ public final class CommandArg {
         INT("целое число"),
         /** Целое число ({@code long}). */
         LONG("длинное целое"),
+        /** Дробное число ({@code double}). */
+        DOUBLE("дробное число"),
         /** Логическое значение ({@code true/false}). */
         BOOL("true/false"),
+        /** UUID ({@link java.util.UUID}). */
+        UUID("uuid"),
+        /** Строка из фиксированного набора вариантов. */
+        CHOICE("вариант"),
         /** Жадная строка: забирает все оставшиеся токены. */
         GREEDY_STRING("строка...");
 
@@ -81,74 +88,110 @@ public final class CommandArg {
     private final boolean greedy;
     private final Type type;
     private final SuggestionProvider suggestions;
+    private final List<String> choices;
 
-    private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions) {
+    private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices) {
         this.name = name;
         this.description = description;
         this.required = required;
         this.greedy = greedy || type == Type.GREEDY_STRING;
         this.type = type == null ? Type.WORD : type;
         this.suggestions = suggestions;
+        if (choices == null || choices.isEmpty()) {
+            this.choices = Collections.emptyList();
+        } else {
+            this.choices = Collections.unmodifiableList(new ArrayList<String>(choices));
+        }
     }
 
     /** Создаёт обязательный аргумент-слово. */
     public static @NotNull CommandArg of(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.WORD, null);
+        return new CommandArg(name, "", true, false, Type.WORD, null, null);
     }
 
     /** Создаёт необязательный аргумент-слово. */
     public static @NotNull CommandArg optional(@NotNull String name) {
-        return new CommandArg(name, "", false, false, Type.WORD, null);
+        return new CommandArg(name, "", false, false, Type.WORD, null, null);
     }
 
     /** Создаёт обязательный жадный строковый аргумент (все оставшиеся токены). */
     public static @NotNull CommandArg greedy(@NotNull String name) {
-        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null);
+        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null, null);
     }
 
     /** Создаёт обязательный аргумент-слово. */
     public static @NotNull CommandArg word(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.WORD, null);
+        return new CommandArg(name, "", true, false, Type.WORD, null, null);
     }
 
     /** Создаёт обязательный строковый аргумент (одно слово; алиас {@link #word(String)}). */
     public static @NotNull CommandArg string(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.STRING, null);
+        return new CommandArg(name, "", true, false, Type.STRING, null, null);
     }
 
     /** Создаёт обязательный целочисленный аргумент ({@code int}). */
     public static @NotNull CommandArg integer(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.INT, null);
+        return new CommandArg(name, "", true, false, Type.INT, null, null);
     }
 
     /** Создаёт обязательный целочисленный аргумент ({@code long}). */
     public static @NotNull CommandArg longArg(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.LONG, null);
+        return new CommandArg(name, "", true, false, Type.LONG, null, null);
+    }
+
+    /** Создаёт обязательный аргумент с плавающей точкой ({@code double}). */
+    public static @NotNull CommandArg doubleArg(@NotNull String name) {
+        return new CommandArg(name, "", true, false, Type.DOUBLE, null, null);
+    }
+
+    /** Создаёт обязательный аргумент с плавающей точкой ({@code double}). */
+    public static @NotNull CommandArg decimal(@NotNull String name) {
+        return doubleArg(name);
     }
 
     /** Создаёт обязательный логический аргумент ({@code true/false}). */
     public static @NotNull CommandArg bool(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.BOOL, null);
+        return new CommandArg(name, "", true, false, Type.BOOL, null, null);
+    }
+
+    /** Создаёт обязательный UUID-аргумент. */
+    public static @NotNull CommandArg uuid(@NotNull String name) {
+        return new CommandArg(name, "", true, false, Type.UUID, null, null);
+    }
+
+    /**
+     * Создаёт обязательный аргумент с фиксированным набором допустимых значений.
+     * Значение проверяется без учёта регистра; при успешном парсинге возвращается канонический вариант из списка.
+     */
+    public static @NotNull CommandArg choice(@NotNull String name, @NotNull List<String> choices) {
+        return new CommandArg(name, "", true, false, Type.CHOICE, null, choices);
+    }
+
+    /**
+     * Создаёт обязательный аргумент с фиксированным набором допустимых значений.
+     */
+    public static @NotNull CommandArg choice(@NotNull String name, String... choices) {
+        return choice(name, choices == null ? Collections.<String>emptyList() : Arrays.asList(choices));
     }
 
     /** Создаёт обязательный жадный строковый аргумент (все оставшиеся токены). */
     public static @NotNull CommandArg greedyString(@NotNull String name) {
-        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null);
+        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null, null);
     }
 
     /** Устанавливает описание аргумента. */
     public @NotNull CommandArg description(@NotNull String description) {
-        return new CommandArg(name, description == null ? "" : description, required, greedy, type, suggestions);
+        return new CommandArg(name, description == null ? "" : description, required, greedy, type, suggestions, choices);
     }
 
     /** Делает аргумент необязательным. */
     public @NotNull CommandArg optional() {
-        return new CommandArg(name, description, false, greedy, type, suggestions);
+        return new CommandArg(name, description, false, greedy, type, suggestions, choices);
     }
 
     /** Делает аргумент обязательным. */
     public @NotNull CommandArg required() {
-        return new CommandArg(name, description, true, greedy, type, suggestions);
+        return new CommandArg(name, description, true, greedy, type, suggestions, choices);
     }
 
     /**
@@ -159,12 +202,12 @@ public final class CommandArg {
         Type nextType = this.type;
         if (greedy) nextType = Type.GREEDY_STRING;
         else if (nextType == Type.GREEDY_STRING) nextType = Type.STRING;
-        return new CommandArg(name, description, required, greedy, nextType, suggestions);
+        return new CommandArg(name, description, required, greedy, nextType, suggestions, choices);
     }
 
     /** Устанавливает провайдер подсказок. */
     public @NotNull CommandArg suggests(@Nullable SuggestionProvider suggestions) {
-        return new CommandArg(name, description, required, greedy, type, suggestions);
+        return new CommandArg(name, description, required, greedy, type, suggestions, choices);
     }
 
     /** @return имя аргумента */
@@ -179,6 +222,8 @@ public final class CommandArg {
     public @NotNull Type type() { return type; }
     /** @return провайдер подсказок (может быть {@code null}) */
     public @Nullable SuggestionProvider suggestions() { return suggestions; }
+    /** @return допустимые варианты для {@link Type#CHOICE} (может быть пустым) */
+    public @NotNull List<String> choices() { return choices; }
 
     /**
      * Парсит строковое значение аргумента согласно его типу.
@@ -201,7 +246,13 @@ public final class CommandArg {
                 } catch (NumberFormatException e) {
                     return ParseResult.error("ожидалось целое число (long)");
                 }
-            case BOOL:
+            case DOUBLE:
+                try {
+                    return ParseResult.ok(Double.valueOf(value.trim()));
+                } catch (NumberFormatException e) {
+                    return ParseResult.error("ожидалось дробное число (double)");
+                }
+            case BOOL: {
                 String v = value.trim().toLowerCase(Locale.ROOT);
                 if ("true".equals(v) || "1".equals(v) || "yes".equals(v) || "on".equals(v)) {
                     return ParseResult.ok(Boolean.TRUE);
@@ -210,6 +261,25 @@ public final class CommandArg {
                     return ParseResult.ok(Boolean.FALSE);
                 }
                 return ParseResult.error("ожидалось логическое значение (true/false)");
+            }
+            case UUID:
+                try {
+                    return ParseResult.ok(java.util.UUID.fromString(value.trim()));
+                } catch (IllegalArgumentException e) {
+                    return ParseResult.error("ожидался UUID");
+                }
+            case CHOICE: {
+                String v = value.trim();
+                for (String choice : choices) {
+                    if (choice != null && choice.equalsIgnoreCase(v)) {
+                        return ParseResult.ok(choice);
+                    }
+                }
+                if (choices.isEmpty()) {
+                    return ParseResult.ok(v);
+                }
+                return ParseResult.error("ожидалось одно из: " + joinChoices(choices));
+            }
             case GREEDY_STRING:
             case STRING:
             case WORD:
@@ -220,7 +290,7 @@ public final class CommandArg {
 
     /**
      * Возвращает подсказки для аргумента. Для {@code BOOL} при отсутствии кастомного провайдера
-     * возвращает {@code true/false}.
+     * возвращает {@code true/false}. Для {@code CHOICE} возвращает допустимые варианты.
      */
     public @NotNull List<String> suggest(@NotNull CommandContext context) {
         if (suggestions != null) {
@@ -230,6 +300,9 @@ public final class CommandArg {
         if (type == Type.BOOL) {
             return Arrays.asList("true", "false");
         }
+        if (type == Type.CHOICE) {
+            return choices;
+        }
         return Collections.emptyList();
     }
 
@@ -238,5 +311,14 @@ public final class CommandArg {
         String n = name == null ? "arg" : name;
         if (isGreedy()) return required ? "<" + n + "...>" : "[" + n + "...]";
         return required ? "<" + n + ">" : "[" + n + "]";
+    }
+
+    private static String joinChoices(List<String> choices) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < choices.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(choices.get(i));
+        }
+        return sb.toString();
     }
 }

@@ -5,6 +5,8 @@ import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
 import ru.pml.api.text.v1.Text;
 
+import java.util.UUID;
+
 /**
  * Платформенно-независимый отправитель команды.
  */
@@ -36,6 +38,16 @@ public interface CommandSender {
     /** @return {@code true} для отправителя-игрока */
     default boolean isPlayer() {
         return !isConsole();
+    }
+
+    /** @return UUID отправителя, если есть (например, у игрока), иначе {@code null} */
+    default @Nullable UUID uniqueId() {
+        return null;
+    }
+
+    /** @return отображаемое имя отправителя (по умолчанию совпадает с {@link #name()}) */
+    default @NotNull String displayName() {
+        return name();
     }
 
     /** @return нативный платформенный объект, если есть */

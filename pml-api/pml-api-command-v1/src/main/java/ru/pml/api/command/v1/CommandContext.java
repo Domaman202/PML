@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Контекст выполнения команды.
@@ -16,6 +17,11 @@ public interface CommandContext {
 
     /** @return отправитель команды (никогда не {@code null}) */
     @NotNull CommandSender sender();
+
+    /** @return UUID отправителя или {@code null}, если отсутствует */
+    default @Nullable UUID senderId() {
+        return sender().uniqueId();
+    }
 
     /** Отправляет текстовый компонент отправителю команды. */
     default void reply(@NotNull Text message) {

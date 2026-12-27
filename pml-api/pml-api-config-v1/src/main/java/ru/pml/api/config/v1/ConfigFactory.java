@@ -6,7 +6,9 @@ import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -118,6 +120,45 @@ public interface ConfigFactory {
             } catch (NumberFormatException e) {
                 return fallback;
             }
+        }
+
+        /**
+         * Читает строковый список (разделители: запятая/новая строка/точка с запятой).
+         * Пустые элементы отбрасываются, элементы триммятся.
+         */
+        default @NotNull List<String> getStringList(@NotNull String key, @Nullable List<String> fallback) {
+            String value = getString(key, null);
+            if (value == null) {
+                return fallback == null ? Collections.<String>emptyList()
+                        : Collections.unmodifiableList(new ArrayList<String>(fallback));
+            }
+            String trimmed = value.trim();
+            if (trimmed.isEmpty()) {
+                return Collections.emptyList();
+            }
+            String[] parts = trimmed.split("[,;\\n\\r]+");
+            List<String> out = new ArrayList<String>(parts.length);
+            for (String part : parts) {
+                if (part == null) continue;
+                String item = part.trim();
+                if (!item.isEmpty()) {
+                    out.add(item);
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+
+        /**
+         * Устанавливает значение только если ключ отсутствует.
+         *
+         * @return {@code true}, если значение было установлено
+         */
+        default boolean setIfAbsent(@NotNull String key, @Nullable Object value) {
+            if (has(key)) {
+                return false;
+            }
+            set(key, value);
+            return true;
         }
 
         /**

@@ -11,6 +11,7 @@ import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
 import ru.pml.api.text.v1.TextColor;
 import ru.pml.loader.api.Logger;
@@ -61,6 +62,7 @@ public final class ExampleMod implements UniversalMod {
                             .optional()
                             .description("Name to greet")
                             .suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
+                    .arg(CommandArg.choice("mode", java.util.Arrays.asList("plain", "fancy")).optional().description("Greeting style"))
                     .executes(c -> {
                         PermissionService perms = ctx.optionalService(PermissionService.class).orElse(null);
                         Object subject = c.sender().nativeHandle() != null ? c.sender().nativeHandle() : c.sender();
@@ -73,15 +75,24 @@ public final class ExampleMod implements UniversalMod {
                             return;
                         }
                         String name = c.getString("name", c.sender().name());
-                        c.reply(Text.literal("ExampleMod").color(TextColor.GREEN).bold()
-                                .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                .append(Text.literal("Hello, ").color(TextColor.WHITE))
-                                .append(Text.literal(name).color(TextColor.AQUA))
-                                .append(Text.literal("!").color(TextColor.WHITE)));
+                        String mode = c.getString("mode", "fancy");
+                        Text msg = "plain".equalsIgnoreCase(mode)
+                                ? Text.literal("Hello, " + name + "! (uuid=" + c.sender().uniqueId() + ")")
+                                : Text.literal("ExampleMod").color(TextColor.GREEN).bold()
+                                    .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                    .append(Text.literal("Hello, ").color(TextColor.WHITE))
+                                    .append(Text.literal(name).color(TextColor.AQUA))
+                                    .append(Text.literal("!").color(TextColor.WHITE));
+                        c.reply(msg);
                         c.reply(Text.literal("platform=").color(TextColor.GRAY)
                                 .append(Text.literal(ctx.platform()).color(TextColor.WHITE))
                                 .append(Text.literal(" side=").color(TextColor.GRAY))
                                 .append(Text.literal(ctx.side().name()).color(TextColor.WHITE)));
+                        ctx.optionalService(ServerService.class).ifPresent(server -> {
+                            server.broadcast(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                    .append(Text.literal(name).color(TextColor.AQUA))
+                                    .append(Text.literal(" was greeted (online=" + server.onlineCount() + ")").color(TextColor.GRAY)));
+                        });
                     })
                     .build();
 

@@ -131,6 +131,30 @@ public final class FileConfigFactory implements ConfigFactory {
         }
 
         @Override
+        public synchronized @NotNull java.util.List<String> getStringList(@NotNull String key, @Nullable java.util.List<String> fallback) {
+            safeKey(key);
+            String value = props.getProperty(key);
+            if (value == null) {
+                return fallback == null ? java.util.Collections.<String>emptyList()
+                        : java.util.Collections.unmodifiableList(new java.util.ArrayList<String>(fallback));
+            }
+            String trimmed = value.trim();
+            if (trimmed.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+            String[] parts = trimmed.split("[,;\\n\\r]+");
+            java.util.List<String> out = new java.util.ArrayList<String>(parts.length);
+            for (String part : parts) {
+                if (part == null) continue;
+                String item = part.trim();
+                if (!item.isEmpty()) {
+                    out.add(item);
+                }
+            }
+            return java.util.Collections.unmodifiableList(out);
+        }
+
+        @Override
         public synchronized boolean has(@NotNull String key) {
             safeKey(key);
             return props.containsKey(key);
@@ -144,6 +168,20 @@ public final class FileConfigFactory implements ConfigFactory {
                 return;
             }
             props.setProperty(key, String.valueOf(value));
+        }
+
+        @Override
+        public synchronized boolean setIfAbsent(@NotNull String key, @Nullable Object value) {
+            safeKey(key);
+            if (props.containsKey(key)) {
+                return false;
+            }
+            if (value == null) {
+                props.remove(key);
+            } else {
+                props.setProperty(key, String.valueOf(value));
+            }
+            return true;
         }
 
         @Override

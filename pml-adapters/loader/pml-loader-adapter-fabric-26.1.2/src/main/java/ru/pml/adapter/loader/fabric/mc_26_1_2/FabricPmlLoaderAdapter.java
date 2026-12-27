@@ -27,6 +27,7 @@ import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
+import ru.pml.api.server.v1.ServerService;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
@@ -60,6 +61,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable ModLoader modLoader;
     private volatile @Nullable FabricSchedulerService schedulerService;
     private volatile @Nullable CommandService commandService;
+    private volatile @Nullable net.minecraft.server.MinecraftServer mcServer;
 
     /**
      * @return текущий адаптер (может быть {@code null} до инициализации)
@@ -115,6 +117,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
+                .service(ServerService.class, new FabricServerService(() -> this.mcServer))
                 .service(PermissionService.class, permissionService)
                 .nativeHandle(FabricLoader.getInstance())
                 .build();
@@ -153,6 +156,7 @@ public final class FabricPmlLoaderAdapter {
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            this.mcServer = server;
             try {
                 eventBus.post(new ServerEvents.Ready(ctx));
             } catch (Throwable t) {

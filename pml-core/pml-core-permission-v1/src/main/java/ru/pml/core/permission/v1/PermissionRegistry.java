@@ -10,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Потокобезопасный реестр метаданных permission-нод.
+ */
 public final class PermissionRegistry {
 
     private final Map<String, PermissionNode> nodes = new LinkedHashMap<String, PermissionNode>();

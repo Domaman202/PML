@@ -55,9 +55,9 @@ public interface CommandService {
     @NotNull List<String> suggest(@NotNull CommandSender sender, @NotNull String label, @NotNull List<String> args);
 
     /**
-     * Adds/replaces a child subcommand on an existing root command.
+     * Добавляет/заменяет дочернюю подкоманду у существующей root-команды.
      *
-     * @return {@code true} if root command existed and was updated
+     * @return {@code true}, если root-команда существовала и была обновлена
      */
     default boolean registerSubcommand(@NotNull String rootName, @NotNull CommandSpec child) {
         java.util.Optional<CommandSpec> rootOpt = get(rootName);

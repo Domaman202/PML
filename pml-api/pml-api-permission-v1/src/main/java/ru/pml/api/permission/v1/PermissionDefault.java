@@ -1,7 +1,7 @@
 package ru.pml.api.permission.v1;
 
 /**
- * Default permission decision when no explicit provider/rule exists.
+ * Значение права по умолчанию, когда нет явного провайдера/правила.
  */
 public enum PermissionDefault {
     FALSE,

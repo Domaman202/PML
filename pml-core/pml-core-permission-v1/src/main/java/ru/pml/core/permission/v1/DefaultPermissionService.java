@@ -8,7 +8,7 @@ import ru.pml.api.permission.v1.PermissionService;
 import java.util.Collection;
 
 /**
- * Fallback permission service. Platform adapters should replace this with a native integration.
+ * Fallback-реализация сервиса прав. Платформенные адаптеры должны заменять её нативной интеграцией.
  */
 public final class DefaultPermissionService implements PermissionService {
 

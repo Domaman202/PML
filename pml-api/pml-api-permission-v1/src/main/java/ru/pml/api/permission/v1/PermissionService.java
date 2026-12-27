@@ -8,10 +8,10 @@ import java.util.Collection;
 import java.util.Collections;
 
 /**
- * Portable permission checks for PML.
+ * Портативные проверки прав для PML.
  *
- * <p>{@code subject} is platform-specific (e.g. command sender/player handle)
- * or a wrapper object understood by the active adapter.</p>
+ * <p>{@code subject} — платформенный объект (например, command sender/player handle)
+ * или обёртка, которую понимает активный адаптер.</p>
  */
 @Stable
 public interface PermissionService {
@@ -25,7 +25,7 @@ public interface PermissionService {
     }
 
     /**
-     * Registers permission node metadata (optional, for diagnostics/help).
+     * Регистрирует метаданные permission-ноды (опционально, для диагностики/help).
      */
     @AnyThread
     default void register(@NotNull PermissionNode node) {
@@ -33,7 +33,7 @@ public interface PermissionService {
     }
 
     /**
-     * Registered permission node metadata.
+     * Зарегистрированные метаданные permission-нод.
      */
     @AnyThread
     default @NotNull Collection<PermissionNode> nodes() {

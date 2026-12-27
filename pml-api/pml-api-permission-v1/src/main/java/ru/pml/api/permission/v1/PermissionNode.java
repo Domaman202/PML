@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Metadata for a permission node.
+ * Метаданные permission-ноды.
  */
 public final class PermissionNode {
 

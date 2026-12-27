@@ -180,20 +180,6 @@ public final class FoliaPmlLoaderAdapter {
             // mixin not present or too late - ignore
         }
     }
-    private void registerBuiltinMixins(MixinService mixinService, Logger log) {
-        if (mixinService == null || !mixinService.supported()) return;
-        try {
-            mixinService.register(MixinSpec.builder(ru.pml.api.base.Identifier.of("pml", "minecraft_identifier_bridge"))
-                    .target("net.minecraft.resources.Identifier")
-                    .mixin("ru.pml.core.mixin.v1.mixins.MinecraftIdentifierMixin")
-                    .required(false)
-                    .remap(false)
-                    .build());
-            log.info("[PML] Registered builtin mixin: Minecraft Identifier -> PML Identifier");
-        } catch (Throwable t) {
-            log.warn("[PML] Could not register builtin Identifier mixin: " + t);
-        }
-    }
     private void registerBuiltinCommands(CommandService commands, JavaPlugin plugin) {
         commands.register(CommandSpec.builder("pml")
                 .description("Pihta Mod Loader management")

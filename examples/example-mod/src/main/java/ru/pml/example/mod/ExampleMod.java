@@ -4,7 +4,10 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.command.v1.CommandService;
+import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
+import ru.pml.api.lifecycle.v1.PlayerEvents;
+import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
@@ -30,9 +33,19 @@ public final class ExampleMod implements UniversalMod {
         Logger log = Logger.of(ctx);
         log.info("[ExampleMod] init on " + ctx.platform() + " " + ctx.mcVersion() + " (" + ctx.side() + ")");
 
-        // Пример подписки: событие жизненного цикла уже публикуется ModLoader'ом.
-        ctx.service(ru.pml.api.lifecycle.v1.EventBus.class).listen(LifecycleEvents.Reloaded.class, event -> {
+        // Пример подписки: события жизненного цикла и игровые события.
+        ru.pml.api.lifecycle.v1.EventBus bus = ctx.service(ru.pml.api.lifecycle.v1.EventBus.class);
+        bus.listen(LifecycleEvents.Reloaded.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] reload observed");
+        });
+        bus.listen(ServerEvents.Started.class, event -> {
+            Logger.of(event.context()).info("[ExampleMod] server started event received");
+        });
+        bus.listen(PlayerEvents.Join.class, event -> {
+            Logger.of(ctx).info("[ExampleMod] player joined: " + event.playerName() + " (" + event.playerId() + ")");
+        });
+        bus.listen(CommandEvents.Dispatch.class, event -> {
+            Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());
         });
 
         // Пример регистрации permission-ноды и команды.

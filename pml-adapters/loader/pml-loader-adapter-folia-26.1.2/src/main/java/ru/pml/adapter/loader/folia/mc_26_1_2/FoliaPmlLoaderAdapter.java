@@ -161,6 +161,27 @@ public final class FoliaPmlLoaderAdapter {
                     }
                 }
             });
+
+            // Bridge Bukkit/Paper events to PML EventBus.
+            try {
+                plugin.getServer().getPluginManager().registerEvents(new FoliaPmlEventBridge(ctx), plugin);
+                log.info("[PML] Registered Bukkit->PML event bridge");
+            } catch (Throwable t) {
+                log.error("[PML] Failed to register event bridge", t);
+            }
+
+            // Lifecycle server events (Started/Ready). ModLoader.start() already posts ServerEvents.Ready,
+            // but we post both here as the adapter-level lifecycle signal (safe; listeners should be idempotent).
+            try {
+                bus.post(new ServerEvents.Started(ctx));
+            } catch (Throwable t) {
+                log.error("[PML] Failed to post ServerEvents.Started", t);
+            }
+            try {
+                bus.post(new ServerEvents.Ready(ctx));
+            } catch (Throwable t) {
+                log.error("[PML] Failed to post ServerEvents.Ready", t);
+            }
         } catch (Exception e) {
             log.error("[PML] Failed to discover/start mods", e);
             throw new RuntimeException("PML bootstrap failed", e);
@@ -501,14 +522,16 @@ public final class FoliaPmlLoaderAdapter {
         }
         ModLoader loader = this.modLoader;
         PlatformContext ctx = this.context;
+        EventBus bus = (ctx != null) ? ctx.optionalService(EventBus.class).orElse(null) : null;
+        if (bus != null && ctx != null) {
+            try {
+                bus.post(new ServerEvents.Stopping(ctx));
+            } catch (Throwable ignored) {
+                // no-op
+            }
+        }
         if (loader != null) {
             try {
-                if (ctx != null) {
-                    EventBus bus = ctx.optionalService(EventBus.class).orElse(null);
-                    if (bus != null) {
-                        try { bus.post(new ServerEvents.Stopping()); } catch (Throwable ignored) {}
-                    }
-                }
                 // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
                 loader.shutdown();
                 System.out.println("[PML] Folia loader adapter shutdown complete");
@@ -516,6 +539,13 @@ public final class FoliaPmlLoaderAdapter {
                 System.err.println("[PML] shutdown error: " + t);
             }
             this.modLoader = null;
+        }
+        if (bus != null && ctx != null) {
+            try {
+                bus.post(new ServerEvents.Stopped(ctx));
+            } catch (Throwable ignored) {
+                // no-op
+            }
         }
         this.context = null;
         this.commandService = null;

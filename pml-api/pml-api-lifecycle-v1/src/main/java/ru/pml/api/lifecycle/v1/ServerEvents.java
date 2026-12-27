@@ -41,7 +41,30 @@ public final class ServerEvents {
         }
     }
 
-    /** Отмена может отложить остановку сервера. */
+    /** Сервер полностью запущен. */
+    public static final class Started extends Event {
+        private final PlatformContext context;
+
+        public Started(@NotNull PlatformContext context) {
+            this.context = context;
+        }
+
+        public @NotNull PlatformContext context() { return context; }
+    }
+
+    /** Отмена может отложить остановку сервера (если платформа поддерживает). */
     public static final class Stopping extends CancellableEvent {
+        private final PlatformContext context;
+        public Stopping() { this.context = null; }
+        public Stopping(@NotNull PlatformContext context) { this.context = context; }
+        public PlatformContext context() { return context; }
+    }
+
+    /** Сервер остановлен. */
+    public static final class Stopped extends Event {
+        private final PlatformContext context;
+        public Stopped() { this.context = null; }
+        public Stopped(@NotNull PlatformContext context) { this.context = context; }
+        public PlatformContext context() { return context; }
     }
 }

@@ -11,7 +11,10 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.lifecycle.v1.CommandEvents;
+import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.loader.api.PlatformContext;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,10 +32,16 @@ final class FabricCommandBridge {
 
     private final CommandService commands;
     private final PermissionService permissions;
+    private final PlatformContext context;
 
     FabricCommandBridge(CommandService commands, PermissionService permissions) {
+        this(commands, permissions, null);
+    }
+
+    FabricCommandBridge(CommandService commands, PermissionService permissions, PlatformContext context) {
         this.commands = commands;
         this.permissions = permissions;
+        this.context = context;
     }
 
     void register() {
@@ -184,6 +193,25 @@ final class FabricCommandBridge {
     private int execute(CommandContext<Object> ctx, String commandName, List<String> args) {
         try {
             CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
+            String line = commandName + (args == null || args.isEmpty() ? "" : " " + String.join(" ", args));
+            if (context != null) {
+                EventBus bus = context.optionalService(EventBus.class).orElse(null);
+                if (bus != null) {
+                    CommandEvents.Dispatch ev = new CommandEvents.Dispatch(context, ctx.getSource(), sender.name(), line);
+                    bus.post(ev);
+                    if (ev.isCancelled()) return 0;
+                    // If command line changed, best-effort: re-dispatch through PML service.
+                    if (ev.commandLine() != null && !ev.commandLine().equals(line)) {
+                        List<String> parts = splitArgs(ev.commandLine());
+                        if (!parts.isEmpty()) {
+                            String newName = parts.get(0);
+                            List<String> newArgs = parts.size() > 1 ? parts.subList(1, parts.size()) : Collections.<String>emptyList();
+                            commands.dispatch(sender, newName, new ArrayList<String>(newArgs));
+                            return 1;
+                        }
+                    }
+                }
+            }
             commands.dispatch(sender, commandName, args);
             return 1;
         } catch (Throwable t) {

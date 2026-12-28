@@ -81,7 +81,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped mod from " + url, e);
                 } else {
-                    ru.pml.loader.api.Logger.stdout().warn("skipped mod from " + url + ": " + e);
+                    ru.pml.loader.api.Logger.get("PML").warn("skipped mod from " + url + ": " + e);
                 }
             }
         }
@@ -124,7 +124,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped mod jar " + jar, e);
                 } else {
-                    ru.pml.loader.api.Logger.stdout().warn("skipped mod jar " + jar + ": " + e);
+                    ru.pml.loader.api.Logger.get("PML").warn("skipped mod jar " + jar + ": " + e);
                 }
             } finally {
                 if (jf != null) try { jf.close(); } catch (IOException ignored) {}
@@ -175,7 +175,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped pml-mods jar " + jar, e);
                 } else {
-                    ru.pml.loader.api.Logger.stdout().warn("skipped pml-mods jar " + jar + ": " + e);
+                    ru.pml.loader.api.Logger.get("PML").warn("skipped pml-mods jar " + jar + ": " + e);
                 }
             } finally {
                 if (jf != null) try { jf.close(); } catch (IOException ignored) {}

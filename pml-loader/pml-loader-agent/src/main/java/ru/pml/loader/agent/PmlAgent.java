@@ -169,7 +169,7 @@ public final class PmlAgent {
                                 m.setAccessible(true);
                             }
                             transformMethod = m;
-                            ru.pml.loader.api.Logger.stdout().info("[PML agent][INFO] PML: Mixin transformer resolved lazily");
+                            ru.pml.loader.api.Logger.get("PML").info("[PML agent][INFO] PML: Mixin transformer resolved lazily");
                         }
                         String dot = className.replace('/', '.');
                         Object out = transformMethod.invoke(transformer, dot, dot, classfileBuffer);
@@ -181,7 +181,7 @@ public final class PmlAgent {
                     } catch (Throwable t) {
                         if (!warned) {
                             warned = true;
-                            ru.pml.loader.api.Logger.stdout().warn("[PML agent][WARN] Mixin transform error: " + t);
+                            ru.pml.loader.api.Logger.get("PML").warn("[PML agent][WARN] Mixin transform error: " + t);
                         }
                         return null;
                     }

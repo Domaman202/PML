@@ -82,7 +82,7 @@ final class FabricCommandSender implements CommandSender {
         } catch (Throwable t) {
             // fallthrough
         }
-        ru.pml.loader.api.Logger.stdout().info(msg);
+        ru.pml.loader.api.Logger.get("PML").info(msg);
     }
 
     @Override

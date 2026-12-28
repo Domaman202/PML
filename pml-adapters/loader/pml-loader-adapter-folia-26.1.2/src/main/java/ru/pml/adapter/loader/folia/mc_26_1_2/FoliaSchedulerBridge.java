@@ -340,7 +340,7 @@ public final class FoliaSchedulerBridge {
                 } catch (Throwable t) {
                     try {
                         plugin.getLogger().severe("[PML] FoliaSchedulerBridge task '" + name + "' failed: " + t);
-                        ru.pml.loader.api.Logger.stdout().error("Exception", t);
+                        ru.pml.loader.api.Logger.get("PML").error("Exception", t);
                     } catch (Throwable ignored) {
                         // no-op
                     }

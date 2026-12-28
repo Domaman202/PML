@@ -303,12 +303,12 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public void catching(Throwable t) {
-            ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
         public void catching(org.spongepowered.asm.logging.Level level, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
@@ -322,46 +322,46 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public void error(String message, Object... params) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] ERROR " + format(message, params));
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] ERROR " + format(message, params));
         }
 
         @Override
         public void error(String message, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] ERROR " + message);
-            if (t != null) ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] ERROR " + message);
+            if (t != null) ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
         public void fatal(String message, Object... params) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] FATAL " + format(message, params));
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] FATAL " + format(message, params));
         }
 
         @Override
         public void fatal(String message, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] FATAL " + message);
-            if (t != null) ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] FATAL " + message);
+            if (t != null) ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
         public void info(String message, Object... params) {
-            ru.pml.loader.api.Logger.stdout().info("[mixin/" + name + "] " + format(message, params));
+            ru.pml.loader.api.Logger.get("PML").info("[mixin/" + name + "] " + format(message, params));
         }
 
         @Override
         public void info(String message, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().info("[mixin/" + name + "] " + message);
-            if (t != null) ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").info("[mixin/" + name + "] " + message);
+            if (t != null) ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
         public void log(org.spongepowered.asm.logging.Level level, String message, Object... params) {
-            ru.pml.loader.api.Logger.stdout().info("[mixin/" + name + "] " + format(message, params));
+            ru.pml.loader.api.Logger.get("PML").info("[mixin/" + name + "] " + format(message, params));
         }
 
         @Override
         public void log(org.spongepowered.asm.logging.Level level, String message, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().info("[mixin/" + name + "] " + message);
-            if (t != null) ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").info("[mixin/" + name + "] " + message);
+            if (t != null) ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         @Override
@@ -379,13 +379,13 @@ public final class StandaloneMixinService implements IMixinService {
 
         @Override
         public void warn(String message, Object... params) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] WARN " + format(message, params));
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] WARN " + format(message, params));
         }
 
         @Override
         public void warn(String message, Throwable t) {
-            ru.pml.loader.api.Logger.stdout().warn("[mixin/" + name + "] WARN " + message);
-            if (t != null) ru.pml.loader.api.Logger.stdout().error("Exception", t);
+            ru.pml.loader.api.Logger.get("PML").warn("[mixin/" + name + "] WARN " + message);
+            if (t != null) ru.pml.loader.api.Logger.get("PML").error("Exception", t);
         }
 
         private static String format(String message, Object... params) {

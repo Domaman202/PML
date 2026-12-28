@@ -285,9 +285,9 @@ public final class FoliaPmlLoaderAdapter {
             try {
                 // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
                 loader.shutdown();
-                ru.pml.loader.api.Logger.stdout().info("[PML] Folia loader adapter shutdown complete");
+                ru.pml.loader.api.Logger.get("PML").info("Folia loader adapter shutdown complete");
             } catch (Throwable t) {
-                ru.pml.loader.api.Logger.stdout().warn("[PML] shutdown error: " + t);
+                ru.pml.loader.api.Logger.get("PML").warn("shutdown error: " + t);
             }
             this.modLoader = null;
         }

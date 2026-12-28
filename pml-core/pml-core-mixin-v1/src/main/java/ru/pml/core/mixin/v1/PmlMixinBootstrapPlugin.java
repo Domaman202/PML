@@ -24,7 +24,7 @@ import java.util.jar.JarFile;
  */
 public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
 
-    private static final Logger LOG = ru.pml.loader.api.Logger.stdout().named("PML mixin");
+    private static final Logger LOG = ru.pml.loader.api.Logger.get("PML").named("PML mixin");
 
     @Override
     public void onLoad(String mixinPackage) {

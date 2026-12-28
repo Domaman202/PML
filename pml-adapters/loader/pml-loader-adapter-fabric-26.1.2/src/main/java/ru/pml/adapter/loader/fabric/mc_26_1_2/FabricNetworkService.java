@@ -154,10 +154,12 @@ final class FabricNetworkService extends SimpleNetworkService {
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
                 final String channel = payload.channel();
                 final byte[] data = payload.data();
+                System.out.println("[PML][NET][FABRIC-CLIENT] Received packet channel=" + channel);
                 context.client().execute(() -> {
                     service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
                     // If server sent handshake, we already stored it; reply to complete two-way exchange.
                     if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel)) {
+                        System.out.println("[PML][NET][FABRIC-CLIENT] Got server handshake, replying");
                         try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                     }
                 });

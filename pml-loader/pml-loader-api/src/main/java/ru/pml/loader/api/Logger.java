@@ -58,4 +58,21 @@ public interface Logger extends ru.pml.api.logging.v1.Logger {
             @Override public @NotNull String name() { return base.name(); }
         };
     }
+
+    /** Создаёт stdout-логгер с именем компонента. */
+    static @NotNull Logger get(@NotNull String name) {
+        return stdout(name);
+    }
+
+    /** Простой fallback-логгер в stdout/stderr с именем компонента. */
+    static @NotNull Logger stdout(@NotNull String name) {
+        final ru.pml.api.logging.v1.Logger base = ru.pml.api.logging.v1.Logger.stdout(name);
+        return new Logger() {
+            @Override public void debug(@NotNull String message) { base.debug(message); }
+            @Override public void info(@NotNull String message) { base.info(message); }
+            @Override public void warn(@NotNull String message) { base.warn(message); }
+            @Override public void error(@NotNull String message, @org.jetbrains.annotations.Nullable Throwable cause) { base.error(message, cause); }
+            @Override public @NotNull String name() { return base.name(); }
+        };
+    }
 }

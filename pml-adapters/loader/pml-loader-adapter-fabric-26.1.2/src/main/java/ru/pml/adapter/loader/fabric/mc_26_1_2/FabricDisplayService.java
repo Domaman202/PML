@@ -37,6 +37,18 @@ final class FabricDisplayService implements DisplayService {
     public void setSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
         ServerPlayer p = player(player);
         try {
+            // Remove previous objective first to avoid "objective already exists" on client.
+            net.minecraft.world.scores.Scoreboard sbRemove = new net.minecraft.world.scores.Scoreboard();
+            net.minecraft.world.scores.Objective old = sbRemove.addObjective(
+                    "pmlsb",
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    net.minecraft.network.chat.Component.empty(),
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                    true,
+                    null
+            );
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(old, 1));
+
             net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
             net.minecraft.world.scores.Objective obj = sb.addObjective(
                     "pmlsb",

@@ -126,15 +126,17 @@ public final class SimpleCommandService implements CommandService {
             // If command also accepts positional args, prefer handler; otherwise treat as unknown subcommand.
             if (target.args().isEmpty()) {
                 sender.sendMessage("§cНеизвестная подкоманда: §f" + tail.get(0));
-                sendHelp(sender, label, match.path, target);
+                sendHelpHint(sender, label, match.path, target);
                 return true;
             }
         }
 
-        if (target.handler() == null || ("help".equals(target.name()) && tail.isEmpty())) {
+        if (target.handler() == null) {
             if (!target.children().isEmpty()) {
                 if (!tail.isEmpty()) {
                     sender.sendMessage("§cНеизвестная подкоманда: §f" + tail.get(0));
+                    sendHelpHint(sender, label, match.path, target);
+                    return true;
                 }
                 sendHelp(sender, label, match.path, target);
                 return true;
@@ -298,6 +300,9 @@ public final class SimpleCommandService implements CommandService {
         Map<Integer, Object> byIndex = new LinkedHashMap<Integer, Object>();
 
         if (specArgs == null || specArgs.isEmpty()) {
+            if (tail != null && !tail.isEmpty()) {
+                return ParseArgsResult.fail("Слишком много аргументов: команда не принимает аргументы (лишнее: '" + tail.get(0) + "').");
+            }
             return ParseArgsResult.ok(byName, byIndex);
         }
 
@@ -340,7 +345,13 @@ public final class SimpleCommandService implements CommandService {
             byIndex.put(i, pr.value());
         }
 
-        // Лишние хвостовые токены сохраняются в raw args контекста (обратная совместимость).
+        if (tokenIndex < tail.size()) {
+            String extra = tail.get(tokenIndex);
+            if (specArgs.isEmpty()) {
+                return ParseArgsResult.fail("Слишком много аргументов: команда не принимает аргументы (лишнее: '" + extra + "').");
+            }
+            return ParseArgsResult.fail("Слишком много аргументов: неожиданный '" + extra + "'.");
+        }
         return ParseArgsResult.ok(byName, byIndex);
     }
 

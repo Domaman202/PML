@@ -140,10 +140,10 @@ public final class FoliaPmlLoaderAdapter {
         tryInitMixinAgent(log);
         registerBuiltinMixinConfigEarly(log);
 
-        registerBuiltinCommands(commandService, plugin);
-
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
+
+        registerBuiltinCommands(commandService, plugin);
         try {
             List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
             List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);

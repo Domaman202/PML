@@ -44,7 +44,7 @@ public final class PmlBuiltinCommands {
                 .permission("pml.command")
                 .then(mods(modLoader))
                 .then(status(context, modLoader, commands))
-                .then(netinfo(context))
+                .then(network(context))
                 .then(config(context))
                 .then(reload(modLoader))
                 .then(commands(commands))
@@ -52,7 +52,7 @@ public final class PmlBuiltinCommands {
                 .then(help())
                 .executes(ctx -> {
                     ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fnetinfo§7, §fpermissions§7, §fconfig§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
+                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fnetwork§7, §fpermissions§7, §fconfig§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
                 })
                 .build();
     }
@@ -140,10 +140,10 @@ public final class PmlBuiltinCommands {
     }
 
     /**
-     * Creates built-in {@code /pml netinfo} command spec.
+     * Creates built-in {@code /pml network} command spec.
      */
-    public static @NotNull CommandSpec netinfo(@Nullable PlatformContext context) {
-        return CommandSpec.builder("netinfo")
+    public static @NotNull CommandSpec network(@Nullable PlatformContext context) {
+        return CommandSpec.builder("network")
                 .description("Show PML network handshake/capabilities state")
                 .permission("pml.command")
                 .executes(ctx -> {
@@ -353,8 +353,16 @@ public final class PmlBuiltinCommands {
                 .description("Show PML command help")
                 .permission("pml.command")
                 .executes(ctx -> {
-                    ctx.reply("§6§lPML §8» §fИспользуй §e/pml help §fдля списка подкоманд.");
-                    ctx.reply("§7Основное: §fmods§7, §fstatus§7, §fnetinfo§7, §fpermissions§7, §fconfig§7, §freload§7, §fcommands§7, §fhelp §8(+ подкоманды модов)");
+                    ctx.reply("§6§lPML §8» §fСправка по командам PML");
+                    ctx.reply(" §e/pml mods [modId] §8- §7список модов / инфо о моде");
+                    ctx.reply(" §e/pml status §8- §7статус и диагностика");
+                    ctx.reply(" §e/pml network §8- §7состояние сети/handshake");
+                    ctx.reply(" §e/pml config <list|view|reload> ... §8- §7конфиги");
+                    ctx.reply(" §e/pml reload [modId|all] §8- §7мягкая перезагрузка модов");
+                    ctx.reply(" §e/pml commands §8- §7зарегистрированные root-команды");
+                    ctx.reply(" §e/pml permissions [filter] §8- §7permission-ноды");
+                    ctx.reply(" §e/pml help §8- §7эта справка");
+                    ctx.reply(" §7Подкоманды модов также доступны как §f/pml <name>§7.");
                 }).build();
     }
 

@@ -133,11 +133,11 @@ public final class FabricPmlLoaderAdapter {
         registerBuiltinMixinConfigEarly(log);
         log.info("[PML] Fabric loader adapter bootstrap (platform=fabric, mc=26.1.2, side=" + side + ")");
 
-        registerBuiltinCommands(commandService);
-        new FabricCommandBridge(commandService, permissionService, ctx).register();
-
         ModLoader loader = new ModLoader(ctx);
         this.modLoader = loader;
+
+        registerBuiltinCommands(commandService);
+        new FabricCommandBridge(commandService, permissionService, ctx).register();
         try {
             List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
             List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);

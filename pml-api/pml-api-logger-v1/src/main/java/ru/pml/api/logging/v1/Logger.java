@@ -66,19 +66,37 @@ public interface Logger {
             @Override public void debug(@NotNull String message, @Nullable Throwable cause) { self.debug("[" + n + "] " + message, cause); }
             @Override public void warn(@NotNull String message, @Nullable Throwable cause) { self.warn("[" + n + "] " + message, cause); }
             @Override public @NotNull String name() { return n; }
+            @Override public @NotNull Logger named(@NotNull String child) {
+                String c = (child == null || child.trim().isEmpty()) ? n : child.trim();
+                return self.named(c);
+            }
         };
     }
 
     /** Простой fallback-логгер в stdout/stderr. */
     static @NotNull Logger stdout() {
+        return stdout("PML");
+    }
+
+    /** Простой fallback-логгер в stdout/stderr с именем компонента. */
+    static @NotNull Logger stdout(@NotNull String name) {
+        final String n = (name == null || name.trim().isEmpty()) ? "PML" : name.trim();
         return new Logger() {
-            @Override public void debug(@NotNull String message) { System.out.println("[PML][DEBUG] " + message); }
-            @Override public void info(@NotNull String message) { System.out.println("[PML][INFO] " + message); }
-            @Override public void warn(@NotNull String message) { System.err.println("[PML][WARN] " + message); }
+            private String p(String level) { return "[PML][" + level + "][" + n + "] "; }
+            @Override public void debug(@NotNull String message) { System.out.println(p("DEBUG") + message); }
+            @Override public void info(@NotNull String message) { System.out.println(p("INFO") + message); }
+            @Override public void warn(@NotNull String message) { System.err.println(p("WARN") + message); }
             @Override public void error(@NotNull String message, @Nullable Throwable cause) {
-                System.err.println("[PML][ERROR] " + message);
+                System.err.println(p("ERROR") + message);
                 if (cause != null) cause.printStackTrace(System.err);
             }
+            @Override public @NotNull String name() { return n; }
+            @Override public @NotNull Logger named(@NotNull String child) { return stdout(child); }
         };
+    }
+
+    /** Создаёт stdout-логгер с именем компонента. */
+    static @NotNull Logger get(@NotNull String name) {
+        return stdout(name);
     }
 }

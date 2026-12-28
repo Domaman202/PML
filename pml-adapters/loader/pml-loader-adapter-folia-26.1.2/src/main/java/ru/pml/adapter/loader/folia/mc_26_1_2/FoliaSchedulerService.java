@@ -9,12 +9,9 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.scheduler.v1.ScheduledTask;
 import ru.pml.api.scheduler.v1.Scheduler;
 
-import java.lang.reflect.Method;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 
 /**
  * Scheduler implementation for Folia/Paper/Bukkit.
@@ -26,29 +23,41 @@ public final class FoliaSchedulerService implements Scheduler {
     private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("SCHEDULER/FOLIA");
 
     private final Plugin plugin;
+    private final SchedulerBackend backend;
     private final boolean folia;
     private final AtomicLong tick = new AtomicLong(0L);
     private final ScheduledTask tickCounter;
 
     public FoliaSchedulerService(@NotNull Plugin plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.folia = detectFolia();
-        LOG.info("[PML] Scheduler backend: " + (folia ? "Folia region schedulers" : "Bukkit scheduler fallback"));
-        // Best-effort tick counter.
-        this.tickCounter = runGlobalRepeating(1L, 1L, new Runnable() {
-            @Override
-            public void run() {
-                tick.incrementAndGet();
+        SchedulerBackend selected = null;
+        boolean foliaDetected = false;
+        if (detectFolia()) {
+            try {
+                selected = (SchedulerBackend) Class.forName(
+                        "ru.pml.adapter.loader.folia.mc_26_1_2.FoliaRegionSchedulerBackend")
+                        .getDeclaredConstructor(Plugin.class)
+                        .newInstance(plugin);
+                foliaDetected = true;
+            } catch (Throwable t) {
+                LOG.warn("Folia scheduler backend unavailable, falling back to Bukkit scheduler: " + t);
             }
-        });
+        }
+        if (selected == null) {
+            selected = new BukkitSchedulerBackend(plugin);
+        }
+        this.backend = selected;
+        this.folia = foliaDetected;
+        LOG.info("[PML] Scheduler backend: " + (folia ? "Folia region schedulers" : "Bukkit scheduler fallback"));
+        this.tickCounter = runGlobalRepeating(1L, 1L, tick::incrementAndGet);
     }
 
     private static boolean detectFolia() {
         try {
+            Class.forName("io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler");
             Bukkit.class.getMethod("getGlobalRegionScheduler");
             Bukkit.class.getMethod("getRegionScheduler");
             Bukkit.class.getMethod("getAsyncScheduler");
-            Class.forName("io.papermc.paper.threadedregions.scheduler.ScheduledTask");
             return true;
         } catch (Throwable ignored) {
             return false;
@@ -58,93 +67,54 @@ public final class FoliaSchedulerService implements Scheduler {
     @Override
     public void runGlobal(@NotNull Runnable task) {
         Runnable safe = safe(task);
-        if (folia) {
-            try {
-                Object global = Bukkit.class.getMethod("getGlobalRegionScheduler").invoke(null);
-                Method exec = global.getClass().getMethod("execute", Plugin.class, Runnable.class);
-                exec.invoke(global, plugin, safe);
-                return;
-            } catch (Throwable t) {
-                LOG.warn("Folia global execute failed, falling back to Bukkit scheduler: " + t);
-            }
-        }
-        Bukkit.getScheduler().runTask(plugin, safe);
+        try { backend.runGlobal(safe); }
+        catch (Throwable t) { LOG.warn("runGlobal failed, using Bukkit fallback: " + t); Bukkit.getScheduler().runTask(plugin, safe); }
     }
 
     @Override
     public @NotNull ScheduledTask runGlobalLater(long delayTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
         long delay = Math.max(1L, delayTicks);
-        if (folia) {
-            try {
-                Object global = Bukkit.class.getMethod("getGlobalRegionScheduler").invoke(null);
-                Method m = findMethod(global.getClass(), "runDelayed", 3);
-                Object st = m.invoke(global, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, delay);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia global delayed failed, falling back: " + t);
-            }
+        try { return backend.runGlobalLater(safe, delay); }
+        catch (Throwable t) {
+            LOG.warn("runGlobalLater failed, using Bukkit fallback: " + t);
+            final AtomicBoolean cancelled = new AtomicBoolean(false);
+            return wrapBukkit(Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!cancelled.get()) safe.run(); }, delay), cancelled);
         }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!cancelled.get()) safe.run(); }, delay);
-        return wrapBukkit(bt, cancelled);
     }
 
     @Override
     public @NotNull ScheduledTask runGlobalRepeating(long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
         if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
         long initial = Math.max(1L, initialDelayTicks);
         long period = Math.max(1L, periodTicks);
-        if (folia) {
-            try {
-                Object global = Bukkit.class.getMethod("getGlobalRegionScheduler").invoke(null);
-                Method m = findMethod(global.getClass(), "runAtFixedRate", 4);
-                Object st = m.invoke(global, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, initial, period);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia global repeating failed, falling back: " + t);
-            }
+        try { return backend.runGlobalRepeating(safe, initial, period); }
+        catch (Throwable t) {
+            LOG.warn("runGlobalRepeating failed, using Bukkit fallback: " + t);
+            final AtomicBoolean cancelled = new AtomicBoolean(false);
+            return wrapBukkit(Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period), cancelled);
         }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period);
-        return wrapBukkit(bt, cancelled);
     }
 
     @Override
     public void runAsync(@NotNull Runnable task) {
         Runnable safe = safe(task);
-        if (folia) {
-            try {
-                Object async = Bukkit.class.getMethod("getAsyncScheduler").invoke(null);
-                Method m = findMethod(async.getClass(), "runNow", 2);
-                m.invoke(async, plugin, (Consumer<Object>) st -> safe.run());
-                return;
-            } catch (Throwable t) {
-                LOG.warn("Folia async now failed, falling back: " + t);
-            }
-        }
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, safe);
+        try { backend.runAsync(safe); }
+        catch (Throwable t) { LOG.warn("runAsync failed, using Bukkit fallback: " + t); Bukkit.getScheduler().runTaskAsynchronously(plugin, safe); }
     }
 
     @Override
     public @NotNull ScheduledTask runAsyncLater(long delayMillis, @NotNull Runnable task) {
         Runnable safe = safe(task);
         if (delayMillis < 0) throw new IllegalArgumentException("delayMillis must not be negative: " + delayMillis);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
-        if (folia) {
-            try {
-                Object async = Bukkit.class.getMethod("getAsyncScheduler").invoke(null);
-                Method m = findMethod(async.getClass(), "runDelayed", 4);
-                Object st = m.invoke(async, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, delayMillis, TimeUnit.MILLISECONDS);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia async delayed failed, falling back: " + t);
-            }
+        try { return backend.runAsyncLater(safe, delayMillis); }
+        catch (Throwable t) {
+            LOG.warn("runAsyncLater failed, using Bukkit fallback: " + t);
+            final AtomicBoolean cancelled = new AtomicBoolean(false);
+            long delayTicks = Math.max(1L, (delayMillis + 49L) / 50L);
+            return wrapBukkit(Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> { if (!cancelled.get()) safe.run(); }, delayTicks), cancelled);
         }
-        long delayTicks = Math.max(1L, (delayMillis + 49L) / 50L);
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> { if (!cancelled.get()) safe.run(); }, delayTicks);
-        return wrapBukkit(bt, cancelled);
     }
 
     @Override
@@ -152,41 +122,24 @@ public final class FoliaSchedulerService implements Scheduler {
         Runnable safe = safe(task);
         if (initialDelayMillis < 0) throw new IllegalArgumentException("initialDelayMillis must not be negative: " + initialDelayMillis);
         if (periodMillis <= 0) throw new IllegalArgumentException("periodMillis must be positive: " + periodMillis);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
-        if (folia) {
-            try {
-                Object async = Bukkit.class.getMethod("getAsyncScheduler").invoke(null);
-                Method m = findMethod(async.getClass(), "runAtFixedRate", 5);
-                Object st = m.invoke(async, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, initialDelayMillis, periodMillis, TimeUnit.MILLISECONDS);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia async repeating failed, falling back: " + t);
-            }
+        try { return backend.runAsyncRepeating(safe, initialDelayMillis, periodMillis); }
+        catch (Throwable t) {
+            LOG.warn("runAsyncRepeating failed, using Bukkit fallback: " + t);
+            final AtomicBoolean cancelled = new AtomicBoolean(false);
+            long initial = Math.max(1L, (initialDelayMillis + 49L) / 50L);
+            long period = Math.max(1L, (periodMillis + 49L) / 50L);
+            return wrapBukkit(Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period), cancelled);
         }
-        long initial = Math.max(1L, (initialDelayMillis + 49L) / 50L);
-        long period = Math.max(1L, (periodMillis + 49L) / 50L);
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period);
-        return wrapBukkit(bt, cancelled);
     }
 
     @Override
     public boolean isMainThread() {
-        if (folia) {
-            try {
-                return Bukkit.isGlobalTickThread();
-            } catch (Throwable ignored) {}
-        }
-        try {
-            return Bukkit.isPrimaryThread();
-        } catch (Throwable t) {
-            return false;
-        }
+        try { return backend.isGlobalThread(); } catch (Throwable ignored) {}
+        try { return Bukkit.isPrimaryThread(); } catch (Throwable t) { return false; }
     }
 
     @Override
-    public long currentTick() {
-        return tick.get();
-    }
+    public long currentTick() { return tick.get(); }
 
     public void shutdown() {
         try { if (tickCounter != null) tickCounter.cancel(); } catch (Throwable ignored) {}
@@ -196,14 +149,13 @@ public final class FoliaSchedulerService implements Scheduler {
     public void runFor(@NotNull Object ownerHandle, @NotNull Runnable task) {
         Runnable safe = safe(task);
         if (ownerHandle instanceof Entity) {
-            if (tryEntityExecute((Entity) ownerHandle, safe)) return;
+            try { backend.runForEntity((Entity) ownerHandle, safe); return; }
+            catch (Throwable t) { LOG.warn("runFor(entity) failed, fallback: " + t); Bukkit.getScheduler().runTask(plugin, safe); return; }
         }
         if (ownerHandle instanceof Location) {
             Location loc = (Location) ownerHandle;
             World w = loc.getWorld();
-            if (w != null) {
-                if (tryRegionExecute(w, loc.getBlockX() >> 4, loc.getBlockZ() >> 4, safe)) return;
-            }
+            if (w != null) { runAt(w, loc.getBlockX(), loc.getBlockZ(), safe); return; }
         }
         runGlobal(safe);
     }
@@ -211,19 +163,15 @@ public final class FoliaSchedulerService implements Scheduler {
     @Override
     public @NotNull ScheduledTask runForLater(@NotNull Object ownerHandle, long delayTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
         long delay = Math.max(1L, delayTicks);
         if (ownerHandle instanceof Entity) {
-            ScheduledTask st = tryEntityRunDelayed((Entity) ownerHandle, delay, safe, cancelled);
-            if (st != null) return st;
+            try { return backend.runForEntityLater((Entity) ownerHandle, safe, delay); }
+            catch (Throwable t) { LOG.warn("runForLater(entity) failed, fallback: " + t); return runGlobalLater(delayTicks, safe); }
         }
         if (ownerHandle instanceof Location) {
             Location loc = (Location) ownerHandle;
             World w = loc.getWorld();
-            if (w != null) {
-                ScheduledTask st = tryRegionRunDelayed(w, loc.getBlockX() >> 4, loc.getBlockZ() >> 4, delay, safe, cancelled);
-                if (st != null) return st;
-            }
+            if (w != null) return runAtLater(w, loc.getBlockX(), loc.getBlockZ(), delayTicks, safe);
         }
         return runGlobalLater(delayTicks, task);
     }
@@ -232,20 +180,16 @@ public final class FoliaSchedulerService implements Scheduler {
     public @NotNull ScheduledTask runForRepeating(@NotNull Object ownerHandle, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
         if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
         long initial = Math.max(1L, initialDelayTicks);
         long period = Math.max(1L, periodTicks);
         if (ownerHandle instanceof Entity) {
-            ScheduledTask st = tryEntityRunAtFixedRate((Entity) ownerHandle, initial, period, safe, cancelled);
-            if (st != null) return st;
+            try { return backend.runForEntityRepeating((Entity) ownerHandle, safe, initial, period); }
+            catch (Throwable t) { LOG.warn("runForRepeating(entity) failed, fallback: " + t); return runGlobalRepeating(initialDelayTicks, periodTicks, safe); }
         }
         if (ownerHandle instanceof Location) {
             Location loc = (Location) ownerHandle;
             World w = loc.getWorld();
-            if (w != null) {
-                ScheduledTask st = tryRegionRunAtFixedRate(w, loc.getBlockX() >> 4, loc.getBlockZ() >> 4, initial, period, safe, cancelled);
-                if (st != null) return st;
-            }
+            if (w != null) return runAtRepeating(w, loc.getBlockX(), loc.getBlockZ(), initialDelayTicks, periodTicks, safe);
         }
         return runGlobalRepeating(initialDelayTicks, periodTicks, task);
     }
@@ -255,7 +199,8 @@ public final class FoliaSchedulerService implements Scheduler {
         Runnable safe = safe(task);
         World w = resolveWorld(worldHandle);
         if (w != null) {
-            if (tryRegionExecute(w, blockX >> 4, blockZ >> 4, safe)) return;
+            try { backend.runAt(w, blockX >> 4, blockZ >> 4, safe); return; }
+            catch (Throwable t) { LOG.warn("runAt failed, fallback: " + t); Bukkit.getScheduler().runTask(plugin, safe); return; }
         }
         runGlobal(safe);
     }
@@ -263,10 +208,11 @@ public final class FoliaSchedulerService implements Scheduler {
     @Override
     public @NotNull ScheduledTask runAtLater(@NotNull Object worldHandle, int blockX, int blockZ, long delayTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
+        long delay = Math.max(1L, delayTicks);
         World w = resolveWorld(worldHandle);
         if (w != null) {
-            ScheduledTask st = tryRegionRunDelayed(w, blockX >> 4, blockZ >> 4, Math.max(1L, delayTicks), safe, new AtomicBoolean(false));
-            if (st != null) return st;
+            try { return backend.runAtLater(w, blockX >> 4, blockZ >> 4, safe, delay); }
+            catch (Throwable t) { LOG.warn("runAtLater failed, fallback: " + t); return runGlobalLater(delayTicks, safe); }
         }
         return runGlobalLater(delayTicks, task);
     }
@@ -274,118 +220,26 @@ public final class FoliaSchedulerService implements Scheduler {
     @Override
     public @NotNull ScheduledTask runAtRepeating(@NotNull Object worldHandle, int blockX, int blockZ, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);
+        if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
+        long initial = Math.max(1L, initialDelayTicks);
+        long period = Math.max(1L, periodTicks);
         World w = resolveWorld(worldHandle);
         if (w != null) {
-            ScheduledTask st = tryRegionRunAtFixedRate(w, blockX >> 4, blockZ >> 4, Math.max(1L, initialDelayTicks), Math.max(1L, periodTicks), safe, new AtomicBoolean(false));
-            if (st != null) return st;
+            try { return backend.runAtRepeating(w, blockX >> 4, blockZ >> 4, safe, initial, period); }
+            catch (Throwable t) { LOG.warn("runAtRepeating failed, fallback: " + t); return runGlobalRepeating(initialDelayTicks, periodTicks, safe); }
         }
         return runGlobalRepeating(initialDelayTicks, periodTicks, task);
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(@NotNull Object worldHandle, int blockX, int blockZ) {
-        if (folia) {
-            try {
-                World w = resolveWorld(worldHandle);
-                if (w == null) return false;
-                Method m = Bukkit.class.getMethod("isOwnedByCurrentRegion", World.class, int.class, int.class);
-                Object r = m.invoke(null, w, blockX >> 4, blockZ >> 4);
-                return r instanceof Boolean && ((Boolean) r).booleanValue();
-            } catch (Throwable ignored) {}
+        try {
+            World w = resolveWorld(worldHandle);
+            if (w == null) return false;
+            return backend.isOwnedByCurrentRegion(w, blockX >> 4, blockZ >> 4);
+        } catch (Throwable ignored) {
+            return isMainThread();
         }
-        return isMainThread();
-    }
-
-    private boolean tryRegionExecute(World w, int chunkX, int chunkZ, Runnable safe) {
-        if (folia) {
-            try {
-                Object region = Bukkit.class.getMethod("getRegionScheduler").invoke(null);
-                Method m = findMethod(region.getClass(), "execute", 5); // (Plugin, World, int, int, Runnable)
-                m.invoke(region, plugin, w, chunkX, chunkZ, safe);
-                return true;
-            } catch (Throwable t) {
-                LOG.warn("Folia region execute failed, falling back: " + t);
-            }
-        }
-        Bukkit.getScheduler().runTask(plugin, safe);
-        return true;
-    }
-
-    private ScheduledTask tryRegionRunDelayed(World w, int chunkX, int chunkZ, long delay, Runnable safe, AtomicBoolean cancelled) {
-        if (folia) {
-            try {
-                Object region = Bukkit.class.getMethod("getRegionScheduler").invoke(null);
-                Method m = findMethod(region.getClass(), "runDelayed", 6); // (Plugin,World,int,int,Consumer,long)
-                Object st = m.invoke(region, plugin, w, chunkX, chunkZ, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, delay);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia region delayed failed, falling back: " + t);
-            }
-        }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!cancelled.get()) safe.run(); }, delay);
-        return wrapBukkit(bt, cancelled);
-    }
-
-    private ScheduledTask tryRegionRunAtFixedRate(World w, int chunkX, int chunkZ, long initial, long period, Runnable safe, AtomicBoolean cancelled) {
-        if (folia) {
-            try {
-                Object region = Bukkit.class.getMethod("getRegionScheduler").invoke(null);
-                Method m = findMethod(region.getClass(), "runAtFixedRate", 7); // (Plugin,World,int,int,Consumer,long,long)
-                Object st = m.invoke(region, plugin, w, chunkX, chunkZ, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, initial, period);
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia region repeating failed, falling back: " + t);
-            }
-        }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period);
-        return wrapBukkit(bt, cancelled);
-    }
-
-    private boolean tryEntityExecute(Entity entity, Runnable safe) {
-        if (folia) {
-            try {
-                Object es = entity.getClass().getMethod("getScheduler").invoke(entity);
-                Method exec = es.getClass().getMethod("execute", Plugin.class, Runnable.class, Runnable.class, long.class);
-                exec.invoke(es, plugin, safe, null, 1L);
-                return true;
-            } catch (Throwable t) {
-                LOG.warn("Folia entity execute failed, falling back: " + t);
-            }
-        }
-        Bukkit.getScheduler().runTask(plugin, safe);
-        return true;
-    }
-
-    private ScheduledTask tryEntityRunDelayed(Entity entity, long delay, Runnable safe, AtomicBoolean cancelled) {
-        if (folia) {
-            try {
-                Object es = entity.getClass().getMethod("getScheduler").invoke(entity);
-                Method m = findMethod(es.getClass(), "runDelayed", 4); // (Plugin,Consumer,Runnable,long)
-                Object st = m.invoke(es, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, null, delay);
-                if (st == null) return null;
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia entity delayed failed, falling back: " + t);
-            }
-        }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!cancelled.get()) safe.run(); }, delay);
-        return wrapBukkit(bt, cancelled);
-    }
-
-    private ScheduledTask tryEntityRunAtFixedRate(Entity entity, long initial, long period, Runnable safe, AtomicBoolean cancelled) {
-        if (folia) {
-            try {
-                Object es = entity.getClass().getMethod("getScheduler").invoke(entity);
-                Method m = findMethod(es.getClass(), "runAtFixedRate", 5); // (Plugin,Consumer,Runnable,long,long)
-                Object st = m.invoke(es, plugin, (Consumer<Object>) t -> { if (!cancelled.get()) safe.run(); }, null, initial, period);
-                if (st == null) return null;
-                return wrapFolia(st, cancelled);
-            } catch (Throwable t) {
-                LOG.warn("Folia entity repeating failed, falling back: " + t);
-            }
-        }
-        org.bukkit.scheduler.BukkitTask bt = Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!cancelled.get()) safe.run(); }, initial, period);
-        return wrapBukkit(bt, cancelled);
     }
 
     private static World resolveWorld(Object worldHandle) {
@@ -395,61 +249,16 @@ public final class FoliaSchedulerService implements Scheduler {
         return null;
     }
 
-    private static Method findMethod(Class<?> type, String name, int paramCount) {
-        for (Method m : type.getMethods()) {
-            if (name.equals(m.getName()) && m.getParameterCount() == paramCount) return m;
-        }
-        throw new NoSuchMethodError(type.getName() + "#" + name + "/" + paramCount);
-    }
-
-    private static ScheduledTask wrapFolia(final Object st, final AtomicBoolean cancelledFlag) {
+    static ScheduledTask wrapBukkit(final org.bukkit.scheduler.BukkitTask task, final AtomicBoolean cancelledFlag) {
         return new ScheduledTask() {
-            @Override
-            public void cancel() {
-                cancelledFlag.set(true);
-                if (st == null) return;
-                try { st.getClass().getMethod("cancel").invoke(st); } catch (Throwable ignored) {}
-            }
-
-            @Override
-            public boolean isCancelled() {
-                if (cancelledFlag.get()) return true;
-                if (st == null) return true;
-                try {
-                    Object r = st.getClass().getMethod("isCancelled").invoke(st);
-                    return r instanceof Boolean && ((Boolean) r).booleanValue();
-                } catch (Throwable t) {
-                    return cancelledFlag.get();
-                }
-            }
+            @Override public void cancel() { cancelledFlag.set(true); if (task != null) task.cancel(); }
+            @Override public boolean isCancelled() { return cancelledFlag.get() || task == null || task.isCancelled(); }
         };
     }
 
-    private static ScheduledTask wrapBukkit(final org.bukkit.scheduler.BukkitTask task, final AtomicBoolean cancelledFlag) {
-        return new ScheduledTask() {
-            @Override
-            public void cancel() {
-                cancelledFlag.set(true);
-                if (task != null) task.cancel();
-            }
-
-            @Override
-            public boolean isCancelled() {
-                return cancelledFlag.get() || task == null || task.isCancelled();
-            }
-        };
-    }
-
-    private static Runnable safe(final Runnable task) {
-        return new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    task.run();
-                } catch (Throwable t) {
-                    LOG.error("Task error", t);
-                }
-            }
+    static Runnable safe(final Runnable task) {
+        return () -> {
+            try { task.run(); } catch (Throwable t) { LOG.error("Task error", t); }
         };
     }
 }

@@ -164,7 +164,7 @@ public final class FabricPmlLoaderAdapter {
         registerBuiltinCommands(commandService);
         if (side.isClient() && clientCommandService != null) {
             try {
-                clientCommandService.register(PmlBuiltinCommands.clientRoot(ctx));
+                clientCommandService.register(PmlBuiltinCommands.clientRoot(ctx, loader));
             } catch (Throwable t) {
                 log.warn("[PML] Failed to register client builtin commands: " + t);
             }

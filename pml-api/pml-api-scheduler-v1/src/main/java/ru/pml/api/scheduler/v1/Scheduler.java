@@ -203,6 +203,69 @@ public interface Scheduler {
     long currentTick();
 
     /**
+     * Выполняет задачу в контексте владельца (игрок/сущность/другой platform-handle),
+     * если платформа поддерживает привязку к owner'у. По умолчанию откатывается в
+     * {@link #runGlobal(Runnable)}.
+     *
+     * <p>На Folia это должно выполняться на scheduler'е сущности/региона владельца.</p>
+     *
+     * @param ownerHandle handle владельца (не должен быть {@code null})
+     * @param task задача (не должна быть {@code null})
+     */
+    @AnyThread
+    default void runFor(@NotNull Object ownerHandle, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        runGlobal(task);
+    }
+
+    /**
+     * Планирует отложенную задачу в контексте владельца. По умолчанию откатывается в
+     * {@link #runGlobalLater(long, Runnable)}.
+     *
+     * @param ownerHandle handle владельца (не должен быть {@code null})
+     * @param delayTicks задержка в тиках
+     * @param task задача (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runForLater(@NotNull Object ownerHandle, long delayTicks, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        return runGlobalLater(delayTicks, task);
+    }
+
+    /**
+     * Планирует повторяющуюся задачу в контексте владельца. По умолчанию откатывается в
+     * {@link #runGlobalRepeating(long, long, Runnable)}.
+     *
+     * @param ownerHandle handle владельца (не должен быть {@code null})
+     * @param initialDelayTicks начальная задержка в тиках
+     * @param periodTicks период в тиках
+     * @param task задача (не должна быть {@code null})
+     * @return дескриптор задачи (никогда не {@code null})
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runForRepeating(@NotNull Object ownerHandle, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        return runGlobalRepeating(initialDelayTicks, periodTicks, task);
+    }
+
+    /**
+     * Возвращает {@code true}, если текущий поток владеет контекстом owner'а.
+     * По умолчанию откатывается к {@link #isMainThread()}.
+     *
+     * @param ownerHandle handle владельца (не должен быть {@code null})
+     * @return {@code true}, если текущий поток является owning-thread для owner'а
+     */
+    @AnyThread
+    default boolean isOwnedByCurrentThread(@NotNull Object ownerHandle) {
+        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
+        return isMainThread();
+    }
+
+    /**
      * Простой дескриптор, основанный на флаге отмены (для задач, поставленных в очередь без нативного handle).
      */
     final class CancelFlagScheduledTask implements ScheduledTask {

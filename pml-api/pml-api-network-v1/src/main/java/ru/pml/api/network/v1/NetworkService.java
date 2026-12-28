@@ -81,4 +81,78 @@ public interface NetworkService {
     default @NotNull Optional<NetworkCapabilities> serverCapabilities() {
         return Optional.empty();
     }
+
+    /**
+     * Регистрирует типизированный обработчик канала.
+     *
+     * @param channelId логический id канала (не {@code null})
+     * @param codec codec payload (не {@code null})
+     * @param handler обработчик (не {@code null})
+     * @param <T> тип payload
+     */
+    default <T> void register(@NotNull String channelId,
+                              @NotNull PayloadCodec<T> codec,
+                              @NotNull TypedNetworkHandler<T> handler) {
+        if (codec == null) throw new IllegalArgumentException("codec must not be null");
+        if (handler == null) throw new IllegalArgumentException("handler must not be null");
+        final PayloadCodec<T> c = codec;
+        final TypedNetworkHandler<T> h = handler;
+        register(channelId, new NetworkHandler() {
+            @Override
+            public void onMessage(@NotNull NetworkMessage message) throws Exception {
+                T value = c.decode(message.payload());
+                if (value == null) throw new IllegalArgumentException("codec.decode returned null");
+                h.onMessage(message, value);
+            }
+        });
+    }
+
+    /**
+     * Отправляет типизированный payload игроку.
+     */
+    default <T> void sendToPlayer(@NotNull Object playerHandle,
+                                  @NotNull String channelId,
+                                  @NotNull PayloadCodec<T> codec,
+                                  @NotNull T value) {
+        if (codec == null) throw new IllegalArgumentException("codec must not be null");
+        try {
+            sendToPlayer(playerHandle, channelId, codec.encode(value));
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
+        }
+    }
+
+    /**
+     * Отправляет типизированный payload всем игрокам.
+     */
+    default <T> void broadcast(@NotNull String channelId,
+                               @NotNull PayloadCodec<T> codec,
+                               @NotNull T value) {
+        if (codec == null) throw new IllegalArgumentException("codec must not be null");
+        try {
+            broadcast(channelId, codec.encode(value));
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
+        }
+    }
+
+    /**
+     * Отправляет типизированный payload на сервер (client-side).
+     */
+    default <T> void sendToServer(@NotNull String channelId,
+                                  @NotNull PayloadCodec<T> codec,
+                                  @NotNull T value) {
+        if (codec == null) throw new IllegalArgumentException("codec must not be null");
+        try {
+            sendToServer(channelId, codec.encode(value));
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
+        }
+    }
 }

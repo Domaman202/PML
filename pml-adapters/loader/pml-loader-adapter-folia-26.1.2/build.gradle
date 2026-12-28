@@ -20,7 +20,7 @@ dependencies {
     // PML
     implementation project(':pml-loader:pml-loader-api')
     implementation project(':pml-loader:pml-loader-core')
-    compileOnly project(':pml-loader:pml-loader-agent')
+    implementation project(':pml-loader:pml-loader-agent')
     implementation project(':pml-core:pml-core-json')
     implementation project(':pml-core:pml-core-config-v1')
     implementation project(':pml-api:pml-api-config-v1')
@@ -64,6 +64,16 @@ jar {
 
 shadowJar {
     archiveClassifier.set('')
+    // Mixin: keep only our standalone service implementations (avoid LaunchWrapper/ModLauncher entries from deps).
+    exclude 'META-INF/services/org.spongepowered.asm.service.IMixinService'
+    exclude 'META-INF/services/org.spongepowered.asm.service.IMixinServiceBootstrap'
+    exclude 'META-INF/services/org.spongepowered.asm.service.IGlobalPropertyService'
+    from(project(':pml-loader:pml-loader-agent').file('src/main/resources/META-INF/services')) {
+        into 'META-INF/services'
+        include 'org.spongepowered.asm.service.IMixinService'
+        include 'org.spongepowered.asm.service.IMixinServiceBootstrap'
+        include 'org.spongepowered.asm.service.IGlobalPropertyService'
+    }
 }
 
 assemble.dependsOn shadowJar

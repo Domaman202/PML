@@ -39,6 +39,7 @@ jar {
 
 shadowJar {
     archiveClassifier.set('')
+    configurations = [project.configurations.runtimeClasspath]
     manifest.inheritFrom(jar.manifest)
     // Replace Mixin's built-in LaunchWrapper/ModLauncher service registrations with ours.
     exclude 'META-INF/services/org.spongepowered.asm.service.IMixinService'

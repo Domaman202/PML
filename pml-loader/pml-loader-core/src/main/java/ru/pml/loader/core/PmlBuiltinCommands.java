@@ -110,29 +110,33 @@ public final class PmlBuiltinCommands {
                 .permission("pml.command")
                 .executes(ctx -> {
                     PlatformContext c = context;
-                    if (c == null) { ctx.reply("§c[PML] context not initialized"); return; }
-                    ctx.reply("§6§lPML §8» §fPihta Mod Loader");
-                    ctx.reply("§7Platform: §b" + c.platform() + " §7MC: §b" + c.mcVersion() + " §7Side: §b" + c.side().name());
-                    ctx.reply("§7Mods: §e" + (modLoader == null ? 0 : modLoader.mods().size()) + " §7Commands: §e" + commands.commands().size());
-                    ctx.reply("§7Capabilities: §fbytecodeTransform=§e" + c.capabilities().bytecodeTransform()
-                            + " §7regionScheduler=§e" + c.capabilities().regionScheduler()
-                            + " §7clientRendering=§e" + c.capabilities().clientRendering());
+                    if (c == null) { ctx.reply("§c§lPML §8» §ccontext not initialized"); return; }
+                    ctx.reply("§d§lPML §8» §fPihta Mod Loader");
+                    ctx.reply("§8• §7Platform: §b" + c.platform() + " §8| §7MC: §b" + c.mcVersion() + " §8| §7Side: §b" + c.side().name());
+                    ctx.reply("§8• §7Mods: §a" + (modLoader == null ? 0 : modLoader.mods().size()) + " §8| §7Commands: §a" + commands.commands().size());
+                    ctx.reply("§8• §7Capabilities: §fbytecodeTransform " + bool(c.capabilities().bytecodeTransform())
+                            + " §8| §fregionScheduler " + bool(c.capabilities().regionScheduler())
+                            + " §8| §fclientRendering " + bool(c.capabilities().clientRendering()));
                     StringBuilder sv = new StringBuilder();
                     for (Class<?> t : c.services()) {
-                        if (sv.length() > 0) sv.append("§8, §7");
+                        if (sv.length() > 0) sv.append("§8, §f");
                         sv.append(t.getSimpleName());
                     }
-                    ctx.reply("§7Services (§e" + c.services().size() + "§7): §f" + (sv.length() == 0 ? "<none>" : sv.toString()));
-                    ctx.reply("§7Mixin: §e" + (c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported() ? "supported" : "unavailable")
-                            + " §7EventBus: §e" + c.optionalService(EventBus.class).isPresent()
-                            + " §7Scheduler: §e" + c.optionalService(Scheduler.class).isPresent()
-                            + " §7Config: §e" + (c.optionalService(ConfigFactory.class).isPresent() ? c.service(ConfigFactory.class).names().size() : 0));
+                    ctx.reply("§8• §7Services §8(§a" + c.services().size() + "§8)§7: §f" + (sv.length() == 0 ? "§8<none>" : sv.toString()));
+                    boolean mixin = c.optionalService(MixinService.class).isPresent() && c.service(MixinService.class).supported();
+                    boolean eventBus = c.optionalService(EventBus.class).isPresent();
+                    boolean scheduler = c.optionalService(Scheduler.class).isPresent();
+                    int configCount = c.optionalService(ConfigFactory.class).isPresent() ? c.service(ConfigFactory.class).names().size() : 0;
+                    ctx.reply("§8• §7Mixin " + bool(mixin)
+                            + " §8| §7EventBus " + bool(eventBus)
+                            + " §8| §7Scheduler " + bool(scheduler)
+                            + " §8| §7Config: §a" + configCount);
                     if (c.optionalService(PermissionService.class).isPresent()) {
                         PermissionService ps = c.service(PermissionService.class);
-                        ctx.reply("§6§lPML §8» §fpermissions: §e" + ps.nodes().size());
+                        ctx.reply("§d§lPML §8» §7Permissions §8(§a" + ps.nodes().size() + "§8)");
                         for (PermissionNode n : ps.nodes()) {
                             String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                            ctx.reply(" §8• §d" + n.node() + " §8(default=§f" + n.defaultValue() + "§8)" + desc);
+                            ctx.reply(" §8• §b" + n.node() + " §8(§7default: §f" + n.defaultValue() + "§8)" + desc);
                         }
                     }
                 })
@@ -171,14 +175,23 @@ public final class PmlBuiltinCommands {
      * Builds the client-oriented {@code /pml-client} root command.
      */
     public static @NotNull CommandSpec clientRoot(@Nullable PlatformContext context) {
+        return clientRoot(context, null);
+    }
+
+    /**
+     * Builds the client-oriented {@code /pml-client} root command.
+     */
+    public static @NotNull CommandSpec clientRoot(@Nullable PlatformContext context,
+                                                  @Nullable ModLoader modLoader) {
         return CommandSpec.builder("pml-client")
                 .description("PML client commands")
                 .permission("pml.command")
+                .then(clientStatus(context, modLoader))
                 .then(clientNetwork(context))
                 .then(clientHelp())
                 .executes(ctx -> {
                     ctx.reply("§6§lPML Client §8» §fИспользуй §e/pml-client help §fдля списка подкоманд.");
-                    ctx.reply("§7Основное: §fnetwork§7, §fhelp");
+                    ctx.reply("§7Основное: §fstatus§7, §fnetwork§7, §fhelp");
                 })
                 .build();
     }
@@ -411,15 +424,54 @@ public final class PmlBuiltinCommands {
                 }).build();
     }
 
+    /**
+     * Creates built-in {@code /pml-client status} command spec.
+     */
+    public static @NotNull CommandSpec clientStatus(@Nullable PlatformContext context,
+                                                    @Nullable ModLoader modLoader) {
+        return CommandSpec.builder("status")
+                .description("Show PML client status and diagnostics")
+                .permission("pml.command")
+                .executes(ctx -> {
+                    PlatformContext c = context;
+                    if (c == null) { ctx.reply("§c§lPML §8» §ccontext not initialized"); return; }
+                    ctx.reply("§d§lPML Client §8» §fPihta Mod Loader");
+                    ctx.reply("§8• §7Platform: §b" + c.platform() + " §8| §7MC: §b" + c.mcVersion() + " §8| §7Side: §b" + c.side().name());
+                    ctx.reply("§8• §7Mods: §a" + (modLoader == null ? 0 : modLoader.mods().size()));
+                    ctx.reply("§8• §7Capabilities: §fbytecodeTransform " + bool(c.capabilities().bytecodeTransform())
+                            + " §8| §fregionScheduler " + bool(c.capabilities().regionScheduler())
+                            + " §8| §fclientRendering " + bool(c.capabilities().clientRendering()));
+                    StringBuilder sv = new StringBuilder();
+                    for (Class<?> t : c.services()) {
+                        if (sv.length() > 0) sv.append("§8, §f");
+                        sv.append(t.getSimpleName());
+                    }
+                    ctx.reply("§8• §7Services §8(§a" + c.services().size() + "§8)§7: §f" + (sv.length() == 0 ? "§8<none>" : sv.toString()));
+                    NetworkService net = c.optionalService(NetworkService.class).orElse(null);
+                    if (net != null) {
+                        NetworkCapabilities local = net.localCapabilities();
+                        java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
+                        ctx.reply("§8• §7Network: §flocal §av" + local.protocolVersion()
+                                + " §8| §7server: " + (serverCaps.isPresent() ? "§av" + serverCaps.get().protocolVersion() : "§c<no handshake>"));
+                    }
+                })
+                .build();
+    }
+
     public static @NotNull CommandSpec clientHelp() {
         return CommandSpec.builder("help")
                 .description("Show PML client command help")
                 .permission("pml.command")
                 .executes(ctx -> {
                     ctx.reply("§6§lPML Client §8» §fСправка по клиентским командам PML");
+                    ctx.reply(" §e/pml-client status §8- §7статус и диагностика клиента");
                     ctx.reply(" §e/pml-client network §8- §7состояние клиентской сети/handshake");
                     ctx.reply(" §e/pml-client help §8- §7эта справка");
                 }).build();
+    }
+
+    private static @NotNull String bool(boolean value) {
+        return value ? "§a✔" : "§c✘";
     }
 
     private static @NotNull String join(@NotNull java.util.Collection<String> parts, @NotNull String sep) {

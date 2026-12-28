@@ -68,4 +68,13 @@ public interface DisplayService {
      * @param player игрок
      */
     void removeSidebar(@NotNull PlayerAudience player);
+
+    /**
+     * Очищает header/footer tablist у игрока.
+     *
+     * @param player игрок
+     */
+    default void removeTabList(@NotNull PlayerAudience player) {
+        setTabList(player, Text.empty(), Text.empty());
+    }
 }

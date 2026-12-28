@@ -94,7 +94,13 @@ public final class ExampleMod implements UniversalMod {
             // а клиент может быть не готов к title/tab/sidebar пакетам.
             java.util.Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class);
             if (scheduler.isPresent()) {
-                scheduler.get().runLater(40L, showJoinUi);
+                ru.pml.api.scheduler.v1.Scheduler sch = scheduler.get();
+                Object nativePlayer = event.nativePlayer();
+                if (nativePlayer != null) {
+                    sch.runForLater(nativePlayer, 40L, showJoinUi); // Folia-safe: entity/region owner
+                } else {
+                    sch.runLater(40L, showJoinUi);
+                }
             } else {
                 showJoinUi.run();
             }
@@ -103,11 +109,11 @@ public final class ExampleMod implements UniversalMod {
             Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());
         });
 
-        // Network demo: register channel handler.
+        // Network demo: typed channel handler (PayloadCodec).
         ctx.optionalService(NetworkService.class).ifPresent(net -> {
             try {
-                net.register("pml:ping", msg -> Logger.of(ctx).info("[ExampleMod] net ping from " + msg.senderName().orElse("unknown")
-                        + " payload=" + Payloads.utf8(msg.payload())));
+                net.register("pml:ping", Payloads.utf8String(), (msg, payload) ->
+                        Logger.of(ctx).info("[ExampleMod] net ping from " + msg.senderName().orElse("unknown") + " payload=" + payload));
             } catch (Throwable t) {
                 log.warn("[ExampleMod] network demo register failed: " + t);
             }
@@ -179,7 +185,7 @@ public final class ExampleMod implements UniversalMod {
                                     });
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
-                                            net.sendToPlayer(pa.handle(), "pml:ping", Payloads.utf8("hello:" + name));
+                                            net.sendToPlayer(pa.handle(), "pml:ping", Payloads.utf8String(), "hello:" + name);
                                         } catch (Throwable t) {
                                             log.warn("[ExampleMod] network send demo failed: " + t);
                                         }

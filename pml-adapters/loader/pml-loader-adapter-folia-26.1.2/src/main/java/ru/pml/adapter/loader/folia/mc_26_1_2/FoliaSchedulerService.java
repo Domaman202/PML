@@ -1,6 +1,9 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.scheduler.v1.ScheduledTask;
@@ -109,6 +112,91 @@ public final class FoliaSchedulerService implements Scheduler {
     @Override
     public long currentTick() {
         return tick.get();
+    }
+
+    @Override
+    public void runFor(@NotNull Object ownerHandle, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        if (ownerHandle instanceof Entity) {
+            ((Entity) ownerHandle).getScheduler().execute(plugin, safe, null, 1L);
+            return;
+        }
+        if (ownerHandle instanceof Location) {
+            Location loc = (Location) ownerHandle;
+            World w = loc.getWorld();
+            if (w != null) {
+                Bukkit.getRegionScheduler().execute(plugin, w, loc.getBlockX() >> 4, loc.getBlockZ() >> 4, safe);
+                return;
+            }
+        }
+        Bukkit.getGlobalRegionScheduler().execute(plugin, safe);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runForLater(@NotNull Object ownerHandle, long delayTicks, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        long delay = Math.max(1L, delayTicks);
+        if (ownerHandle instanceof Entity) {
+            io.papermc.paper.threadedregions.scheduler.ScheduledTask st = ((Entity) ownerHandle).getScheduler().runDelayed(plugin,
+                    t -> { if (!cancelled.get()) safe.run(); }, null, delay);
+            if (st != null) return wrap(st, cancelled);
+        }
+        if (ownerHandle instanceof Location) {
+            Location loc = (Location) ownerHandle;
+            World w = loc.getWorld();
+            if (w != null) {
+                io.papermc.paper.threadedregions.scheduler.ScheduledTask st = Bukkit.getRegionScheduler().runDelayed(plugin, w,
+                        loc.getBlockX() >> 4, loc.getBlockZ() >> 4,
+                        t -> { if (!cancelled.get()) safe.run(); }, delay);
+                return wrap(st, cancelled);
+            }
+        }
+        return runGlobalLater(delayTicks, task);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runForRepeating(@NotNull Object ownerHandle, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        long initial = Math.max(1L, initialDelayTicks);
+        long period = Math.max(1L, periodTicks);
+        if (ownerHandle instanceof Entity) {
+            io.papermc.paper.threadedregions.scheduler.ScheduledTask st = ((Entity) ownerHandle).getScheduler().runAtFixedRate(plugin,
+                    t -> { if (!cancelled.get()) safe.run(); }, null, initial, period);
+            if (st != null) return wrap(st, cancelled);
+        }
+        if (ownerHandle instanceof Location) {
+            Location loc = (Location) ownerHandle;
+            World w = loc.getWorld();
+            if (w != null) {
+                io.papermc.paper.threadedregions.scheduler.ScheduledTask st = Bukkit.getRegionScheduler().runAtFixedRate(plugin, w,
+                        loc.getBlockX() >> 4, loc.getBlockZ() >> 4,
+                        t -> { if (!cancelled.get()) safe.run(); }, initial, period);
+                return wrap(st, cancelled);
+            }
+        }
+        return runGlobalRepeating(initialDelayTicks, periodTicks, task);
+    }
+
+    @Override
+    public boolean isOwnedByCurrentThread(@NotNull Object ownerHandle) {
+        if (ownerHandle instanceof Entity) {
+            try {
+                return Bukkit.isOwnedByCurrentRegion((Entity) ownerHandle);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        if (ownerHandle instanceof Location) {
+            try {
+                return Bukkit.isOwnedByCurrentRegion((Location) ownerHandle);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return isMainThread();
     }
 
     /** Cancels internal tasks (tick counter). */

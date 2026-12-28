@@ -27,6 +27,7 @@ public final class PmlAgent {
     private static final Logger LOG = new AgentLogger();
     private static volatile Instrumentation instrumentation;
     private static volatile boolean started;
+    private static volatile boolean selfAttachTriggered;
 
     private PmlAgent() {
     }
@@ -63,13 +64,55 @@ public final class PmlAgent {
         if (inst == null) {
             inst = tryGetInstrumentationByUnsafe();
         }
-        if (inst == null) {
+        if (inst == null && !selfAttachTriggered) {
             inst = tryGetInstrumentationBySelfAttach();
+        }
+        // If self-attach was triggered, agentmain in the (possibly different) agent-jar classloader
+        // will run start(). Avoid double bootstrap in this classloader.
+        if (selfAttachTriggered && inst == null) {
+            LOG.info("PML: self-attach agent load requested; waiting for agentmain bootstrap");
+            return;
         }
         start(null, inst);
     }
 
     private static @Nullable String detectAgentJarPath() {
+        // 1) Explicit property
+        try {
+            String prop = System.getProperty("pml.agent.jar", "");
+            if (prop != null && !prop.trim().isEmpty()) {
+                File f = new File(prop.trim());
+                if (f.isFile()) return f.getAbsolutePath();
+            }
+        } catch (Throwable ignored) {
+        }
+        // 2) Jar containing this class (works when agent is loaded as its own jar)
+        try {
+            java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
+            if (loc != null) {
+                File f = new File(loc.toURI());
+                if (f.isFile() && f.getName().endsWith(".jar") && f.getName().startsWith("pml-loader-agent")) {
+                    return f.getAbsolutePath();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        // 3) Common locations (Folia/Paper server root, plugins, libs)
+        String[] dirs = new String[] {".", "plugins", "libs", "mods"};
+        for (int i = 0; i < dirs.length; i++) {
+            File dir = new File(dirs[i]);
+            File[] jars = dir.listFiles((d, name) -> name.startsWith("pml-loader-agent") && name.endsWith(".jar"));
+            if (jars == null) continue;
+            // Prefer non-plain/non-sources jar; pick the shortest name as a heuristic.
+            File best = null;
+            for (File jar : jars) {
+                String n = jar.getName();
+                if (n.contains("-sources") || n.contains("-javadoc")) continue;
+                if (best == null || n.length() < best.getName().length()) best = jar;
+            }
+            if (best != null && best.isFile()) return best.getAbsolutePath();
+        }
+        // 4) Fallback to code-source jar even if name doesn't match (may be plugin jar with Agent-Class manifest)
         try {
             java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
             if (loc != null) {
@@ -245,6 +288,7 @@ public final class PmlAgent {
                 if (jar != null && !jar.trim().isEmpty()) {
                     Method loadAgent = vmClass.getMethod("loadAgent", String.class);
                     loadAgent.invoke(vm, jar);
+                    selfAttachTriggered = true;
                     LOG.info("PML: requested self-attach loadAgent(" + jar + ")");
                 } else {
                     LOG.warn("PML: cannot self-attach: agent jar path not found (set -Dpml.agent.jar=...)");
@@ -253,7 +297,7 @@ public final class PmlAgent {
                 vmClass.getMethod("detach").invoke(vm);
             }
         } catch (Throwable t) {
-            LOG.warn("PML: self-attach failed: " + t);
+            LOG.warn("PML: self-attach failed: " + rootMessage(t));
         }
         return instrumentation; // set by agentmain if self-attach loaded this jar as agent
     }
@@ -316,6 +360,7 @@ public final class PmlAgent {
             Object loadAgentType = methodType2.invoke(null, void.class, String.class);
             Object loadAgentMh = lookupFindVirtual.invoke(implLookup, vmClass, "loadAgent", loadAgentType);
             invokeWA.invoke(loadAgentMh, (Object) new Object[]{vm, jar});
+            selfAttachTriggered = true;
             LOG.info("PML: Unsafe+IMPL_LOOKUP self-attach loadAgent(" + jar + ")");
 
             // detach
@@ -328,9 +373,17 @@ public final class PmlAgent {
 
             return instrumentation;
         } catch (Throwable t) {
-            LOG.warn("PML: Unsafe instrumentation path failed: " + t);
+            LOG.warn("PML: Unsafe instrumentation path failed: " + rootMessage(t));
         }
         return null;
+    }
+
+    private static @NotNull String rootMessage(@NotNull Throwable t) {
+        Throwable cur = t;
+        while (cur.getCause() != null && cur.getCause() != cur) cur = cur.getCause();
+        String msg = cur.toString();
+        if (msg == null || msg.trim().isEmpty()) msg = t.toString();
+        return t == cur ? msg : (t.toString() + " (cause: " + msg + ")");
     }
 
     /** На случай, когда адаптеру нужна Instrumentation для retransformation. */

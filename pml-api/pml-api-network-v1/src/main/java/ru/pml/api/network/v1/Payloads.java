@@ -32,4 +32,23 @@ public final class Payloads {
         System.arraycopy(payload, 0, out, 0, payload.length);
         return out;
     }
+
+    /**
+     * Кодек UTF-8 строк.
+     *
+     * @return codec строк (не {@code null})
+     */
+    public static @NotNull PayloadCodec<String> utf8String() {
+        return new PayloadCodec<String>() {
+            @Override
+            public byte @NotNull [] encode(@NotNull String value) {
+                return Payloads.utf8(value);
+            }
+
+            @Override
+            public @NotNull String decode(byte @NotNull [] payload) {
+                return Payloads.utf8(payload);
+            }
+        };
+    }
 }

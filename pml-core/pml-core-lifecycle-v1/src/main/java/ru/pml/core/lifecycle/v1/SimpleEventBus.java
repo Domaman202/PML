@@ -150,7 +150,15 @@ public final class SimpleEventBus implements EventBus {
             if (stopped && entry.priority != EventPriority.MONITOR) {
                 continue;
             }
-            ((Listener<T>) entry.listener).on(event);
+            try {
+                ((Listener<T>) entry.listener).on(event);
+            } catch (Throwable t) {
+                try {
+                    ru.pml.loader.api.Logger.get("EVENTBUS").error("Event listener failed for " + event.getClass().getName(), t);
+                } catch (Throwable ignored) {
+                    // no-op
+                }
+            }
             if (event instanceof CancellableEvent && ((CancellableEvent) event).isCancelled()) {
                 stopped = true;
             }

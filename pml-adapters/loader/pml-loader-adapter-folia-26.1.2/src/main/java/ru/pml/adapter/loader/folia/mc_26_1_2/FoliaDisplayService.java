@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.display.v1.BossBarColor;
 import ru.pml.api.display.v1.BossBarStyle;
 import ru.pml.api.display.v1.DisplayService;
+import ru.pml.api.display.v1.LiveSidebar;
 import ru.pml.api.display.v1.Sidebar;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.text.v1.Text;
@@ -75,6 +76,12 @@ final class FoliaDisplayService implements DisplayService {
         runOnPlayer(p, () -> removeSidebarInternal(p));
     }
 
+    @Override
+    public @NotNull LiveSidebar openSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
+        Player p = playerHandle(player);
+        return new FoliaLiveSidebar(plugin, p, sidebar, this);
+    }
+
     private void removeSidebarInternal(Player p) {
         me.catcoder.sidebar.Sidebar<Component> old = sidebars.remove(p.getUniqueId());
         if (old == null) return;
@@ -117,6 +124,133 @@ final class FoliaDisplayService implements DisplayService {
             case SEGMENTED_20: return BarStyle.SEGMENTED_20;
             case SOLID:
             default: return BarStyle.SOLID;
+        }
+    }
+
+    private final class FoliaLiveSidebar implements LiveSidebar {
+        private final Plugin plugin;
+        private final Player player;
+        private me.catcoder.sidebar.Sidebar<Component> sb;
+        private final java.util.List<me.catcoder.sidebar.SidebarLine<Component>> lineHandles = new java.util.ArrayList<me.catcoder.sidebar.SidebarLine<Component>>();
+        private Text title;
+        private final java.util.List<Text> lines = new java.util.ArrayList<Text>();
+        private boolean removed;
+
+        FoliaLiveSidebar(Plugin plugin, Player player, Sidebar initial, FoliaDisplayService owner) {
+            this.plugin = plugin;
+            this.player = player;
+            Sidebar init = initial == null ? Sidebar.of(Text.empty()) : initial;
+            this.title = init.title();
+            this.lines.addAll(init.lines());
+            runOnPlayer(player, () -> {
+                synchronized (FoliaLiveSidebar.this) {
+                    if (removed) return;
+                    owner.removeSidebarInternal(player);
+                    sb = ProtocolSidebar.newSidebar(FoliaTexts.toAdventure(title), plugin, new AdventureTextProvider());
+                    rebuildLinesLocked();
+                    sidebars.put(player.getUniqueId(), sb);
+                    sb.addViewer(player);
+                }
+            });
+        }
+
+        @Override public synchronized @NotNull Text title() { return title; }
+
+        @Override
+        public synchronized void setTitle(@NotNull Text title) {
+            if (removed || sb == null) { this.title = title == null ? Text.empty() : title; return; }
+            this.title = title == null ? Text.empty() : title;
+            final Component c = FoliaTexts.toAdventure(this.title);
+            runOnPlayer(player, () -> { synchronized (FoliaLiveSidebar.this) { if (!removed && sb != null) sb.setTitle(c); } });
+        }
+
+        @Override
+        public synchronized @NotNull java.util.List<Text> lines() {
+            return java.util.Collections.unmodifiableList(new java.util.ArrayList<Text>(lines));
+        }
+
+        @Override
+        public synchronized void setLine(int index, @NotNull Text line) {
+            if (removed || sb == null) return;
+            if (index < 0 || index >= lines.size()) throw new IndexOutOfBoundsException("sidebar line index: " + index);
+            lines.set(index, line == null ? Text.empty() : line);
+            runOnPlayer(player, () -> { synchronized (FoliaLiveSidebar.this) { if (!removed && sb != null) rebuildLinesLocked(); } });
+        }
+
+        @Override
+        public synchronized void addLine(@NotNull Text line) {
+            if (removed || sb == null) return;
+            Text t = line == null ? Text.empty() : line;
+            lines.add(t);
+            final Component c = FoliaTexts.toAdventure(t);
+            runOnPlayer(player, () -> {
+                synchronized (FoliaLiveSidebar.this) {
+                    if (removed || sb == null) return;
+                    me.catcoder.sidebar.SidebarLine<Component> h = sb.addLine(c);
+                    lineHandles.add(h);
+                }
+            });
+        }
+
+        @Override
+        public synchronized void removeLine(int index) {
+            if (removed || sb == null) return;
+            if (index < 0 || index >= lines.size()) throw new IndexOutOfBoundsException("sidebar line index: " + index);
+            lines.remove(index);
+            runOnPlayer(player, () -> { synchronized (FoliaLiveSidebar.this) { if (!removed && sb != null) rebuildLinesLocked(); } });
+        }
+
+        @Override
+        public synchronized void clearLines() {
+            if (removed || sb == null) return;
+            lines.clear();
+            runOnPlayer(player, () -> { synchronized (FoliaLiveSidebar.this) { if (!removed && sb == null) return; if (!removed && sb != null) rebuildLinesLocked(); } });
+        }
+
+        @Override
+        public synchronized void setLines(@NotNull java.util.Collection<? extends Text> newLines) {
+            if (removed || sb == null) return;
+            lines.clear();
+            if (newLines != null) {
+                for (Text line : newLines) lines.add(line == null ? Text.empty() : line);
+            }
+            runOnPlayer(player, () -> { synchronized (FoliaLiveSidebar.this) { if (!removed && sb != null) rebuildLinesLocked(); } });
+        }
+
+        @Override
+        public synchronized void remove() {
+            if (removed) return;
+            removed = true;
+            runOnPlayer(player, () -> {
+                synchronized (FoliaLiveSidebar.this) {
+                    try {
+                        me.catcoder.sidebar.Sidebar<Component> old = sidebars.get(player.getUniqueId());
+                        if (old == sb) sidebars.remove(player.getUniqueId());
+                        if (sb != null) sb.removeViewer(player);
+                    } catch (Throwable ignored) {}
+                }
+            });
+        }
+
+        @Override
+        public synchronized boolean isRemoved() { return removed; }
+
+        @Override
+        public synchronized @NotNull Sidebar snapshot() {
+            return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
+        }
+
+        private void rebuildLinesLocked() {
+            // remove existing line handles
+            for (me.catcoder.sidebar.SidebarLine<Component> h : new java.util.ArrayList<me.catcoder.sidebar.SidebarLine<Component>>(lineHandles)) {
+                try { sb.removeLine(h); } catch (Throwable ignored) {}
+            }
+            lineHandles.clear();
+            for (Text line : lines) {
+                try {
+                    lineHandles.add(sb.addLine(FoliaTexts.toAdventure(line == null ? Text.empty() : line)));
+                } catch (Throwable ignored) {}
+            }
         }
     }
 

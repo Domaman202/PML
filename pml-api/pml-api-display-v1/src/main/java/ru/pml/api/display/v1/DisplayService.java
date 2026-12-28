@@ -77,4 +77,110 @@ public interface DisplayService {
     default void removeTabList(@NotNull PlayerAudience player) {
         setTabList(player, Text.empty(), Text.empty());
     }
+
+    /**
+     * Открывает мутабельный sidebar для игрока.
+     *
+     * <p>Реализация по умолчанию использует {@link #setSidebar(PlayerAudience, Sidebar)}
+     * при каждом изменении. Платформы могут переопределить для более эффективного обновления.</p>
+     *
+     * @param player игрок
+     * @param sidebar начальное состояние
+     * @return live-handle sidebar (никогда не {@code null})
+     */
+    default @NotNull LiveSidebar openSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
+        return new DefaultLiveSidebar(this, player, sidebar);
+    }
+
+    /**
+     * Дефолтная мутабельная обёртка поверх {@link #setSidebar}/{@link #removeSidebar}.
+     */
+    final class DefaultLiveSidebar implements LiveSidebar {
+        private final DisplayService service;
+        private final PlayerAudience player;
+        private Text title;
+        private final java.util.List<Text> lines = new java.util.ArrayList<Text>();
+        private boolean removed;
+
+        DefaultLiveSidebar(@NotNull DisplayService service, @NotNull PlayerAudience player, @NotNull Sidebar initial) {
+            this.service = java.util.Objects.requireNonNull(service, "service");
+            this.player = java.util.Objects.requireNonNull(player, "player");
+            Sidebar init = initial == null ? Sidebar.of(Text.empty()) : initial;
+            this.title = init.title();
+            this.lines.addAll(init.lines());
+            this.service.setSidebar(this.player, snapshot());
+        }
+
+        @Override
+        public synchronized @NotNull Text title() { return title; }
+
+        @Override
+        public synchronized void setTitle(@NotNull Text title) {
+            if (removed) return;
+            this.title = title == null ? Text.empty() : title;
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized @NotNull java.util.List<Text> lines() {
+            return java.util.Collections.unmodifiableList(new java.util.ArrayList<Text>(lines));
+        }
+
+        @Override
+        public synchronized void setLine(int index, @NotNull Text line) {
+            if (removed) return;
+            if (index < 0 || index >= lines.size()) throw new IndexOutOfBoundsException("sidebar line index: " + index);
+            lines.set(index, line == null ? Text.empty() : line);
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized void addLine(@NotNull Text line) {
+            if (removed) return;
+            lines.add(line == null ? Text.empty() : line);
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized void removeLine(int index) {
+            if (removed) return;
+            if (index < 0 || index >= lines.size()) throw new IndexOutOfBoundsException("sidebar line index: " + index);
+            lines.remove(index);
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized void clearLines() {
+            if (removed) return;
+            lines.clear();
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized void setLines(@NotNull java.util.Collection<? extends Text> newLines) {
+            if (removed) return;
+            lines.clear();
+            if (newLines != null) {
+                for (Text line : newLines) lines.add(line == null ? Text.empty() : line);
+            }
+            service.setSidebar(player, snapshotLocked());
+        }
+
+        @Override
+        public synchronized void remove() {
+            if (removed) return;
+            removed = true;
+            service.removeSidebar(player);
+        }
+
+        @Override
+        public synchronized boolean isRemoved() { return removed; }
+
+        @Override
+        public synchronized @NotNull Sidebar snapshot() { return snapshotLocked(); }
+
+        private Sidebar snapshotLocked() {
+            return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
+        }
+    }
 }

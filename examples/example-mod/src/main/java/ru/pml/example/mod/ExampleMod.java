@@ -178,11 +178,12 @@ public final class ExampleMod implements UniversalMod {
                                     pa.sendActionBar(Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
                                     ctx.optionalService(DisplayService.class).ifPresent(display -> {
                                         try {
-                                            display.setSidebar(pa, Sidebar.builder()
+                                            ru.pml.api.display.v1.LiveSidebar sb = display.openSidebar(pa, Sidebar.builder()
                                                     .title(Text.literal("PML").color(TextColor.GREEN).bold())
                                                     .line(Text.literal("Hello: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
-                                                    .line(Text.literal("Mode: ").color(TextColor.GRAY).append(Text.literal(mode).color(TextColor.WHITE)))
                                                     .build());
+                                            sb.addLine(Text.literal("Mode: ").color(TextColor.GRAY).append(Text.literal(mode).color(TextColor.WHITE)));
+                                            sb.setTitle(Text.literal("PML").color(TextColor.AQUA).bold());
                                         } catch (Throwable ignored) {}
                                     });
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {

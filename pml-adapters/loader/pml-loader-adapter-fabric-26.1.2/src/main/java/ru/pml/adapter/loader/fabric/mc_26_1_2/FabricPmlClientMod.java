@@ -17,7 +17,7 @@ public final class FabricPmlClientMod implements ClientModInitializer {
     public void onInitializeClient() {
         FabricPmlLoaderAdapter adapter = FabricPmlLoaderAdapter.get();
         if (adapter == null) {
-            System.out.println("[PML] Fabric client entrypoint: adapter is not initialized yet");
+            ru.pml.loader.api.Logger.stdout().info("[PML] Fabric client entrypoint: adapter is not initialized yet");
             return;
         }
         PlatformContext ctx = adapter.context();

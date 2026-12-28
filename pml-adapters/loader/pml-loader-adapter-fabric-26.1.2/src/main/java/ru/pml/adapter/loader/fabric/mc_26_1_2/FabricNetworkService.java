@@ -79,9 +79,9 @@ final class FabricNetworkService extends SimpleNetworkService {
                 try { clearPeerCapabilities(handler.player, handler.player.getUUID()); } catch (Throwable ignored) {}
             });
         } catch (Throwable t) {
-            System.out.println("[PML][NET] Fabric handshake hooks not fully registered: " + t);
+            ru.pml.loader.api.Logger.stdout().info("[PML][NET] Fabric handshake hooks not fully registered: " + t);
         }
-        System.out.println("[PML][NET] Fabric server network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET] Fabric server network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
     synchronized void initClientSide() {
@@ -89,7 +89,7 @@ final class FabricNetworkService extends SimpleNetworkService {
         clientInitialized = true;
         registerPayloadTypes();
         ClientNet.init(this);
-        System.out.println("[PML][NET] Fabric client network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET] Fabric client network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
     private static synchronized void registerPayloadTypes() {
@@ -165,13 +165,13 @@ final class FabricNetworkService extends SimpleNetworkService {
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
                 final String channel = payload.channel();
                 final byte[] data = payload.data();
-                System.out.println("[PML][NET][FABRIC-CLIENT] Received packet channel=" + channel);
+                ru.pml.loader.api.Logger.stdout().info("[PML][NET][FABRIC-CLIENT] Received packet channel=" + channel);
                 context.client().execute(() -> {
                     boolean hadServerCaps = service.serverCapabilities().isPresent();
                     service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
                     // If server sent handshake, reply once to complete two-way exchange.
                     if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel) && !hadServerCaps) {
-                        System.out.println("[PML][NET][FABRIC-CLIENT] Got server handshake, replying");
+                        ru.pml.loader.api.Logger.stdout().info("[PML][NET][FABRIC-CLIENT] Got server handshake, replying");
                         try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                     }
                 });
@@ -185,7 +185,7 @@ final class FabricNetworkService extends SimpleNetworkService {
                     // Next handshake/JOIN will refresh capabilities.
                 });
             } catch (Throwable t) {
-                System.out.println("[PML][NET] Fabric client handshake hooks not fully registered: " + t);
+                ru.pml.loader.api.Logger.stdout().info("[PML][NET] Fabric client handshake hooks not fully registered: " + t);
             }
         }
 

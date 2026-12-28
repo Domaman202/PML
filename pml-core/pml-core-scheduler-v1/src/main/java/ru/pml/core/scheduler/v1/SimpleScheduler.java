@@ -205,8 +205,7 @@ public class SimpleScheduler implements Scheduler {
                 try {
                     t.run();
                 } catch (Throwable ex) {
-                    System.err.println("[PML] SimpleScheduler task failed: " + ex);
-                    ex.printStackTrace(System.err);
+                    ru.pml.loader.api.Logger.stdout().error("SimpleScheduler task failed", ex);
                 }
             }
         };

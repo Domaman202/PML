@@ -86,10 +86,7 @@ public final class FoliaPmlLoaderAdapter {
 
             @Override
             public void error(String message, Throwable cause) {
-                plugin.getLogger().severe(message);
-                if (cause != null) {
-                    cause.printStackTrace(System.err);
-                }
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, message, cause);
             }
         };
 
@@ -288,9 +285,9 @@ public final class FoliaPmlLoaderAdapter {
             try {
                 // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
                 loader.shutdown();
-                System.out.println("[PML] Folia loader adapter shutdown complete");
+                ru.pml.loader.api.Logger.stdout().info("[PML] Folia loader adapter shutdown complete");
             } catch (Throwable t) {
-                System.err.println("[PML] shutdown error: " + t);
+                ru.pml.loader.api.Logger.stdout().warn("[PML] shutdown error: " + t);
             }
             this.modLoader = null;
         }

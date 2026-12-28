@@ -183,7 +183,7 @@ final class FabricClientCommandBridge {
             commands.dispatch(sender, commandName, args);
             return 1;
         } catch (Throwable t) {
-            t.printStackTrace(System.err);
+            ru.pml.loader.api.Logger.stdout().error("Command bridge execution failed", t);
             return 0;
         }
     }

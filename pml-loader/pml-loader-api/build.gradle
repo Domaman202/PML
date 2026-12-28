@@ -3,6 +3,7 @@
  */
 dependencies {
     api project(':pml-api:pml-api-base')
+    api project(':pml-api:pml-api-logger-v1')
 }
 
 // Единственный источник версии — Gradle. Класс Pml читает этот ресурс в рантайме.

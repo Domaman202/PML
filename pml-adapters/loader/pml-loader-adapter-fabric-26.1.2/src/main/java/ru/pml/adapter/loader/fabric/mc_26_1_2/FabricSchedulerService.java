@@ -126,8 +126,8 @@ public final class FabricSchedulerService implements Scheduler {
             try {
                 r.run();
             } catch (Throwable t) {
-                System.err.println("[PML] FabricScheduler global task failed: " + t);
-                t.printStackTrace(System.err);
+                ru.pml.loader.api.Logger.stdout().warn("[PML] FabricScheduler global task failed: " + t);
+                ru.pml.loader.api.Logger.stdout().error("Exception", t);
             }
             if (++guard > 100000) break; // safety guard
         }
@@ -149,8 +149,8 @@ public final class FabricSchedulerService implements Scheduler {
             try {
                 d.task.run();
             } catch (Throwable ex) {
-                System.err.println("[PML] FabricScheduler tick task failed: " + ex);
-                ex.printStackTrace(System.err);
+                ru.pml.loader.api.Logger.stdout().warn("[PML] FabricScheduler tick task failed: " + ex);
+                ru.pml.loader.api.Logger.stdout().error("Exception", ex);
             }
             if (!d.isCancelled() && d.periodTicks > 0L) {
                 d.dueTick = now + d.periodTicks;
@@ -168,8 +168,8 @@ public final class FabricSchedulerService implements Scheduler {
                 try {
                     r.run();
                 } catch (Throwable t) {
-                    System.err.println("[PML] FabricScheduler task failed: " + t);
-                    t.printStackTrace(System.err);
+                    ru.pml.loader.api.Logger.stdout().warn("[PML] FabricScheduler task failed: " + t);
+                    ru.pml.loader.api.Logger.stdout().error("Exception", t);
                 }
             }
         };

@@ -25,6 +25,7 @@ rootProject.name = 'pml'
 
 // --- API (контракты) ---
 include ':pml-api:pml-api-base'
+include ':pml-api:pml-api-logger-v1'
 include ':pml-api:pml-api-lifecycle-v1'
 include ':pml-api:pml-api-config-v1'
 include ':pml-api:pml-api-mixin-v1'

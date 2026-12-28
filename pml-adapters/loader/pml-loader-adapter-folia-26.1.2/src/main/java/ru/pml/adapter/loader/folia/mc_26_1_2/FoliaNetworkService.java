@@ -64,16 +64,16 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         try {
             initNms();
             nmsAvailable = true;
-            System.out.println("[PML][NET][FOLIA] NMS networking available");
+            ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] NMS networking available");
         } catch (Throwable t) {
-            System.out.println("[PML][NET][FOLIA] NMS init failed, falling back to Bukkit plugin messaging: " + t.getMessage());
+            ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] NMS init failed, falling back to Bukkit plugin messaging: " + t.getMessage());
             initBukkitFallback();
             nmsAvailable = false;
         }
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
             public void onJoin(PlayerJoinEvent event) {
-                System.out.println("[PML][NET][FOLIA] Player joined: " + event.getPlayer().getName());
+                ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] Player joined: " + event.getPlayer().getName());
                 try { sendHandshake(event.getPlayer()); } catch (Throwable ignored) {}
             }
 
@@ -83,7 +83,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
             }
         }, plugin);
         initialized = true;
-        System.out.println("[PML][NET][FOLIA] Network initialized (nms=" + nmsAvailable + ", wire=" + PmlNetWire.WIRE_CHANNEL + ")");
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] Network initialized (nms=" + nmsAvailable + ", wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
     private void initNms() throws Exception {
@@ -106,7 +106,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         if (nmsVer == null) {
             throw new RuntimeException("No NMS package found for MC 26.1.2");
         }
-        System.out.println("[PML][NET][FOLIA] Detected NMS version: " + nmsVer);
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] Detected NMS version: " + nmsVer);
 
         String serverPkg = "net.minecraft.server." + nmsVer;
 
@@ -144,7 +144,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         Class<?> clientboundClass = Class.forName(serverPkg + ".network.protocol.common.ClientboundCustomPayloadPacket");
         clientboundCustomPayloadPacketClass = clientboundClass;
 
-        System.out.println("[PML][NET][FOLIA] NMS custom payload loaded (nms=" + nmsVer + ")");
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] NMS custom payload loaded (nms=" + nmsVer + ")");
     }
 
     private void initBukkitFallback() {
@@ -174,7 +174,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
                     .newInstance(pmlNetType, payload);
             sendPacket.invoke(connection, packet);
         } catch (Throwable t) {
-            System.out.println("[PML][NET][FOLIA] sendNmsPacket failed: " + t);
+            ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] sendNmsPacket failed: " + t);
             t.printStackTrace();
         }
     }
@@ -193,7 +193,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
                     sendNmsPacket(p, channelId, wire);
                 }
             } catch (Throwable t) {
-                System.out.println("[PML][NET][FOLIA] broadcast failed: " + t);
+                ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] broadcast failed: " + t);
             }
         } else {
             byte[] wire = PmlNetWire.encode(channelId, payload);
@@ -214,14 +214,14 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
         dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
         if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
-            System.out.println("[PML][NET][FOLIA] Received handshake from " + player.getName());
+            ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] Received handshake from " + player.getName());
             try { sendHandshake(player); } catch (Throwable ignored) {}
         }
     }
 
     private void sendHandshake(@NotNull Player player) {
         if (player == null || plugin == null) return;
-        System.out.println("[PML][NET][FOLIA] Sending handshake to " + player.getName());
+        ru.pml.loader.api.Logger.stdout().info("[PML][NET][FOLIA] Sending handshake to " + player.getName());
         sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
     }
 

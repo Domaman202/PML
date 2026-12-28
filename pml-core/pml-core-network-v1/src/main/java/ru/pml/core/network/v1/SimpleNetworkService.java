@@ -156,7 +156,7 @@ public class SimpleNetworkService implements NetworkService {
      */
     protected void handleHandshake(@NotNull NetworkMessage message) {
         NetworkCapabilities caps = PmlNetHandshake.decode(message.payload());
-        System.out.println("[PML][NET][CORE] handleHandshake side=" + message.side() + " channel=" + message.channelId() + " caps=" + caps);
+        ru.pml.loader.api.Logger.stdout().debug("[NET][CORE] handleHandshake side=" + message.side() + " channel=" + message.channelId() + " caps=" + caps);
         if (message.side() == NetworkSide.CLIENT) {
             // Client received server capabilities.
             this.serverCapabilities = caps;

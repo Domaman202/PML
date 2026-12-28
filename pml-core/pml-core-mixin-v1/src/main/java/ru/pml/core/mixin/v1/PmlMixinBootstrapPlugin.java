@@ -24,28 +24,7 @@ import java.util.jar.JarFile;
  */
 public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
 
-    private static final Logger LOG = new Logger() {
-        @Override
-        public void debug(@NotNull String message) {
-            System.out.println("[PML mixin][DEBUG] " + message);
-        }
-
-        @Override
-        public void info(@NotNull String message) {
-            System.out.println("[PML mixin][INFO] " + message);
-        }
-
-        @Override
-        public void warn(@NotNull String message) {
-            System.err.println("[PML mixin][WARN] " + message);
-        }
-
-        @Override
-        public void error(@NotNull String message, @Nullable Throwable cause) {
-            System.err.println("[PML mixin][ERROR] " + message);
-            if (cause != null) cause.printStackTrace(System.err);
-        }
-    };
+    private static final Logger LOG = ru.pml.loader.api.Logger.stdout().named("PML mixin");
 
     @Override
     public void onLoad(String mixinPackage) {

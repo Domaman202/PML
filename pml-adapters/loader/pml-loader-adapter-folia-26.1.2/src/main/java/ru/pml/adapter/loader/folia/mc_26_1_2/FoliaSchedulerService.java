@@ -130,7 +130,7 @@ public final class FoliaSchedulerService implements Scheduler {
                 } catch (Throwable ex) {
                     try {
                         plugin.getLogger().severe("[PML] Scheduler task failed: " + ex);
-                        ex.printStackTrace(System.err);
+                        ru.pml.loader.api.Logger.stdout().error("Exception", ex);
                     } catch (Throwable ignored) {
                         // no-op
                     }

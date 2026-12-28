@@ -103,7 +103,8 @@ public final class SimpleCommandService implements CommandService {
         Match match = resolve(root, safeArgs);
         CommandSpec target = match.command;
         List<String> tail = match.remaining;
-        System.out.println("[PML][DBG] dispatch label=" + label + " args=" + safeArgs + " target=" + (target == null ? "null" : target.name()) + " handler=" + (target == null ? "null" : target.handler()) + " tail=" + tail + " children=" + target.children().size());
+        // debug dispatch trace (disabled by default)
+        // Logger.stdout().debug("dispatch label=" + label + " args=" + safeArgs + " target=" + (target == null ? "null" : target.name()) + " handler=" + (target == null ? "null" : target.handler()) + " tail=" + tail + " children=" + target.children().size());
 
         // Built-in help
         if (!tail.isEmpty() && isHelpToken(tail.get(0))) {

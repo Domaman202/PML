@@ -1,0 +1,6 @@
+/*
+ * API логгера PML.
+ */
+dependencies {
+    implementation project(':pml-api:pml-api-base')
+}

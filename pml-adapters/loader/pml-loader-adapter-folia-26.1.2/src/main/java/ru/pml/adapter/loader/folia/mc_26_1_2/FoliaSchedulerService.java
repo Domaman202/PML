@@ -199,6 +199,46 @@ public final class FoliaSchedulerService implements Scheduler {
         return isMainThread();
     }
 
+    @Override
+    public void runAt(@NotNull Object worldHandle, int blockX, int blockZ, @NotNull Runnable task) {
+        World w = requireWorld(worldHandle);
+        Bukkit.getRegionScheduler().execute(plugin, w, blockX >> 4, blockZ >> 4, safe(task));
+    }
+
+    @Override
+    public @NotNull ScheduledTask runAtLater(@NotNull Object worldHandle, int blockX, int blockZ, long delayTicks, @NotNull Runnable task) {
+        World w = requireWorld(worldHandle);
+        Runnable safe = safe(task);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        long delay = Math.max(1L, delayTicks);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st = Bukkit.getRegionScheduler().runDelayed(plugin, w,
+                blockX >> 4, blockZ >> 4, t -> { if (!cancelled.get()) safe.run(); }, delay);
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public @NotNull ScheduledTask runAtRepeating(@NotNull Object worldHandle, int blockX, int blockZ, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        World w = requireWorld(worldHandle);
+        Runnable safe = safe(task);
+        if (periodTicks <= 0) throw new IllegalArgumentException("periodTicks must be positive: " + periodTicks);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        long initial = Math.max(1L, initialDelayTicks);
+        long period = Math.max(1L, periodTicks);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask st = Bukkit.getRegionScheduler().runAtFixedRate(plugin, w,
+                blockX >> 4, blockZ >> 4, t -> { if (!cancelled.get()) safe.run(); }, initial, period);
+        return wrap(st, cancelled);
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(@NotNull Object worldHandle, int blockX, int blockZ) {
+        World w = requireWorld(worldHandle);
+        try {
+            return Bukkit.isOwnedByCurrentRegion(w, blockX, blockZ);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** Cancels internal tasks (tick counter). */
     public void shutdown() {
         try {
@@ -226,6 +266,11 @@ public final class FoliaSchedulerService implements Scheduler {
                 }
             }
         };
+    }
+
+    private static @NotNull World requireWorld(@NotNull Object worldHandle) {
+        if (worldHandle instanceof World) return (World) worldHandle;
+        throw new IllegalArgumentException("Expected Bukkit World handle, got: " + worldHandle.getClass().getName());
     }
 
     private static @NotNull ScheduledTask wrap(@NotNull final io.papermc.paper.threadedregions.scheduler.ScheduledTask task,

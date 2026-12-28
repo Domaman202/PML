@@ -96,6 +96,10 @@ public final class SimpleConfigSpec implements ConfigSpec {
             return entry(ConfigEntry.ofDouble(key, defaultValue, comment));
         }
 
+        public @NotNull Builder defineStringList(@NotNull String key, @Nullable java.util.List<String> defaultValue, @Nullable String comment) {
+            return entry(ConfigEntry.ofStringList(key, defaultValue, comment));
+        }
+
         public @NotNull SimpleConfigSpec build() {
             return new SimpleConfigSpec(entries);
         }

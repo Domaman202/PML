@@ -155,4 +155,37 @@ public interface NetworkService {
             throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
         }
     }
+
+    /** Регистрирует типизированный канал. */
+    default <T> void register(@NotNull NetworkChannel<T> channel, @NotNull TypedNetworkHandler<T> handler) {
+        if (channel == null) throw new IllegalArgumentException("channel must not be null");
+        register(channel.id(), channel.codec(), handler);
+    }
+
+    /** Отправляет payload по типизированному каналу игроку. */
+    default <T> void sendToPlayer(@NotNull Object playerHandle, @NotNull NetworkChannel<T> channel, @NotNull T value) {
+        if (channel == null) throw new IllegalArgumentException("channel must not be null");
+        if (!channel.direction().canSendToClient()) {
+            throw new IllegalArgumentException("Channel is not server->client: " + channel);
+        }
+        sendToPlayer(playerHandle, channel.id(), channel.codec(), value);
+    }
+
+    /** Broadcast payload по типизированному каналу. */
+    default <T> void broadcast(@NotNull NetworkChannel<T> channel, @NotNull T value) {
+        if (channel == null) throw new IllegalArgumentException("channel must not be null");
+        if (!channel.direction().canSendToClient()) {
+            throw new IllegalArgumentException("Channel is not server->client: " + channel);
+        }
+        broadcast(channel.id(), channel.codec(), value);
+    }
+
+    /** Отправляет payload по типизированному каналу на сервер. */
+    default <T> void sendToServer(@NotNull NetworkChannel<T> channel, @NotNull T value) {
+        if (channel == null) throw new IllegalArgumentException("channel must not be null");
+        if (!channel.direction().canSendToServer()) {
+            throw new IllegalArgumentException("Channel is not client->server: " + channel);
+        }
+        sendToServer(channel.id(), channel.codec(), value);
+    }
 }

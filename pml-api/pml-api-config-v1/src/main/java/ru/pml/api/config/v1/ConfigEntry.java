@@ -49,4 +49,18 @@ public interface ConfigEntry {
     static @NotNull ConfigEntry ofDouble(@NotNull String key, double defaultValue, @Nullable String comment) {
         return of(key, Double.class, Double.valueOf(defaultValue), comment);
     }
+
+    static @NotNull ConfigEntry ofStringList(@NotNull String key, @Nullable java.util.List<String> defaultValue, @Nullable String comment) {
+        String joined = "";
+        if (defaultValue != null && !defaultValue.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < defaultValue.size(); i++) {
+                if (i > 0) sb.append(',');
+                String v = defaultValue.get(i);
+                sb.append(v == null ? "" : v.trim());
+            }
+            joined = sb.toString();
+        }
+        return of(key, java.util.List.class, joined, comment);
+    }
 }

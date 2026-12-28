@@ -115,7 +115,7 @@ public final class FoliaPmlLoaderAdapter {
                         .regionScheduler(true)
                         .bytecodeTransform(mixinService.supported())
                         .build())
-                .service(ConfigFactory.class, new FileConfigFactory(configDir))
+                .service(ConfigFactory.class, new FileConfigFactory(configDir, eventBus))
                 .service(MixinService.class, mixinService)
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)

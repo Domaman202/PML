@@ -266,6 +266,50 @@ public interface Scheduler {
     }
 
     /**
+     * Выполняет задачу в region/location контексте (world + block coords).
+     * На Folia это должно маршрутизироваться в RegionScheduler.
+     * По умолчанию откатывается в {@link #runGlobal(Runnable)}.
+     */
+    @AnyThread
+    default void runAt(@NotNull Object worldHandle, int blockX, int blockZ, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        runGlobal(task);
+    }
+
+    /**
+     * Планирует отложенную задачу в region/location контексте.
+     * По умолчанию откатывается в {@link #runGlobalLater(long, Runnable)}.
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runAtLater(@NotNull Object worldHandle, int blockX, int blockZ, long delayTicks, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        return runGlobalLater(delayTicks, task);
+    }
+
+    /**
+     * Планирует повторяющуюся задачу в region/location контексте.
+     * По умолчанию откатывается в {@link #runGlobalRepeating(long, long, Runnable)}.
+     */
+    @AnyThread
+    default @NotNull ScheduledTask runAtRepeating(@NotNull Object worldHandle, int blockX, int blockZ, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
+        java.util.Objects.requireNonNull(task, "task");
+        return runGlobalRepeating(initialDelayTicks, periodTicks, task);
+    }
+
+    /**
+     * Возвращает {@code true}, если текущий поток владеет регионом для указанных координат.
+     * По умолчанию откатывается к {@link #isMainThread()}.
+     */
+    @AnyThread
+    default boolean isOwnedByCurrentRegion(@NotNull Object worldHandle, int blockX, int blockZ) {
+        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
+        return isMainThread();
+    }
+
+    /**
      * Простой дескриптор, основанный на флаге отмены (для задач, поставленных в очередь без нативного handle).
      */
     final class CancelFlagScheduledTask implements ScheduledTask {

@@ -109,10 +109,12 @@ public final class ExampleMod implements UniversalMod {
             Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());
         });
 
-        // Network demo: typed channel handler (PayloadCodec).
+        // Network demo: typed channel (id + codec + direction).
+        final ru.pml.api.network.v1.NetworkChannel<String> PING =
+                ru.pml.api.network.v1.NetworkChannel.bidirectional("pml:ping", Payloads.utf8String());
         ctx.optionalService(NetworkService.class).ifPresent(net -> {
             try {
-                net.register("pml:ping", Payloads.utf8String(), (msg, payload) ->
+                net.register(PING, (msg, payload) ->
                         Logger.of(ctx).info("[ExampleMod] net ping from " + msg.senderName().orElse("unknown") + " payload=" + payload));
             } catch (Throwable t) {
                 log.warn("[ExampleMod] network demo register failed: " + t);
@@ -185,7 +187,7 @@ public final class ExampleMod implements UniversalMod {
                                     });
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
-                                            net.sendToPlayer(pa.handle(), "pml:ping", Payloads.utf8String(), "hello:" + name);
+                                            net.sendToPlayer(pa.handle(), PING, "hello:" + name);
                                         } catch (Throwable t) {
                                             log.warn("[ExampleMod] network send demo failed: " + t);
                                         }

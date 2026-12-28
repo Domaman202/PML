@@ -3,6 +3,8 @@ package ru.pml.core.config.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.config.v1.ConfigFactory;
+import ru.pml.api.lifecycle.v1.ConfigEvents;
+import ru.pml.api.lifecycle.v1.EventBus;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +22,7 @@ import java.util.stream.Stream;
 public final class FileConfigFactory implements ConfigFactory {
 
     private final Path dir;
+    private final @Nullable EventBus eventBus;
 
     /**
      * Создаёт файловую фабрику конфигов.
@@ -27,10 +30,21 @@ public final class FileConfigFactory implements ConfigFactory {
      * @param dir директория конфигов (не {@code null})
      */
     public FileConfigFactory(@NotNull Path dir) {
+        this(dir, null);
+    }
+
+    /**
+     * Создаёт файловую фабрику конфигов.
+     *
+     * @param dir директория конфигов (не {@code null})
+     * @param eventBus шина событий для ConfigEvents.Reload (может быть {@code null})
+     */
+    public FileConfigFactory(@NotNull Path dir, @Nullable EventBus eventBus) {
         if (dir == null) {
             throw new IllegalArgumentException("Config directory is required");
         }
         this.dir = dir;
+        this.eventBus = eventBus;
     }
 
     /** {@inheritDoc} */
@@ -208,6 +222,14 @@ public final class FileConfigFactory implements ConfigFactory {
             }
             for (Runnable r : reloadListeners) {
                 try { r.run(); } catch (Throwable ignored) { }
+            }
+            EventBus bus = eventBus;
+            if (bus != null) {
+                try {
+                    bus.post(new ConfigEvents.Reload(name, file.toString(), values()));
+                } catch (Throwable ignored) {
+                    // no-op: config reload must not fail because of listeners
+                }
             }
         }
 

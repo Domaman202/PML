@@ -138,7 +138,7 @@ public final class FabricPmlLoaderAdapter {
                         .clientRendering(side.isClient())
                         .bytecodeTransform(true) // Fabric имеет нативный Mixin
                         .build())
-                .service(ConfigFactory.class, new FileConfigFactory(configDir))
+                .service(ConfigFactory.class, new FileConfigFactory(configDir, eventBus))
                 .service(MixinService.class, mixinService)
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)

@@ -9,8 +9,8 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import ru.pml.api.command.v1.ClientCommandService;
 import ru.pml.api.command.v1.CommandSender;
-import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
@@ -24,15 +24,15 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Bridges PML CommandService to Fabric client Brigadier.
+ * Мост между PML {@code ClientCommandService} и клиентским Brigadier Fabric.
  */
 final class FabricClientCommandBridge {
 
-    private final CommandService commands;
+    private final ClientCommandService commands;
     private final PermissionService permissions;
     private final PlatformContext context;
 
-    FabricClientCommandBridge(CommandService commands, PermissionService permissions, PlatformContext context) {
+    FabricClientCommandBridge(ClientCommandService commands, PermissionService permissions, PlatformContext context) {
         this.commands = commands;
         this.permissions = permissions;
         this.context = context;
@@ -45,9 +45,6 @@ final class FabricClientCommandBridge {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void registerAll(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (CommandSpec spec : commands.commands()) {
-            if (spec == null || spec.name() == null || !spec.name().startsWith("pml-client")) {
-                continue;
-            }
             dispatcher.register(buildLiteral(spec.name(), spec.name(), spec));
             for (String alias : spec.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {

@@ -10,6 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.command.v1.ClientCommandService;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandArg;
@@ -30,6 +31,7 @@ import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.display.v1.DisplayService;
 import ru.pml.api.network.v1.NetworkService;
+import ru.pml.core.command.v1.SimpleClientCommandService;
 import ru.pml.core.command.v1.SimpleCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
@@ -64,6 +66,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable ModLoader modLoader;
     private volatile @Nullable FabricSchedulerService schedulerService;
     private volatile @Nullable CommandService commandService;
+    private volatile @Nullable ClientCommandService clientCommandService;
     private volatile @Nullable net.minecraft.server.MinecraftServer mcServer;
     private volatile @Nullable FabricNetworkService networkService;
 
@@ -88,6 +91,13 @@ public final class FabricPmlLoaderAdapter {
         return commandService;
     }
 
+    /**
+     * @return сервис клиентских команд (может быть {@code null} до инициализации / на сервере)
+     */
+    public @Nullable ClientCommandService clientCommandService() {
+        return clientCommandService;
+    }
+
 
     /**
      * Инициализирует PML на Fabric.
@@ -108,11 +118,15 @@ public final class FabricPmlLoaderAdapter {
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         CommandService commandService = new PermissionRegisteringCommandService(new SimpleCommandService(), permissionService);
+        ClientCommandService clientCommandService = side.isClient()
+                ? new PermissionRegisteringClientCommandService(new SimpleClientCommandService(), permissionService)
+                : null;
         MixinService mixinService = new ReflectiveMixinService();
         this.schedulerService = schedulerService;
         this.commandService = commandService;
+        this.clientCommandService = clientCommandService;
 
-        PlatformContext ctx = new ContextBuilder()
+        ContextBuilder ctxBuilder = new ContextBuilder()
                 .platform("fabric")
                 .mcVersion("26.1.2")
                 .side(side)
@@ -133,8 +147,11 @@ public final class FabricPmlLoaderAdapter {
                 .service(DisplayService.class, new FabricDisplayService())
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)
-                .nativeHandle(FabricLoader.getInstance())
-                .build();
+                .nativeHandle(FabricLoader.getInstance());
+        if (clientCommandService != null) {
+            ctxBuilder.service(ClientCommandService.class, clientCommandService);
+        }
+        PlatformContext ctx = ctxBuilder.build();
         this.context = ctx;
 
         Logger log = Logger.of(ctx);
@@ -145,17 +162,17 @@ public final class FabricPmlLoaderAdapter {
         this.modLoader = loader;
 
         registerBuiltinCommands(commandService);
-        if (side.isClient()) {
+        if (side.isClient() && clientCommandService != null) {
             try {
-                commandService.register(PmlBuiltinCommands.clientRoot(ctx));
+                clientCommandService.register(PmlBuiltinCommands.clientRoot(ctx));
             } catch (Throwable t) {
                 log.warn("[PML] Failed to register client builtin commands: " + t);
             }
         }
         new FabricCommandBridge(commandService, permissionService, ctx).register();
-        if (side.isClient()) {
+        if (side.isClient() && clientCommandService != null) {
             try {
-                new FabricClientCommandBridge(commandService, permissionService, ctx).register();
+                new FabricClientCommandBridge(clientCommandService, permissionService, ctx).register();
                 log.info("[PML] Fabric client command bridge registered (common init)");
             } catch (Throwable t) {
                 log.warn("[PML] Failed to register client command bridge: " + t);
@@ -232,12 +249,16 @@ public final class FabricPmlLoaderAdapter {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             try {
                 ServerPlayer player = handler.getPlayer();
-                eventBus.post(new PlayerEvents.Join(
-                        ctx,
-                        player.getUUID(),
-                        player.getName().getString(),
-                        player
-                ));
+                java.util.UUID id = player.getUUID();
+                String name = player.getName().getString();
+                // Откладываем на следующий server task, чтобы игрок уже был в player list / сервисах.
+                server.execute(() -> {
+                    try {
+                        eventBus.post(new PlayerEvents.Join(ctx, id, name, player));
+                    } catch (Throwable t) {
+                        log.error("[PML] Player join event dispatch failed", t);
+                    }
+                });
             } catch (Throwable t) {
                 log.error("[PML] Player join event dispatch failed", t);
             }
@@ -365,22 +386,39 @@ public final class FabricPmlLoaderAdapter {
             this.permissions = permissions;
         }
 
-        @Override public void register(CommandSpec command) { registerPermissions(command); delegate.register(command); }
+        @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
         @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
         @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
         @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
         @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+    }
 
-        private void registerPermissions(CommandSpec spec) {
-            if (spec == null || permissions == null) return;
-            String node = spec.permission();
-            if (node != null && !node.trim().isEmpty()) {
-                PermissionDefault def = spec.permissionDefault() == null ? PermissionDefault.TRUE : spec.permissionDefault();
-                String desc = spec.description() == null ? "" : spec.description();
-                permissions.register(new PermissionNode(node, def, desc));
-            }
-            for (CommandSpec child : spec.children()) registerPermissions(child);
+    private static void registerPermissions(CommandSpec spec, PermissionService permissions) {
+        if (spec == null || permissions == null) return;
+        String node = spec.permission();
+        if (node != null && !node.trim().isEmpty()) {
+            PermissionDefault def = spec.permissionDefault() == null ? PermissionDefault.TRUE : spec.permissionDefault();
+            String desc = spec.description() == null ? "" : spec.description();
+            permissions.register(new PermissionNode(node, def, desc));
         }
+        for (CommandSpec child : spec.children()) registerPermissions(child, permissions);
+    }
+
+    private static final class PermissionRegisteringClientCommandService implements ClientCommandService {
+        private final ClientCommandService delegate;
+        private final PermissionService permissions;
+
+        private PermissionRegisteringClientCommandService(ClientCommandService delegate, PermissionService permissions) {
+            this.delegate = delegate;
+            this.permissions = permissions;
+        }
+
+        @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
+        @Override public boolean unregister(String name) { return delegate.unregister(name); }
+        @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
+        @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
+        @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
     }
 }

@@ -56,34 +56,82 @@ public final class ExampleMod implements UniversalMod {
         });
         bus.listen(PlayerEvents.Join.class, event -> {
             Logger.of(ctx).info("[ExampleMod] player joined: " + event.playerName() + " (" + event.playerId() + ")");
-            ctx.optionalService(ServerService.class).ifPresent(server -> {
-                server.player(event.playerId()).ifPresent(p -> {
-                    if (!(p instanceof PlayerAudience)) return;
-                    PlayerAudience pa = (PlayerAudience) p;
+            java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+            Logger.of(ctx).info("[ExampleMod] join debug: ServerService present=" + serverOpt.isPresent());
+            if (!serverOpt.isPresent()) return;
+            ServerService server = serverOpt.get();
+
+            Runnable showJoinUi = () -> {
+                java.util.Optional<ru.pml.api.server.v1.Audience> audienceOpt = server.player(event.playerId());
+                Logger.of(ctx).info("[ExampleMod] join debug: player audience present=" + audienceOpt.isPresent());
+                if (!audienceOpt.isPresent()) {
+                    Logger.of(ctx).info("[ExampleMod] join debug: online players=" + server.onlinePlayers().size());
+                    return;
+                }
+                ru.pml.api.server.v1.Audience p = audienceOpt.get();
+                if (!(p instanceof PlayerAudience)) {
+                    Logger.of(ctx).info("[ExampleMod] join debug: audience is not PlayerAudience: " + p.getClass().getName());
+                    return;
+                }
+                PlayerAudience pa = (PlayerAudience) p;
+                Logger.of(ctx).info("[ExampleMod] join debug: showJoinUi running for " + event.playerName());
+                try {
                     pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
+                    Logger.of(ctx).info("[ExampleMod] join debug: actionbar sent");
+                } catch (Throwable t) {
+                    Logger.of(ctx).warn("[ExampleMod] join debug: actionbar failed: " + t);
+                }
+                try {
                     pa.sendTitle(Text.literal("PML").color(TextColor.GREEN).bold(), Text.literal("Hello " + event.playerName()).color(TextColor.WHITE), 5, 40, 5);
+                    Logger.of(ctx).info("[ExampleMod] join debug: title sent");
+                } catch (Throwable t) {
+                    Logger.of(ctx).warn("[ExampleMod] join debug: title failed: " + t);
+                }
+                try {
                     pa.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
-                    ctx.optionalService(DisplayService.class).ifPresent(display -> {
-                        try {
-                            display.setTabList(pa, Text.literal("PML Server").color(TextColor.AQUA).bold(), Text.literal("example-mod loaded").color(TextColor.GRAY));
-                            display.setSidebar(pa, Sidebar.builder()
-                                    .title(Text.literal("PML").color(TextColor.GREEN).bold())
-                                    .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(event.playerName()).color(TextColor.WHITE)))
-                                    .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
-                                    .build());
-                            BossBar bar = helloBossBar;
-                            if (bar == null) {
-                                bar = display.createBossBar(Text.literal("PML Ready").color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
-                                helloBossBar = bar;
-                            }
-                            bar.setProgress(1.0f);
-                            bar.addViewer(pa);
-                        } catch (Throwable t) {
-                            log.warn("[ExampleMod] display demo failed: " + t);
+                    Logger.of(ctx).info("[ExampleMod] join debug: sound sent");
+                } catch (Throwable t) {
+                    Logger.of(ctx).warn("[ExampleMod] join debug: sound failed: " + t);
+                }
+                java.util.Optional<DisplayService> displayOpt = ctx.optionalService(DisplayService.class);
+                Logger.of(ctx).info("[ExampleMod] join debug: DisplayService present=" + displayOpt.isPresent());
+                if (displayOpt.isPresent()) {
+                    DisplayService display = displayOpt.get();
+                    try {
+                        display.setTabList(pa, Text.literal("PML Server").color(TextColor.AQUA).bold(), Text.literal("example-mod loaded").color(TextColor.GRAY));
+                        Logger.of(ctx).info("[ExampleMod] join debug: tablist sent");
+                        display.setSidebar(pa, Sidebar.builder()
+                                .title(Text.literal("PML").color(TextColor.GREEN).bold())
+                                .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(event.playerName()).color(TextColor.WHITE)))
+                                .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
+                                .build());
+                        Logger.of(ctx).info("[ExampleMod] join debug: sidebar sent");
+                        BossBar bar = helloBossBar;
+                        if (bar == null) {
+                            bar = display.createBossBar(Text.literal("PML Ready").color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
+                            helloBossBar = bar;
                         }
-                    });
-                });
-            });
+                        bar.setProgress(1.0f);
+                        bar.addViewer(pa);
+                        Logger.of(ctx).info("[ExampleMod] join debug: bossbar shown");
+                    } catch (Throwable t) {
+                        log.warn("[ExampleMod] display demo failed: " + t);
+                        t.printStackTrace(System.out);
+                    }
+                }
+            };
+
+            // Небольшая задержка: на join игрок может ещё не быть виден в ServerService/onlinePlayers(),
+            // а клиент может быть не готов к title/tab/sidebar пакетам.
+            java.util.Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class);
+            Logger.of(ctx).info("[ExampleMod] join debug: Scheduler present=" + scheduler.isPresent());
+            if (scheduler.isPresent()) {
+                scheduler.get().runLater(40L, showJoinUi);
+                Logger.of(ctx).info("[ExampleMod] join debug: scheduled showJoinUi in 40 ticks");
+            } else {
+                Logger.of(ctx).info("[ExampleMod] join debug: running showJoinUi immediately (no scheduler)");
+                showJoinUi.run();
+            }
         });
         bus.listen(CommandEvents.Dispatch.class, event -> {
             Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());

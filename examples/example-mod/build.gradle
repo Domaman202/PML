@@ -11,4 +11,5 @@ dependencies {
     implementation project(':pml-api:pml-api-text-v1')
     implementation project(':pml-api:pml-api-display-v1')
     implementation project(':pml-api:pml-api-network-v1')
+    implementation project(':pml-api:pml-api-scheduler-v1')
 }

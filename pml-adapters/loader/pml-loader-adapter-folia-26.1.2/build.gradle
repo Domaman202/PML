@@ -74,6 +74,9 @@ shadowJar {
         include 'org.spongepowered.asm.service.IMixinServiceBootstrap'
         include 'org.spongepowered.asm.service.IGlobalPropertyService'
     }
+
+    // ProtocolSidebar bundles FoliaLib; relocate to avoid conflicts/warnings.
+    relocate 'com.tcoded.folialib', 'ru.pml.adapter.loader.folia.libs.folialib'
 }
 
 assemble.dependsOn shadowJar

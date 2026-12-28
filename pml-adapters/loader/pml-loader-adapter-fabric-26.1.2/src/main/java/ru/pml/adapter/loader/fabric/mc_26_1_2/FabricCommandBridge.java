@@ -68,9 +68,8 @@ final class FabricCommandBridge {
         // Execute this node directly (e.g. "/pml", "/pml list")
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        // Greedy args fallback for positional args / unknown-tail handling by PML dispatcher.
-        // Attach only where useful (handler present, or node has args). Root groups still need it for "help" etc.
-        if (spec.handler() != null || !spec.args().isEmpty() || spec.children().isEmpty()) {
+        // Greedy args fallback for leaf nodes. Nodes with literal children avoid greedy-arg ambiguity.
+        if (spec.children().isEmpty()) {
             node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
                     .requires(src -> canUse(src, spec.permission()))
                     .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
@@ -78,16 +77,6 @@ final class FabricCommandBridge {
                         String raw = StringArgumentType.getString(ctx, "args");
                         List<String> args = splitArgs(raw);
                         // When attached to a child literal, the literal path is already in context; rebuild full path args.
-                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
-                    }));
-        } else {
-            // For group nodes, still provide suggestions after space (children handled by literals, but help/args may vary)
-            node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
-                    .requires(src -> canUse(src, spec.permission()))
-                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
-                    .executes(ctx -> {
-                        String raw = StringArgumentType.getString(ctx, "args");
-                        List<String> args = splitArgs(raw);
                         return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
                     }));
         }
@@ -125,15 +114,17 @@ final class FabricCommandBridge {
         node.requires(src -> canUse(src, spec.permission()));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        // Greedy tail for this node.
-        node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
-                .requires(src -> canUse(src, spec.permission()))
-                .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
-                .executes(ctx -> {
-                    String raw = StringArgumentType.getString(ctx, "args");
-                    List<String> tail = splitArgs(raw);
-                    return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, tail));
-                }));
+        // Greedy tail for leaf nodes only (avoids ambiguity with literal children).
+        if (spec.children().isEmpty()) {
+            node.then(RequiredArgumentBuilder.<Object, String>argument("args", StringArgumentType.greedyString())
+                    .requires(src -> canUse(src, spec.permission()))
+                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
+                    .executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "args");
+                        List<String> tail = splitArgs(raw);
+                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, tail));
+                    }));
+        }
 
         for (CommandSpec child : spec.children()) {
             node.then(buildChildLiteral(child, canonicalRoot));

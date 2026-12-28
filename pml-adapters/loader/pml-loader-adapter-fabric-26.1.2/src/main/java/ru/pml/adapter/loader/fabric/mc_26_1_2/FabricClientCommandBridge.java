@@ -60,14 +60,16 @@ final class FabricClientCommandBridge {
 
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
-                .requires(src -> canUse(src, spec.permission()))
-                .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
-                .executes(ctx -> {
-                    String raw = StringArgumentType.getString(ctx, "args");
-                    List<String> args = FabricCommandBridge.splitArgs(raw);
-                    return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
-                }));
+        if (spec.children().isEmpty()) {
+            node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
+                    .requires(src -> canUse(src, spec.permission()))
+                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
+                    .executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "args");
+                        List<String> args = FabricCommandBridge.splitArgs(raw);
+                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, args));
+                    }));
+        }
 
         for (CommandSpec child : spec.children()) {
             node.then(buildChildLiteral(child, canonicalRoot));
@@ -99,14 +101,16 @@ final class FabricClientCommandBridge {
         node.requires(src -> canUse(src, spec.permission()));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
-                .requires(src -> canUse(src, spec.permission()))
-                .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
-                .executes(ctx -> {
-                    String raw = StringArgumentType.getString(ctx, "args");
-                    List<String> tail = FabricCommandBridge.splitArgs(raw);
-                    return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, tail));
-                }));
+        if (spec.children().isEmpty()) {
+            node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
+                    .requires(src -> canUse(src, spec.permission()))
+                    .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
+                    .executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "args");
+                        List<String> tail = FabricCommandBridge.splitArgs(raw);
+                        return execute(ctx, canonicalRoot, withPathPrefix(ctx, canonicalRoot, tail));
+                    }));
+        }
 
         for (CommandSpec child : spec.children()) {
             node.then(buildChildLiteral(child, canonicalRoot));

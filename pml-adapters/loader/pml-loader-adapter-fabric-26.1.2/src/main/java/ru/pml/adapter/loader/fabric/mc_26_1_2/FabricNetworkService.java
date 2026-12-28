@@ -18,8 +18,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 final class FabricNetworkService extends SimpleNetworkService {
-    private static final ru.pml.loader.api.Logger LOG = LOG;
-    private static final ru.pml.loader.api.Logger CLIENT_LOG = CLIENT_LOG;
+    private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("NET/FABRIC");
+    private static final ru.pml.loader.api.Logger CLIENT_LOG = ru.pml.loader.api.Logger.get("NET/FABRIC-CLIENT");
     private final Supplier<net.minecraft.server.MinecraftServer> server;
 
     // Wire-compatible with Folia adapter: single channel pml:net and payload

@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
  */
 public final class PmlNetWire {
     public static final String WIRE_CHANNEL = "pml:net";
+    /** Internal logical channel used for PML network handshake/capabilities exchange. */
+    public static final String HANDSHAKE_CHANNEL = "pml:handshake";
 
     private PmlNetWire() {}
 

@@ -9,11 +9,11 @@ authors: [PML]
 commands:
   pml:
     description: PML loader management
-    usage: /pml [help|mods|status|permissions|reload|commands]
+    usage: /pml [help|mods|status|netinfo|permissions|reload|commands]
     permission: pml.command
 permissions:
   pml.command:
-    description: Access to base PML commands (/pml list/info/status/commands/help)
+    description: Access to base PML commands (/pml list/info/status/netinfo/commands/help)
     default: true
   pml.command.reload:
     description: Soft-reload loaded PML mods

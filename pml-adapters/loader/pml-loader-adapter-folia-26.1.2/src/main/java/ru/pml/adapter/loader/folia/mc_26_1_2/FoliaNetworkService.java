@@ -2,6 +2,11 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.jetbrains.annotations.NotNull;
@@ -9,6 +14,9 @@ import ru.pml.api.network.v1.NetworkSide;
 import ru.pml.core.network.v1.PmlNetWire;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
+
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Folia/Bukkit transport for PML networking.
@@ -35,6 +43,17 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         if (initialized || plugin == null) return;
         Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL);
         Bukkit.getMessenger().registerIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL, this);
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onJoin(PlayerJoinEvent event) {
+                try { sendHandshake(event.getPlayer()); } catch (Throwable ignored) {}
+            }
+
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onQuit(PlayerQuitEvent event) {
+                try { clearPeerCapabilities(event.getPlayer(), event.getPlayer().getUniqueId()); } catch (Throwable ignored) {}
+            }
+        }, plugin);
         initialized = true;
     }
 
@@ -67,6 +86,25 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         try { senderName = player == null ? null : player.getName(); } catch (Throwable ignored) {}
         try { senderId = player == null ? null : player.getUniqueId(); } catch (Throwable ignored) {}
         dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
+        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null) {
+            // Two-way exchange: respond with server capabilities.
+            try { sendHandshake(player); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void sendHandshake(@NotNull Player player) {
+        if (player == null || plugin == null) return;
+        sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
+    }
+
+    @Override
+    public @NotNull Optional<ru.pml.api.network.v1.NetworkCapabilities> peerCapabilities(@NotNull Object playerHandle) {
+        if (playerHandle instanceof Player) {
+            UUID id = ((Player) playerHandle).getUniqueId();
+            Optional<ru.pml.api.network.v1.NetworkCapabilities> byUuid = super.peerCapabilities(id);
+            if (byUuid.isPresent()) return byUuid;
+        }
+        return super.peerCapabilities(playerHandle);
     }
 
     void shutdown() {

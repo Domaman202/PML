@@ -1,6 +1,7 @@
 package ru.pml.api.network.v1;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
@@ -51,5 +52,33 @@ public interface NetworkService {
      */
     default void sendToServer(@NotNull String channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("sendToServer is not supported on this side/implementation");
+    }
+
+    /**
+     * Returns local capabilities announced during handshake.
+     *
+     * @return local capabilities (never {@code null})
+     */
+    default @NotNull NetworkCapabilities localCapabilities() {
+        return NetworkCapabilities.empty();
+    }
+
+    /**
+     * Returns capabilities received from a remote peer (server-side: player).
+     *
+     * @param playerHandle platform player handle
+     * @return remote capabilities, if handshake completed
+     */
+    default @NotNull Optional<NetworkCapabilities> peerCapabilities(@NotNull Object playerHandle) {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns capabilities received from server (client-side).
+     *
+     * @return server capabilities, if handshake completed
+     */
+    default @NotNull Optional<NetworkCapabilities> serverCapabilities() {
+        return Optional.empty();
     }
 }

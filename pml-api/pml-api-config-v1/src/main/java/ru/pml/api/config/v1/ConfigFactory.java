@@ -221,5 +221,25 @@ public interface ConfigFactory {
         default @Nullable String path() {
             return null;
         }
+
+        /**
+         * Запускает наблюдение за источником конфига и авто-reload при изменениях.
+         * Реализация по умолчанию ничего не делает.
+         *
+         * @return handle для остановки наблюдения
+         */
+        default @NotNull AutoCloseable watch() {
+            return new AutoCloseable() {
+                @Override
+                public void close() {
+                    // no-op
+                }
+            };
+        }
+
+        /** @return {@code true}, если наблюдение активно */
+        default boolean isWatching() {
+            return false;
+        }
     }
 }

@@ -86,6 +86,13 @@ public interface DisplayService {
     }
 
     /**
+     * Открывает мутабельный tablist-handle для игрока.
+     */
+    default @NotNull LiveTabList openTabList(@NotNull PlayerAudience player, @NotNull Text header, @NotNull Text footer) {
+        return new DefaultLiveTabList(this, player, header, footer);
+    }
+
+    /**
      * Открывает мутабельный sidebar для игрока.
      *
      * <p>Реализация по умолчанию использует {@link #setSidebar(PlayerAudience, Sidebar)}
@@ -204,6 +211,63 @@ public interface DisplayService {
         private Sidebar snapshotLocked() {
             return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
         }
+    }
+
+    /**
+     * Дефолтный мутабельный tablist-handle.
+     */
+    final class DefaultLiveTabList implements LiveTabList {
+        private final DisplayService service;
+        private final PlayerAudience player;
+        private Text header;
+        private Text footer;
+        private boolean removed;
+
+        DefaultLiveTabList(@NotNull DisplayService service, @NotNull PlayerAudience player, @NotNull Text header, @NotNull Text footer) {
+            this.service = java.util.Objects.requireNonNull(service, "service");
+            this.player = java.util.Objects.requireNonNull(player, "player");
+            this.header = header == null ? Text.empty() : header;
+            this.footer = footer == null ? Text.empty() : footer;
+            this.service.setTabList(this.player, this.header, this.footer);
+        }
+
+        @Override public synchronized @NotNull Text header() { return header; }
+        @Override public synchronized @NotNull Text footer() { return footer; }
+
+        @Override
+        public synchronized void setHeader(@NotNull Text header) {
+            if (removed) return;
+            this.header = header == null ? Text.empty() : header;
+            service.setTabList(player, this.header, this.footer);
+        }
+
+        @Override
+        public synchronized void setFooter(@NotNull Text footer) {
+            if (removed) return;
+            this.footer = footer == null ? Text.empty() : footer;
+            service.setTabList(player, this.header, this.footer);
+        }
+
+        @Override
+        public synchronized void set(@NotNull Text header, @NotNull Text footer) {
+            if (removed) return;
+            this.header = header == null ? Text.empty() : header;
+            this.footer = footer == null ? Text.empty() : footer;
+            service.setTabList(player, this.header, this.footer);
+        }
+
+        @Override
+        public synchronized void clear() { set(Text.empty(), Text.empty()); }
+
+        @Override
+        public synchronized void remove() {
+            if (removed) return;
+            removed = true;
+            service.removeTabList(player);
+        }
+
+        @Override
+        public synchronized boolean isRemoved() { return removed; }
     }
 
     /**

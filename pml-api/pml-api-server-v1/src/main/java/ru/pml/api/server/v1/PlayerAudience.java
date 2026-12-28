@@ -61,4 +61,33 @@ public interface PlayerAudience extends Audience {
         Objects.requireNonNull(key, "key");
         // no-op
     }
+
+    /**
+     * Текущая позиция игрока (если доступна).
+     */
+    default @NotNull java.util.Optional<Position> position() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * Имя мира игрока (если доступно).
+     */
+    default @NotNull java.util.Optional<String> worldName() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * Телепортирует игрока в указанную позицию.
+     *
+     * @return {@code true}, если телепорт инициирован/выполнен
+     */
+    default boolean teleport(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
+        return false;
+    }
+
+    /** Закрывает открытый инвентарь/GUI (если поддерживается). */
+    default void closeInventory() {
+        // no-op
+    }
 }

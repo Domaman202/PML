@@ -85,6 +85,48 @@ final class FoliaServerService extends AbstractServerService {
                     p.playSound(net.kyori.adventure.sound.Sound.sound(k, net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch));
                 } catch (Throwable ignored) { }
             }
+
+            @Override
+            public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+                try {
+                    org.bukkit.Location l = p.getLocation();
+                    if (l == null || l.getWorld() == null) return java.util.Optional.empty();
+                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                } catch (Throwable t) {
+                    return java.util.Optional.empty();
+                }
+            }
+
+            @Override
+            public @NotNull java.util.Optional<String> worldName() {
+                try { return java.util.Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+                catch (Throwable t) { return java.util.Optional.empty(); }
+            }
+
+            @Override
+            public boolean teleport(@NotNull ru.pml.api.server.v1.Position position) {
+                try {
+                    if (position == null) return false;
+                    org.bukkit.World w = Bukkit.getWorld(position.world());
+                    if (w == null) return false;
+                    org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+                    // Folia-safe teleport
+                    try {
+                        p.teleportAsync(loc);
+                        return true;
+                    } catch (Throwable noAsync) {
+                        p.teleport(loc);
+                        return true;
+                    }
+                } catch (Throwable t) {
+                    return false;
+                }
+            }
+
+            @Override
+            public void closeInventory() {
+                try { p.closeInventory(); } catch (Throwable ignored) { }
+            }
         };
     }
 }

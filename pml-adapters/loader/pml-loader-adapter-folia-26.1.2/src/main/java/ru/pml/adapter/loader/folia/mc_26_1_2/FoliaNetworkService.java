@@ -54,9 +54,9 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
                 LOG.info("Player joined: " + p.getName());
                 // Delay: plugin messages/custom payloads can be dropped if sent too early in join.
                 try {
-                    p.getScheduler().runDelayed(plugin, st -> {
+                    FoliaCompat.runOnPlayerLater(plugin, p, () -> {
                         try { sendHandshake(p); } catch (Throwable t) { LOG.warn("Failed to send handshake on join to " + p.getName() + ": " + t); }
-                    }, null, 20L);
+                    }, 20L);
                 } catch (Throwable t) {
                     // Fallback (non-Folia / unexpected): try immediate send.
                     try { sendHandshake(p); } catch (Throwable t2) { LOG.warn("Failed to send handshake on join to " + p.getName() + ": " + t2); }

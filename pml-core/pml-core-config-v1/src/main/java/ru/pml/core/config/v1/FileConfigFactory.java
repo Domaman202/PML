@@ -21,6 +21,16 @@ import java.util.stream.Stream;
 /** Реализация ConfigFactory из модуля pml-impl-config-v1. */
 public final class FileConfigFactory implements ConfigFactory {
 
+    private static final java.util.concurrent.ScheduledExecutorService WATCH_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(new java.util.concurrent.ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "pml-config-watch");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
     private final Path dir;
     private final @Nullable EventBus eventBus;
 
@@ -92,6 +102,8 @@ public final class FileConfigFactory implements ConfigFactory {
         private final Path file;
         private final Properties props = new Properties();
         private final java.util.List<Runnable> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+        private volatile java.util.concurrent.ScheduledFuture<?> watchTask;
+        private volatile String lastKnownHash = null;
 
         FileConfig(String name) {
             String n = safeName(name);
@@ -102,11 +114,15 @@ public final class FileConfigFactory implements ConfigFactory {
                 throw new IllegalArgumentException("Config escapes config dir: " + name);
             }
             if (Files.exists(file)) {
-                try (InputStream in = Files.newInputStream(file)) {
-                    props.load(in);
+                try {
+                    byte[] bytes = readBytes(file);
+                    loadFromBytes(bytes);
+                    lastKnownHash = hashBytes(bytes);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
+            } else {
+                lastKnownHash = hashMissing();
             }
         }
 
@@ -205,6 +221,8 @@ public final class FileConfigFactory implements ConfigFactory {
                 try (OutputStream out = Files.newOutputStream(file)) {
                     props.store(out, "Pihta Mod Loader: " + file.getFileName());
                 }
+                // Avoid self-triggering watcher due to our own save.
+                lastKnownHash = hashBytes(readBytes(file));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -213,13 +231,16 @@ public final class FileConfigFactory implements ConfigFactory {
         @Override
         public synchronized void reload() {
             props.clear();
+            byte[] bytes = null;
             if (Files.exists(file)) {
-                try (InputStream in = Files.newInputStream(file)) {
-                    props.load(in);
+                try {
+                    bytes = readBytes(file);
+                    loadFromBytes(bytes);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
             }
+            lastKnownHash = bytes == null ? hashMissing() : hashBytes(bytes);
             for (Runnable r : reloadListeners) {
                 try { r.run(); } catch (Throwable ignored) { }
             }
@@ -262,6 +283,110 @@ public final class FileConfigFactory implements ConfigFactory {
         @Override
         public @NotNull String path() {
             return file.toString();
+        }
+
+        @Override
+        public synchronized @NotNull AutoCloseable watch() {
+            if (watchTask != null && !watchTask.isCancelled()) {
+                final java.util.concurrent.ScheduledFuture<?> existing = watchTask;
+                return new AutoCloseable() {
+                    @Override public void close() { existing.cancel(false); if (watchTask == existing) watchTask = null; }
+                };
+            }
+            updateWatchFingerprint();
+            final java.util.concurrent.ScheduledFuture<?> task = WATCH_EXECUTOR.scheduleAtFixedRate(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        String current = currentHash();
+                        if (current == null) return; // transient read failure
+                        String known = lastKnownHash;
+                        if (known == null) {
+                            lastKnownHash = current;
+                            return;
+                        }
+                        if (!known.equals(current)) {
+                            // Debounce partial writes: wait briefly and ensure stable hash.
+                            try { Thread.sleep(75L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
+                            String stable = currentHash();
+                            if (stable == null || !stable.equals(current)) return;
+                            reload();
+                            // reload() updates lastKnownHash from actual loaded bytes
+                        }
+                    } catch (Throwable ignored) {
+                        // no-op: watcher must not die
+                    }
+                }
+            }, 1L, 1L, java.util.concurrent.TimeUnit.SECONDS);
+            watchTask = task;
+            return new AutoCloseable() {
+                @Override public void close() { task.cancel(false); if (watchTask == task) watchTask = null; }
+            };
+        }
+
+        @Override
+        public boolean isWatching() {
+            java.util.concurrent.ScheduledFuture<?> t = watchTask;
+            return t != null && !t.isCancelled();
+        }
+
+        private synchronized void updateWatchFingerprint() {
+            lastKnownHash = currentHash();
+        }
+
+        private String currentHash() {
+            try {
+                if (!Files.exists(file)) return hashMissing();
+                return hashBytes(readBytes(file));
+            } catch (Throwable ignored) {
+                return null; // transient read issue
+            }
+        }
+
+        private byte[] readBytes(@NotNull Path p) throws IOException {
+            InputStream in = Files.newInputStream(p);
+            try {
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int r;
+                while ((r = in.read(buf)) >= 0) {
+                    bos.write(buf, 0, r);
+                }
+                return bos.toByteArray();
+            } finally {
+                try { in.close(); } catch (IOException ignored) {}
+            }
+        }
+
+        private synchronized void loadFromBytes(byte[] bytes) throws IOException {
+            Properties p = new Properties();
+            java.io.ByteArrayInputStream bin = new java.io.ByteArrayInputStream(bytes == null ? new byte[0] : bytes);
+            p.load(bin);
+            for (String k : p.stringPropertyNames()) {
+                props.setProperty(k, p.getProperty(k));
+            }
+        }
+
+        private String hashMissing() {
+            return "<missing>";
+        }
+
+        private String hashBytes(byte[] bytes) {
+            if (bytes == null) return hashMissing();
+            try {
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+                byte[] d = md.digest(bytes);
+                StringBuilder sb = new StringBuilder(d.length * 2);
+                for (int i = 0; i < d.length; i++) {
+                    int v = d[i] & 0xff;
+                    if (v < 16) sb.append('0');
+                    sb.append(Integer.toHexString(v));
+                }
+                return sb.toString();
+            } catch (Exception e) {
+                // Fallback: length + java hash
+                return bytes.length + ":" + java.util.Arrays.hashCode(bytes);
+            }
         }
     }
 }

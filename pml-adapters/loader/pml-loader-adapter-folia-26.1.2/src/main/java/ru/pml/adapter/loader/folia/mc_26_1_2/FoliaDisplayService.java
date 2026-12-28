@@ -29,16 +29,36 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FoliaDisplayService implements DisplayService {
     private final Plugin plugin;
     private final Map<UUID, me.catcoder.sidebar.Sidebar<Component>> sidebars = new ConcurrentHashMap<UUID, me.catcoder.sidebar.Sidebar<Component>>();
+    private final boolean adventureBossBarAvailable;
 
     FoliaDisplayService(@NotNull Plugin plugin) {
         this.plugin = plugin;
+        this.adventureBossBarAvailable = detectAdventureBossBar();
+        ru.pml.loader.api.Logger.get("DISPLAY").info("[PML] BossBar backend: " + (adventureBossBarAvailable ? "Adventure" : "Bukkit"));
+    }
+
+    private static boolean detectAdventureBossBar() {
+        try {
+            Class<?> adv = Class.forName("net.kyori.adventure.bossbar.BossBar");
+            // Paper/Folia Player#showBossBar/hideBossBar
+            Player.class.getMethod("showBossBar", adv);
+            Player.class.getMethod("hideBossBar", adv);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Override
     public @NotNull ru.pml.api.display.v1.BossBar createBossBar(@NotNull Text title, @NotNull BossBarColor color, @NotNull BossBarStyle style) {
-        String t = (title == null ? Text.empty() : title).toPlain();
-        BossBar bar = Bukkit.createBossBar(t, toColor(color), toStyle(style));
-        return new PmlBossBar(plugin, bar, title == null ? Text.empty() : title, color, style);
+        Text t = title == null ? Text.empty() : title;
+        BossBarColor c = color == null ? BossBarColor.WHITE : color;
+        BossBarStyle st = style == null ? BossBarStyle.SOLID : style;
+        if (adventureBossBarAvailable) {
+            return new AdventurePmlBossBar(plugin, t, c, st);
+        }
+        BossBar bar = Bukkit.createBossBar(t.toPlain(), toColor(c), toStyle(st));
+        return new BukkitPmlBossBar(plugin, bar, t, c, st);
     }
 
     @Override
@@ -92,17 +112,7 @@ final class FoliaDisplayService implements DisplayService {
     }
 
     private void runOnPlayer(@NotNull Player player, @NotNull Runnable task) {
-        try {
-            // Folia: player-affecting operations must run on the owning region/entity thread.
-            player.getScheduler().execute(plugin, task, null, 1L);
-        } catch (Throwable t) {
-            // Fallback for non-Folia Paper or unexpected scheduler issues.
-            try {
-                Bukkit.getScheduler().runTask(plugin, task);
-            } catch (Throwable t2) {
-                task.run();
-            }
-        }
+        FoliaCompat.runOnPlayer(plugin, player, task);
     }
 
     private static Player playerHandle(PlayerAudience player) {
@@ -124,6 +134,24 @@ final class FoliaDisplayService implements DisplayService {
             case SEGMENTED_20: return BarStyle.SEGMENTED_20;
             case SOLID:
             default: return BarStyle.SOLID;
+        }
+    }
+
+    private static net.kyori.adventure.bossbar.BossBar.Color toAdventureColor(BossBarColor c) {
+        if (c == null) return net.kyori.adventure.bossbar.BossBar.Color.WHITE;
+        try { return net.kyori.adventure.bossbar.BossBar.Color.valueOf(c.name()); }
+        catch (Exception e) { return net.kyori.adventure.bossbar.BossBar.Color.WHITE; }
+    }
+
+    private static net.kyori.adventure.bossbar.BossBar.Overlay toAdventureOverlay(BossBarStyle s) {
+        if (s == null) return net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS;
+        switch (s) {
+            case SEGMENTED_6: return net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_6;
+            case SEGMENTED_10: return net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_10;
+            case SEGMENTED_12: return net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_12;
+            case SEGMENTED_20: return net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_20;
+            case SOLID:
+            default: return net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS;
         }
     }
 
@@ -254,14 +282,78 @@ final class FoliaDisplayService implements DisplayService {
         }
     }
 
-    private static final class PmlBossBar implements ru.pml.api.display.v1.BossBar {
+    private static final class AdventurePmlBossBar implements ru.pml.api.display.v1.BossBar {
+        private final Plugin plugin;
+        private final net.kyori.adventure.bossbar.BossBar bar;
+        private final Set<PlayerAudience> viewers = new LinkedHashSet<PlayerAudience>();
+        private volatile Text title;
+        private volatile BossBarColor color;
+        private volatile BossBarStyle style;
+
+        AdventurePmlBossBar(Plugin plugin, Text title, BossBarColor color, BossBarStyle style) {
+            this.plugin = plugin;
+            this.title = title == null ? Text.empty() : title;
+            this.color = color == null ? BossBarColor.WHITE : color;
+            this.style = style == null ? BossBarStyle.SOLID : style;
+            this.bar = net.kyori.adventure.bossbar.BossBar.bossBar(
+                    FoliaTexts.toAdventure(this.title),
+                    1.0f,
+                    toAdventureColor(this.color),
+                    toAdventureOverlay(this.style)
+            );
+        }
+
+        private void runOnPlayer(Player p, Runnable task) {
+            FoliaCompat.runOnPlayer(plugin, p, task);
+        }
+
+        @Override public @NotNull Text getTitle() { return title; }
+        @Override public void setTitle(@NotNull Text title) {
+            this.title = title == null ? Text.empty() : title;
+            bar.name(FoliaTexts.toAdventure(this.title));
+        }
+        @Override public float getProgress() { return bar.progress(); }
+        @Override public void setProgress(float progress) { bar.progress(Math.max(0.0f, Math.min(1.0f, progress))); }
+        @Override public @NotNull BossBarColor getColor() { return color; }
+        @Override public void setColor(@NotNull BossBarColor color) {
+            this.color = color == null ? BossBarColor.WHITE : color;
+            bar.color(toAdventureColor(this.color));
+        }
+        @Override public @NotNull BossBarStyle getStyle() { return style; }
+        @Override public void setStyle(@NotNull BossBarStyle style) {
+            this.style = style == null ? BossBarStyle.SOLID : style;
+            bar.overlay(toAdventureOverlay(this.style));
+        }
+        @Override public void addViewer(@NotNull PlayerAudience player) {
+            Player p = playerHandle(player);
+            viewers.add(player);
+            runOnPlayer(p, () -> p.showBossBar(bar));
+        }
+        @Override public void removeViewer(@NotNull PlayerAudience player) {
+            Player p = playerHandle(player);
+            viewers.remove(player);
+            runOnPlayer(p, () -> p.hideBossBar(bar));
+        }
+        @Override public @NotNull Collection<PlayerAudience> viewers() { return new ArrayList<PlayerAudience>(viewers); }
+        @Override public void clearViewers() {
+            for (PlayerAudience v : new ArrayList<PlayerAudience>(viewers)) {
+                Object h = v.handle();
+                if (h instanceof Player) runOnPlayer((Player) h, () -> ((Player) h).hideBossBar(bar));
+            }
+            viewers.clear();
+        }
+        @Override public void remove() { clearViewers(); }
+    }
+
+    /** Fallback for servers/platforms without Adventure bossbar API. */
+    private static final class BukkitPmlBossBar implements ru.pml.api.display.v1.BossBar {
         private final Plugin plugin;
         private final BossBar bar;
         private final Set<PlayerAudience> viewers = new LinkedHashSet<PlayerAudience>();
         private volatile Text title;
         private volatile BossBarColor color;
         private volatile BossBarStyle style;
-        PmlBossBar(Plugin plugin, BossBar bar, Text title, BossBarColor color, BossBarStyle style) {
+        BukkitPmlBossBar(Plugin plugin, BossBar bar, Text title, BossBarColor color, BossBarStyle style) {
             this.plugin = plugin;
             this.bar = bar;
             this.title = title;
@@ -271,11 +363,7 @@ final class FoliaDisplayService implements DisplayService {
         }
 
         private void runOnPlayer(Player p, Runnable task) {
-            try {
-                p.getScheduler().execute(plugin, task, null, 1L);
-            } catch (Throwable t) {
-                try { Bukkit.getScheduler().runTask(plugin, task); } catch (Throwable t2) { task.run(); }
-            }
+            FoliaCompat.runOnPlayer(plugin, p, task);
         }
 
         @Override public @NotNull Text getTitle() { return title; }

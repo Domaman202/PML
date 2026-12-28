@@ -7,6 +7,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.jetbrains.annotations.NotNull;
@@ -49,8 +50,29 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
             public void onJoin(PlayerJoinEvent event) {
-                LOG.info("Player joined: " + event.getPlayer().getName());
-                try { sendHandshake(event.getPlayer()); } catch (Throwable ignored) {}
+                final Player p = event.getPlayer();
+                LOG.info("Player joined: " + p.getName());
+                // Delay: plugin messages/custom payloads can be dropped if sent too early in join.
+                try {
+                    p.getScheduler().runDelayed(plugin, st -> {
+                        try { sendHandshake(p); } catch (Throwable t) { LOG.warn("Failed to send handshake on join to " + p.getName() + ": " + t); }
+                    }, null, 20L);
+                } catch (Throwable t) {
+                    // Fallback (non-Folia / unexpected): try immediate send.
+                    try { sendHandshake(p); } catch (Throwable t2) { LOG.warn("Failed to send handshake on join to " + p.getName() + ": " + t2); }
+                }
+            }
+
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onChannelRegister(PlayerRegisterChannelEvent event) {
+                try {
+                    if (!PmlNetWire.WIRE_CHANNEL.equals(event.getChannel())) return;
+                    Player p = event.getPlayer();
+                    LOG.info("Player registered channel " + event.getChannel() + ": " + p.getName());
+                    sendHandshake(p);
+                } catch (Throwable t) {
+                    LOG.warn("Failed to send handshake on channel register: " + t);
+                }
             }
 
             @EventHandler(priority = EventPriority.MONITOR)
@@ -95,14 +117,19 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
         if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
             LOG.info("Received handshake from " + player.getName());
-            try { sendHandshake(player); } catch (Throwable ignored) {}
+            try { sendHandshake(player); } catch (Throwable t) { LOG.warn("Failed to reply handshake to " + player.getName() + ": " + t); }
         }
     }
 
     private void sendHandshake(@NotNull Player player) {
         if (player == null || plugin == null) return;
         LOG.info("Sending handshake to " + player.getName());
-        sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
+        try {
+            sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
+            LOG.info("Handshake sent to " + player.getName());
+        } catch (Throwable t) {
+            LOG.warn("Handshake send failed to " + player.getName() + ": " + t);
+        }
     }
 
     @Override

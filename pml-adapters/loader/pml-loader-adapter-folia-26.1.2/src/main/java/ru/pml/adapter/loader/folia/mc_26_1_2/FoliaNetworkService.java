@@ -211,8 +211,9 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
         java.util.UUID senderId = null;
         try { senderName = player == null ? null : player.getName(); } catch (Throwable ignored) {}
         try { senderId = player == null ? null : player.getUniqueId(); } catch (Throwable ignored) {}
+        boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
         dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
-        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null) {
+        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
             System.out.println("[PML][NET][FOLIA] Received handshake from " + player.getName());
             try { sendHandshake(player); } catch (Throwable ignored) {}
         }

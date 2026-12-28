@@ -63,9 +63,10 @@ final class FabricNetworkService extends SimpleNetworkService {
             final byte[] data = payload.data();
             context.server().execute(() -> {
                 boolean consumedHandshake = PmlNetWire.HANDSHAKE_CHANNEL.equals(channel);
+                boolean knownBefore = consumedHandshake && peerCapabilities(player.getUUID()).isPresent();
                 dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER));
-                if (consumedHandshake) {
-                    // Two-way exchange: respond with server capabilities.
+                if (consumedHandshake && !knownBefore) {
+                    // Two-way exchange: respond with server capabilities once.
                     try { sendHandshakeToPlayer(player); } catch (Throwable ignored) {}
                 }
             });
@@ -134,6 +135,16 @@ final class FabricNetworkService extends SimpleNetworkService {
             Optional<ru.pml.api.network.v1.NetworkCapabilities> byUuid = super.peerCapabilities(id);
             if (byUuid.isPresent()) return byUuid;
         }
+        if (playerHandle instanceof net.minecraft.commands.CommandSourceStack) {
+            try {
+                ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) playerHandle).getPlayer();
+                if (p != null) {
+                    Optional<ru.pml.api.network.v1.NetworkCapabilities> byUuid = super.peerCapabilities(p.getUUID());
+                    if (byUuid.isPresent()) return byUuid;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         return super.peerCapabilities(playerHandle);
     }
 
@@ -156,9 +167,10 @@ final class FabricNetworkService extends SimpleNetworkService {
                 final byte[] data = payload.data();
                 System.out.println("[PML][NET][FABRIC-CLIENT] Received packet channel=" + channel);
                 context.client().execute(() -> {
+                    boolean hadServerCaps = service.serverCapabilities().isPresent();
                     service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
-                    // If server sent handshake, we already stored it; reply to complete two-way exchange.
-                    if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel)) {
+                    // If server sent handshake, reply once to complete two-way exchange.
+                    if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel) && !hadServerCaps) {
                         System.out.println("[PML][NET][FABRIC-CLIENT] Got server handshake, replying");
                         try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                     }
@@ -169,7 +181,8 @@ final class FabricNetworkService extends SimpleNetworkService {
                     try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                 });
                 net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-                    service.clearServerCapabilities();
+                    // Do not clear eagerly: in singleplayer/world-switch disconnect may fire after a new handshake.
+                    // Next handshake/JOIN will refresh capabilities.
                 });
             } catch (Throwable t) {
                 System.out.println("[PML][NET] Fabric client handshake hooks not fully registered: " + t);

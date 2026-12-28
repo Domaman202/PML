@@ -158,10 +158,12 @@ public final class PmlBuiltinCommands {
                     ctx.reply("§6§lPML §8» §fNetwork");
                     ctx.reply(" §7local: §ev" + local.protocolVersion() + " §7caps=§f" + local.capabilities());
 
-                    java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
-                    ctx.reply(" §7server: §f" + (serverCaps.isPresent()
-                            ? "v" + serverCaps.get().protocolVersion() + " caps=" + serverCaps.get().capabilities()
-                            : "§8<no handshake>"));
+                    if (c.side().isClient()) {
+                        java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
+                        ctx.reply(" §7server: §f" + (serverCaps.isPresent()
+                                ? "v" + serverCaps.get().protocolVersion() + " caps=" + serverCaps.get().capabilities()
+                                : "§8<no handshake>"));
+                    }
 
                     Object senderHandle = ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender();
                     java.util.Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);

@@ -158,18 +158,61 @@ public final class PmlBuiltinCommands {
                     ctx.reply("§6§lPML §8» §fNetwork");
                     ctx.reply(" §7local: §ev" + local.protocolVersion() + " §7caps=§f" + local.capabilities());
 
-                    if (c.side().isClient()) {
-                        java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
-                        ctx.reply(" §7server: §f" + (serverCaps.isPresent()
-                                ? "v" + serverCaps.get().protocolVersion() + " caps=" + serverCaps.get().capabilities()
-                                : "§8<no handshake>"));
-                    }
-
                     Object senderHandle = ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender();
                     java.util.Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
                     ctx.reply(" §7peer(" + ctx.senderName() + "): §f" + (peerCaps.isPresent()
                             ? "v" + peerCaps.get().protocolVersion() + " caps=" + peerCaps.get().capabilities()
                             : "§8<no handshake>"));
+                })
+                .build();
+    }
+
+    /**
+     * Builds the client-oriented {@code /pml-client} root command.
+     */
+    public static @NotNull CommandSpec clientRoot(@Nullable PlatformContext context) {
+        return CommandSpec.builder("pml-client")
+                .description("PML client commands")
+                .permission("pml.command")
+                .then(clientNetwork(context))
+                .then(clientHelp())
+                .executes(ctx -> {
+                    ctx.reply("§6§lPML Client §8» §fИспользуй §e/pml-client help §fдля списка подкоманд.");
+                    ctx.reply("§7Основное: §fnetwork§7, §fhelp");
+                })
+                .build();
+    }
+
+    /**
+     * Creates built-in {@code /pml-client network} command spec.
+     */
+    public static @NotNull CommandSpec clientNetwork(@Nullable PlatformContext context) {
+        return CommandSpec.builder("network")
+                .description("Show PML client network handshake/capabilities state")
+                .permission("pml.command")
+                .executes(ctx -> {
+                    PlatformContext c = context;
+                    if (c == null) { ctx.reply("§c[PML] context not initialized"); return; }
+                    NetworkService net = c.optionalService(NetworkService.class).orElse(null);
+                    if (net == null) {
+                        ctx.reply("§c[PML] §fNetworkService unavailable");
+                        return;
+                    }
+                    NetworkCapabilities local = net.localCapabilities();
+                    ctx.reply("§6§lPML Client §8» §fNetwork");
+                    ctx.reply(" §7local: §ev" + local.protocolVersion() + " §7caps=§f" + local.capabilities());
+
+                    java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
+                    ctx.reply(" §7server: §f" + (serverCaps.isPresent()
+                            ? "v" + serverCaps.get().protocolVersion() + " caps=" + serverCaps.get().capabilities()
+                            : "§8<no handshake>"));
+
+                    Object senderHandle = ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender();
+                    java.util.Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
+                    if (peerCaps.isPresent()) {
+                        ctx.reply(" §7peer(" + ctx.senderName() + "): §f"
+                                + "v" + peerCaps.get().protocolVersion() + " caps=" + peerCaps.get().capabilities());
+                    }
                 })
                 .build();
     }
@@ -365,6 +408,17 @@ public final class PmlBuiltinCommands {
                     ctx.reply(" §e/pml permissions [filter] §8- §7permission-ноды");
                     ctx.reply(" §e/pml help §8- §7эта справка");
                     ctx.reply(" §7Подкоманды модов также доступны как §f/pml <name>§7.");
+                }).build();
+    }
+
+    public static @NotNull CommandSpec clientHelp() {
+        return CommandSpec.builder("help")
+                .description("Show PML client command help")
+                .permission("pml.command")
+                .executes(ctx -> {
+                    ctx.reply("§6§lPML Client §8» §fСправка по клиентским командам PML");
+                    ctx.reply(" §e/pml-client network §8- §7состояние клиентской сети/handshake");
+                    ctx.reply(" §e/pml-client help §8- §7эта справка");
                 }).build();
     }
 

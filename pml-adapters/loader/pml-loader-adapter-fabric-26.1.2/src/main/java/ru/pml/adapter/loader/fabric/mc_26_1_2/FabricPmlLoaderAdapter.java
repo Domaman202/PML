@@ -82,6 +82,14 @@ public final class FabricPmlLoaderAdapter {
     }
 
     /**
+     * @return сервис команд (может быть {@code null} до инициализации)
+     */
+    public @Nullable CommandService commandService() {
+        return commandService;
+    }
+
+
+    /**
      * Инициализирует PML на Fabric.
      */
     public synchronized void onInitialize() {
@@ -137,7 +145,22 @@ public final class FabricPmlLoaderAdapter {
         this.modLoader = loader;
 
         registerBuiltinCommands(commandService);
+        if (side.isClient()) {
+            try {
+                commandService.register(PmlBuiltinCommands.clientRoot(ctx));
+            } catch (Throwable t) {
+                log.warn("[PML] Failed to register client builtin commands: " + t);
+            }
+        }
         new FabricCommandBridge(commandService, permissionService, ctx).register();
+        if (side.isClient()) {
+            try {
+                new FabricClientCommandBridge(commandService, permissionService, ctx).register();
+                log.info("[PML] Fabric client command bridge registered (common init)");
+            } catch (Throwable t) {
+                log.warn("[PML] Failed to register client command bridge: " + t);
+            }
+        }
         try {
             List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
             List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);

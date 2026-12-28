@@ -29,15 +29,19 @@ final class FoliaCompat {
         if (FOLIA_PLAYER_SCHEDULER) {
             try {
                 FoliaPlayerSchedulerCompat.execute(plugin, player, task);
-                return;
-            } catch (Throwable ignored) {
-                // fall through
+            } catch (Throwable t) {
+                try {
+                    Bukkit.getScheduler().runTask(plugin, task);
+                } catch (Throwable t2) {
+                    task.run();
+                }
             }
-        }
-        try {
-            Bukkit.getScheduler().runTask(plugin, task);
-        } catch (Throwable t) {
-            task.run();
+        } else {
+            try {
+                Bukkit.getScheduler().runTask(plugin, task);
+            } catch (Throwable t) {
+                task.run();
+            }
         }
     }
 
@@ -46,15 +50,19 @@ final class FoliaCompat {
         if (FOLIA_PLAYER_SCHEDULER) {
             try {
                 FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
-                return;
-            } catch (Throwable ignored) {
-                // fall through
+            } catch (Throwable t) {
+                try {
+                    Bukkit.getScheduler().runTaskLater(plugin, task, delay);
+                } catch (Throwable t2) {
+                    task.run();
+                }
             }
-        }
-        try {
-            Bukkit.getScheduler().runTaskLater(plugin, task, delay);
-        } catch (Throwable t) {
-            task.run();
+        } else {
+            try {
+                Bukkit.getScheduler().runTaskLater(plugin, task, delay);
+            } catch (Throwable t) {
+                task.run();
+            }
         }
     }
 }

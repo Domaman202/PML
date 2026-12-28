@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Асинхронные задачи используют выделенный исполнитель.</p>
  */
 public final class FabricSchedulerService implements Scheduler {
+    private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("SCHEDULER/FABRIC");
 
     private final Queue<Runnable> globalQueue = new ConcurrentLinkedQueue<Runnable>();
     private final Queue<TickTask> tickTasks = new ConcurrentLinkedQueue<TickTask>();
@@ -126,8 +127,8 @@ public final class FabricSchedulerService implements Scheduler {
             try {
                 r.run();
             } catch (Throwable t) {
-                ru.pml.loader.api.Logger.get("PML").warn("FabricScheduler global task failed: " + t);
-                ru.pml.loader.api.Logger.get("PML").error("Exception", t);
+                LOG.warn("FabricScheduler global task failed: " + t);
+                LOG.error("Exception", t);
             }
             if (++guard > 100000) break; // safety guard
         }
@@ -149,8 +150,8 @@ public final class FabricSchedulerService implements Scheduler {
             try {
                 d.task.run();
             } catch (Throwable ex) {
-                ru.pml.loader.api.Logger.get("PML").warn("FabricScheduler tick task failed: " + ex);
-                ru.pml.loader.api.Logger.get("PML").error("Exception", ex);
+                LOG.warn("FabricScheduler tick task failed: " + ex);
+                LOG.error("Exception", ex);
             }
             if (!d.isCancelled() && d.periodTicks > 0L) {
                 d.dueTick = now + d.periodTicks;
@@ -168,8 +169,8 @@ public final class FabricSchedulerService implements Scheduler {
                 try {
                     r.run();
                 } catch (Throwable t) {
-                    ru.pml.loader.api.Logger.get("PML").warn("FabricScheduler task failed: " + t);
-                    ru.pml.loader.api.Logger.get("PML").error("Exception", t);
+                    LOG.warn("FabricScheduler task failed: " + t);
+                    LOG.error("Exception", t);
                 }
             }
         };

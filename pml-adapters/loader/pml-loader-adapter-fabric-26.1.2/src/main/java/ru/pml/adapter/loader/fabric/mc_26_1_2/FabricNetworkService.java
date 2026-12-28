@@ -18,6 +18,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 final class FabricNetworkService extends SimpleNetworkService {
+    private static final ru.pml.loader.api.Logger LOG = LOG;
+    private static final ru.pml.loader.api.Logger CLIENT_LOG = CLIENT_LOG;
     private final Supplier<net.minecraft.server.MinecraftServer> server;
 
     // Wire-compatible with Folia adapter: single channel pml:net and payload
@@ -165,13 +167,13 @@ final class FabricNetworkService extends SimpleNetworkService {
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(TYPE, (payload, context) -> {
                 final String channel = payload.channel();
                 final byte[] data = payload.data();
-                ru.pml.loader.api.Logger.get("NET/FABRIC-CLIENT").info("Received packet channel=" + channel);
+                CLIENT_LOG.info("Received packet channel=" + channel);
                 context.client().execute(() -> {
                     boolean hadServerCaps = service.serverCapabilities().isPresent();
                     service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
                     // If server sent handshake, reply once to complete two-way exchange.
                     if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel) && !hadServerCaps) {
-                        ru.pml.loader.api.Logger.get("NET/FABRIC-CLIENT").info("Got server handshake, replying");
+                        CLIENT_LOG.info("Got server handshake, replying");
                         try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                     }
                 });

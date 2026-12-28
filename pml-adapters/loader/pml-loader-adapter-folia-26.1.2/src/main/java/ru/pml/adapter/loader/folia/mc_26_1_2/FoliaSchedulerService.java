@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@link FoliaSchedulerBridge} (platform service).</p>
  */
 public final class FoliaSchedulerService implements Scheduler {
+    private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("SCHEDULER/FOLIA");
 
     private final Plugin plugin;
     private final AtomicLong tick = new AtomicLong(0L);
@@ -130,7 +131,7 @@ public final class FoliaSchedulerService implements Scheduler {
                 } catch (Throwable ex) {
                     try {
                         plugin.getLogger().severe("[PML] Scheduler task failed: " + ex);
-                        ru.pml.loader.api.Logger.get("PML").error("Exception", ex);
+                        LOG.error("Exception", ex);
                     } catch (Throwable ignored) {
                         // no-op
                     }

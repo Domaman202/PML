@@ -22,6 +22,7 @@ import java.util.function.Consumer;
  * аргументы и не пробрасывают исключения из callback-ов Folia.</p>
  */
 public final class FoliaSchedulerBridge {
+    private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("SCHEDULER/FOLIA");
 
     /** Отменяемый дескриптор запланированной задачи. */
     public interface TaskHandle {
@@ -340,7 +341,7 @@ public final class FoliaSchedulerBridge {
                 } catch (Throwable t) {
                     try {
                         plugin.getLogger().severe("[PML] FoliaSchedulerBridge task '" + name + "' failed: " + t);
-                        ru.pml.loader.api.Logger.get("PML").error("Exception", t);
+                        LOG.error("Exception", t);
                     } catch (Throwable ignored) {
                         // no-op
                     }

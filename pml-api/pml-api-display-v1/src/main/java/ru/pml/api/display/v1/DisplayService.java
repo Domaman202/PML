@@ -46,6 +46,13 @@ public interface DisplayService {
     BossBar createBossBar(@NotNull Text title, @NotNull BossBarColor color, @NotNull BossBarStyle style);
 
     /**
+     * Открывает/создаёт bossbar-handle (alias для {@link #createBossBar}).
+     */
+    default @NotNull BossBar openBossBar(@NotNull Text title, @NotNull BossBarColor color, @NotNull BossBarStyle style) {
+        return createBossBar(title, color, style);
+    }
+
+    /**
      * Устанавливает header/footer tablist для игрока.
      *
      * @param player игрок
@@ -90,6 +97,21 @@ public interface DisplayService {
      */
     default @NotNull LiveSidebar openSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
         return new DefaultLiveSidebar(this, player, sidebar);
+    }
+
+    /**
+     * Отправляет action bar игроку (удобный shortcut).
+     */
+    default void sendActionBar(@NotNull PlayerAudience player, @NotNull Text text) {
+        if (player == null) throw new IllegalArgumentException("player must not be null");
+        player.sendActionBar(text == null ? Text.empty() : text);
+    }
+
+    /**
+     * Открывает мутабельный actionbar-handle для игрока.
+     */
+    default @NotNull LiveActionBar openActionBar(@NotNull PlayerAudience player, @NotNull Text text) {
+        return new DefaultLiveActionBar(player, text);
     }
 
     /**
@@ -182,5 +204,48 @@ public interface DisplayService {
         private Sidebar snapshotLocked() {
             return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
         }
+    }
+
+    /**
+     * Дефолтный мутабельный actionbar-handle.
+     */
+    final class DefaultLiveActionBar implements LiveActionBar {
+        private final PlayerAudience player;
+        private Text text;
+        private boolean removed;
+
+        DefaultLiveActionBar(@NotNull PlayerAudience player, @NotNull Text initial) {
+            this.player = java.util.Objects.requireNonNull(player, "player");
+            this.text = initial == null ? Text.empty() : initial;
+            this.player.sendActionBar(this.text);
+        }
+
+        @Override
+        public synchronized @NotNull Text text() { return text; }
+
+        @Override
+        public synchronized void setText(@NotNull Text text) {
+            if (removed) return;
+            this.text = text == null ? Text.empty() : text;
+            player.sendActionBar(this.text);
+        }
+
+        @Override
+        public synchronized void clear() {
+            if (removed) return;
+            this.text = Text.empty();
+            player.sendActionBar(this.text);
+        }
+
+        @Override
+        public synchronized void remove() {
+            if (removed) return;
+            removed = true;
+            this.text = Text.empty();
+            try { player.sendActionBar(this.text); } catch (Throwable ignored) {}
+        }
+
+        @Override
+        public synchronized boolean isRemoved() { return removed; }
     }
 }

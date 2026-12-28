@@ -34,6 +34,8 @@ public final class ExampleMod implements UniversalMod {
 
     private final CommandCooldowns helloCooldowns = new CommandCooldowns();
     private volatile BossBar helloBossBar;
+    private volatile ru.pml.api.scheduler.v1.ScheduledTask helloBossBarTask;
+    private final java.util.concurrent.atomic.AtomicInteger helloBossBarTick = new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * Создаёт пример мода.
@@ -81,8 +83,30 @@ public final class ExampleMod implements UniversalMod {
                         if (bar == null) {
                             bar = display.createBossBar(Text.literal("PML Ready").color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
                             helloBossBar = bar;
+                            final BossBar animBar = bar;
+                            ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(sch2 -> {
+                                if (helloBossBarTask != null) return;
+                                helloBossBarTask = sch2.runGlobalRepeating(0L, 10L, () -> {
+                                    int t = helloBossBarTick.getAndIncrement();
+                                    float p = (t % 20) / 20.0f;
+                                    // ping-pong progress
+                                    int cycle = t % 40;
+                                    float progress = cycle <= 20 ? (cycle / 20.0f) : ((40 - cycle) / 20.0f);
+                                    if (progress < 0f) progress = 0f;
+                                    if (progress > 1f) progress = 1f;
+                                    BossBarColor[] colors = new BossBarColor[] {
+                                            BossBarColor.GREEN, BossBarColor.BLUE, BossBarColor.YELLOW, BossBarColor.PURPLE, BossBarColor.RED
+                                    };
+                                    BossBarColor color = colors[(t / 20) % colors.length];
+                                    animBar.setProgress(progress);
+                                    animBar.setColor(color);
+                                    animBar.setTitle(Text.literal("PML ").color(TextColor.WHITE).bold()
+                                            .append(Text.literal(Math.round(progress * 100) + "%").color(TextColor.AQUA))
+                                            .append(Text.literal(" | ").color(TextColor.DARK_GRAY))
+                                            .append(Text.literal(ctx.platform()).color(TextColor.GRAY)));
+                                });
+                            });
                         }
-                        bar.setProgress(1.0f);
                         bar.addViewer(pa);
                     } catch (Throwable t) {
                         log.warn("[ExampleMod] display demo failed: " + t);
@@ -175,9 +199,9 @@ public final class ExampleMod implements UniversalMod {
                             server.player(c.sender().name()).ifPresent(p -> {
                                 if (p instanceof PlayerAudience) {
                                     PlayerAudience pa = (PlayerAudience) p;
-                                    pa.sendActionBar(Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
                                     ctx.optionalService(DisplayService.class).ifPresent(display -> {
                                         try {
+                                            display.openActionBar(pa, Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
                                             ru.pml.api.display.v1.LiveSidebar sb = display.openSidebar(pa, Sidebar.builder()
                                                     .title(Text.literal("PML").color(TextColor.GREEN).bold())
                                                     .line(Text.literal("Hello: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
@@ -186,6 +210,9 @@ public final class ExampleMod implements UniversalMod {
                                             sb.setTitle(Text.literal("PML").color(TextColor.AQUA).bold());
                                         } catch (Throwable ignored) {}
                                     });
+                                    if (!ctx.optionalService(DisplayService.class).isPresent()) {
+                                        pa.sendActionBar(Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
+                                    }
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
                                             net.sendToPlayer(pa.handle(), PING, "hello:" + name);

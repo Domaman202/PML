@@ -1,0 +1,198 @@
+package ru.pml.adapter.loader.folia.mc_26_1_2;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.NotNull;
+import ru.pml.api.gui.v1.Menu;
+import ru.pml.api.gui.v1.MenuClick;
+import ru.pml.api.gui.v1.MenuItem;
+import ru.pml.api.gui.v1.MenuService;
+import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.text.v1.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+final class FoliaMenuService implements MenuService, Listener {
+    private final Plugin plugin;
+    private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<UUID, MenuSession>();
+
+    FoliaMenuService(@NotNull Plugin plugin) {
+        this.plugin = plugin;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    @Override
+    public boolean open(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        final Player p = playerHandle(player);
+        final Menu m = menu;
+        FoliaCompat.runOnPlayer(plugin, p, () -> {
+            Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
+            for (MenuItem item : m.items().values()) {
+                if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
+                inv.setItem(item.slot(), toStack(item));
+            }
+            sessions.put(p.getUniqueId(), new MenuSession(m, inv));
+            p.openInventory(inv);
+        });
+        return true;
+    }
+
+    @Override
+    public void close(@NotNull PlayerAudience player) {
+        final Player p = playerHandle(player);
+        FoliaCompat.runOnPlayer(plugin, p, p::closeInventory);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) event.getWhoClicked();
+        MenuSession session = sessions.get(p.getUniqueId());
+        if (session == null) return;
+        if (event.getView().getTopInventory() != session.inventory) return;
+        event.setCancelled(true);
+
+        int slot = event.getRawSlot();
+        if (slot < 0 || slot >= session.inventory.getSize()) return;
+        MenuItem item = session.menu.items().get(Integer.valueOf(slot));
+        if (item == null || item.onClick() == null) return;
+
+        MenuClick.ClickType type = mapClick(event);
+        PlayerAudience audience = wrapPlayer(p);
+        try {
+            item.onClick().accept(new MenuClick() {
+                @Override public @NotNull PlayerAudience player() { return audience; }
+                @Override public int slot() { return slot; }
+                @Override public @NotNull ClickType type() { return type; }
+                @Override public void close() { FoliaMenuService.this.close(audience); }
+            });
+        } catch (Throwable t) {
+            p.sendMessage("§c[PML] Menu action failed: " + t.getMessage());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) event.getWhoClicked();
+        MenuSession session = sessions.get(p.getUniqueId());
+        if (session == null) return;
+        if (event.getView().getTopInventory() != session.inventory) return;
+        for (int slot : event.getRawSlots()) {
+            if (slot >= 0 && slot < session.inventory.getSize()) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player)) return;
+        Player p = (Player) event.getPlayer();
+        MenuSession session = sessions.get(p.getUniqueId());
+        if (session != null && event.getInventory() == session.inventory) {
+            sessions.remove(p.getUniqueId());
+        }
+    }
+
+    private static ItemStack toStack(MenuItem item) {
+        Material mat = Material.matchMaterial(item.itemId());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + item.itemId());
+        if (mat == null) mat = Material.PAPER;
+        ItemStack stack = new ItemStack(mat, Math.max(1, item.amount()));
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            try {
+                meta.displayName(FoliaTexts.toAdventure(item.name()));
+            } catch (Throwable t) {
+                meta.setDisplayName(item.name().toPlain());
+            }
+            if (!item.lore().isEmpty()) {
+                try {
+                    List<net.kyori.adventure.text.Component> lore = new ArrayList<net.kyori.adventure.text.Component>();
+                    for (Text line : item.lore()) lore.add(FoliaTexts.toAdventure(line == null ? Text.empty() : line));
+                    meta.lore(lore);
+                } catch (Throwable t) {
+                    List<String> lore = new ArrayList<String>();
+                    for (Text line : item.lore()) lore.add(line == null ? "" : line.toPlain());
+                    meta.setLore(lore);
+                }
+            }
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static MenuClick.ClickType mapClick(InventoryClickEvent e) {
+        switch (e.getClick()) {
+            case LEFT: return MenuClick.ClickType.LEFT;
+            case RIGHT: return MenuClick.ClickType.RIGHT;
+            case SHIFT_LEFT: return MenuClick.ClickType.SHIFT_LEFT;
+            case SHIFT_RIGHT: return MenuClick.ClickType.SHIFT_RIGHT;
+            case MIDDLE: return MenuClick.ClickType.MIDDLE;
+            case DROP:
+            case CONTROL_DROP: return MenuClick.ClickType.DROP;
+            case NUMBER_KEY: return MenuClick.ClickType.NUMBER_KEY;
+            default: return MenuClick.ClickType.OTHER;
+        }
+    }
+
+    private static Player playerHandle(PlayerAudience player) {
+        Object h = player.handle();
+        if (h instanceof Player) return (Player) h;
+        throw new IllegalArgumentException("Folia PlayerAudience handle is not a Bukkit Player");
+    }
+
+    private PlayerAudience wrapPlayer(final Player p) {
+        return new PlayerAudience() {
+            @Override public void sendMessage(String message) { p.sendMessage(message == null ? "" : message); }
+            @Override public void sendMessage(Text message) { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
+            @Override public java.util.UUID uniqueId() { return p.getUniqueId(); }
+            @Override public String name() { return p.getName(); }
+            @Override public Object handle() { return p; }
+            @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }
+            @Override public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+                try {
+                    org.bukkit.Location l = p.getLocation();
+                    if (l == null || l.getWorld() == null) return java.util.Optional.empty();
+                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                } catch (Throwable t) { return java.util.Optional.empty(); }
+            }
+            @Override public @NotNull java.util.Optional<String> worldName() {
+                try { return java.util.Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+                catch (Throwable t) { return java.util.Optional.empty(); }
+            }
+            @Override public boolean teleport(@NotNull ru.pml.api.server.v1.Position position) {
+                try {
+                    if (position == null) return false;
+                    org.bukkit.World w = Bukkit.getWorld(position.world());
+                    if (w == null) return false;
+                    org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+                    try { p.teleportAsync(loc); return true; } catch (Throwable noAsync) { p.teleport(loc); return true; }
+                } catch (Throwable t) { return false; }
+            }
+        };
+    }
+
+    private static final class MenuSession {
+        final Menu menu;
+        final Inventory inventory;
+        MenuSession(Menu menu, Inventory inventory) { this.menu = menu; this.inventory = inventory; }
+    }
+}

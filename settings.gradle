@@ -34,6 +34,8 @@ include ':pml-api:pml-api-command-v1'
 include ':pml-api:pml-api-permission-v1'
 include ':pml-api:pml-api-text-v1'
 include ':pml-api:pml-api-server-v1'
+include ':pml-api:pml-api-world-v1'
+include ':pml-api:pml-api-gui-v1'
 include ':pml-api:pml-api-network-v1'
 include ':pml-api:pml-api-display-v1'
 

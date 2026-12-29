@@ -161,6 +161,73 @@ public final class ExampleMod implements UniversalMod {
             } else {
                 log.warn("[ExampleMod] Could not register /pml hello (root command missing)");
             }
+
+            CommandSpec gui = CommandSpec.builder("gui")
+                    .description("Open example PML GUI")
+                    .permission("pml.example.hello")
+                    .executes(c -> {
+                        ctx.optionalService(ru.pml.api.world.v1.WorldService.class).ifPresent(ws -> {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
+                                    .append(Text.literal("worlds=" + ws.worlds()).color(TextColor.GRAY)));
+                            ws.defaultWorld().ifPresent(dw -> ws.spawn(dw).ifPresent(spawn ->
+                                    c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
+                                            .append(Text.literal("spawn=" + spawn).color(TextColor.GRAY)))));
+                        });
+                        ctx.optionalService(ServerService.class).ifPresent(server -> {
+                            server.player(c.sender().name()).ifPresent(p -> {
+                                if (!(p instanceof PlayerAudience)) return;
+                                PlayerAudience pa = (PlayerAudience) p;
+                                ctx.optionalService(ru.pml.api.gui.v1.MenuService.class).ifPresent(menus -> {
+                                    ru.pml.api.gui.v1.Menu menu = ru.pml.api.gui.v1.Menu.builder()
+                                            .title(Text.literal("PML Example").color(TextColor.AQUA).bold())
+                                            .rows(3)
+                                            .item(ru.pml.api.gui.v1.MenuItem.builder(11)
+                                                    .item("minecraft:diamond")
+                                                    .name(Text.literal("Hello").color(TextColor.GREEN))
+                                                    .addLore(Text.literal("Click me").color(TextColor.GRAY))
+                                                    .onClick(click -> {
+                                                        click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                                                .append(Text.literal("GUI").color(TextColor.AQUA).bold())
+                                                                .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                                                .append(Text.literal("Hello from menu, ").color(TextColor.GRAY))
+                                                                .append(Text.literal(click.player().name()).color(TextColor.GREEN))
+                                                                .append(Text.literal("!").color(TextColor.GRAY)));
+                                                        click.close();
+                                                    })
+                                                    .build())
+                                            .item(ru.pml.api.gui.v1.MenuItem.builder(15)
+                                                    .item("minecraft:compass")
+                                                    .name(Text.literal("My position").color(TextColor.YELLOW))
+                                                    .addLore(Text.literal("Shows your position").color(TextColor.GRAY))
+                                                    .onClick(click -> {
+                                                        click.player().position().ifPresent(pos -> click.player().sendMessage(
+                                                                Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                                                        .append(Text.literal("Position").color(TextColor.AQUA).bold())
+                                                                        .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                                                        .append(Text.literal(prettyWorld(pos.world())).color(TextColor.GOLD))
+                                                                        .append(Text.literal(" x=").color(TextColor.GRAY))
+                                                                        .append(Text.literal(String.format("%.1f", pos.x())).color(TextColor.WHITE))
+                                                                        .append(Text.literal(" y=").color(TextColor.GRAY))
+                                                                        .append(Text.literal(String.format("%.1f", pos.y())).color(TextColor.WHITE))
+                                                                        .append(Text.literal(" z=").color(TextColor.GRAY))
+                                                                        .append(Text.literal(String.format("%.1f", pos.z())).color(TextColor.WHITE))));
+                                                        if (!click.player().position().isPresent()) {
+                                                            click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.RED)
+                                                                    .append(Text.literal("Position unavailable").color(TextColor.GRAY)));
+                                                        }
+                                                    })
+                                                    .build())
+                                            .build();
+                                    boolean ok = menus.open(pa, menu);
+                                    if (!ok) c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Failed to open GUI").color(TextColor.WHITE)));
+                                });
+                            });
+                        });
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", gui)) {
+                log.info("[ExampleMod] Registered /pml gui subcommand");
+            }
         });
     }
 

@@ -144,6 +144,8 @@ public final class FabricPmlLoaderAdapter {
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
                 .service(ServerService.class, new FabricServerService(() -> this.mcServer))
+                .service(ru.pml.api.world.v1.WorldService.class, new FabricWorldService(() -> this.mcServer, schedulerService))
+                .service(ru.pml.api.gui.v1.MenuService.class, new FabricMenuService())
                 .service(DisplayService.class, new FabricDisplayService())
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)

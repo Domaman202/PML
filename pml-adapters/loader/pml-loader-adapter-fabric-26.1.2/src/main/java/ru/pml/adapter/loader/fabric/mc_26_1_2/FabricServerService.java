@@ -134,30 +134,8 @@ final class FabricServerService extends AbstractServerService {
                     }
                     if (target == null) return false;
                     final net.minecraft.server.level.ServerLevel to = target;
-                    // Reflective to survive mapping/signature differences across MC versions.
-                    for (java.lang.reflect.Method m : p.getClass().getMethods()) {
-                        if (!"teleportTo".equals(m.getName())) continue;
-                        Class<?>[] pt = m.getParameterTypes();
-                        try {
-                            if (pt.length == 8) {
-                                // (ServerLevel, double,double,double, Set, float,float, boolean)
-                                m.invoke(p, to, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), Boolean.FALSE);
-                                return true;
-                            }
-                            if (pt.length == 6) {
-                                // (ServerLevel, double,double,double, float,float)
-                                m.invoke(p, to, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-                                return true;
-                            }
-                        } catch (Throwable ignored) {}
-                    }
-                    // Last resort: moveTo + connection sync (reflective for mapping safety)
-                    try {
-                        java.lang.reflect.Method m = p.getClass().getMethod("moveTo", double.class, double.class, double.class, float.class, float.class);
-                        m.invoke(p, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-                        return true;
-                    } catch (Throwable ignored) {}
-                    return false;
+                    p.teleportTo(to, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), false);
+                    return true;
                 } catch (Throwable t) {
                     return false;
                 }

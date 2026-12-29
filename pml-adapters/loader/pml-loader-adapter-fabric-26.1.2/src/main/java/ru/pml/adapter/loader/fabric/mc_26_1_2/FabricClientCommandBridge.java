@@ -14,6 +14,7 @@ import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.loader.api.PlatformContext;
 
@@ -57,7 +58,7 @@ final class FabricClientCommandBridge {
     private LiteralArgumentBuilder<FabricClientCommandSource> buildLiteral(String literal, String canonicalRoot, CommandSpec spec) {
         LiteralArgumentBuilder<FabricClientCommandSource> node = LiteralArgumentBuilder.<FabricClientCommandSource>literal(literal);
         final String effectivePerm = spec.permission();
-        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = spec.permissionDefault();
+        final PermissionDefault effectiveDef = spec.permissionDefault();
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
 
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
@@ -98,10 +99,10 @@ final class FabricClientCommandBridge {
         return b.build();
     }
 
-    private LiteralArgumentBuilder<FabricClientCommandSource> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, ru.pml.api.permission.v1.PermissionDefault parentDef) {
+    private LiteralArgumentBuilder<FabricClientCommandSource> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, PermissionDefault parentDef) {
         LiteralArgumentBuilder<FabricClientCommandSource> node = LiteralArgumentBuilder.<FabricClientCommandSource>literal(spec.name());
         final String effectivePerm = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permission() : parentPerm;
-        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
+        final PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
@@ -158,20 +159,20 @@ final class FabricClientCommandBridge {
         return FabricCommandBridge.splitArgsForCompletion(afterRoot);
     }
 
-    private boolean canUse(FabricClientCommandSource source, String permission, ru.pml.api.permission.v1.PermissionDefault def) {
+    private boolean canUse(FabricClientCommandSource source, String permission, PermissionDefault def) {
         try {
             CommandSender sender = new FabricCommandSender(source, permissions);
             if (permission == null || permission.trim().isEmpty()) return true;
             ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
                     .playerName(sender.name());
             if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
-            ru.pml.api.permission.v1.PermissionDefault effectiveDef = def == null ? ru.pml.api.permission.v1.PermissionDefault.OP : def;
+            PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
             if (permissions != null) {
                 return permissions.check(b.build(), permission, effectiveDef);
             }
             // No permission service: respect declared default.
-            return effectiveDef == ru.pml.api.permission.v1.PermissionDefault.TRUE
-                    || effectiveDef == ru.pml.api.permission.v1.PermissionDefault.NOT_OP;
+            return effectiveDef == PermissionDefault.TRUE
+                    || effectiveDef == PermissionDefault.NOT_OP;
         } catch (Throwable t) {
             return false;
         }

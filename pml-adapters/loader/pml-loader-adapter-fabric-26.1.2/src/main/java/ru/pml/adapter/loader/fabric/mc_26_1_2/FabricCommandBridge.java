@@ -18,6 +18,7 @@ import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.loader.api.PlatformContext;
 
@@ -69,7 +70,7 @@ final class FabricCommandBridge {
     private LiteralArgumentBuilder<Object> buildLiteral(String literal, String canonicalRoot, CommandSpec spec) {
         LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(literal);
         final String effectivePerm = spec.permission();
-        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = spec.permissionDefault();
+        final PermissionDefault effectiveDef = spec.permissionDefault();
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
 
         // Execute this node directly (e.g. "/pml", "/pml list")
@@ -108,10 +109,10 @@ final class FabricCommandBridge {
         return b.build();
     }
 
-    private LiteralArgumentBuilder<Object> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, ru.pml.api.permission.v1.PermissionDefault parentDef) {
+    private LiteralArgumentBuilder<Object> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, PermissionDefault parentDef) {
         LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(spec.name());
         final String effectivePerm = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permission() : parentPerm;
-        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
+        final PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
@@ -166,7 +167,7 @@ final class FabricCommandBridge {
         return splitArgsForCompletion(afterRoot);
     }
 
-    private boolean canUse(Object source, String permission, ru.pml.api.permission.v1.PermissionDefault def) {
+    private boolean canUse(Object source, String permission, PermissionDefault def) {
         try {
             CommandSender sender = new FabricCommandSender(source, permissions);
             if (permission == null || permission.trim().isEmpty()) return true;
@@ -180,7 +181,7 @@ final class FabricCommandBridge {
                     if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
                 }
             } catch (Throwable ignored) {}
-            ru.pml.api.permission.v1.PermissionDefault effectiveDef = def == null ? ru.pml.api.permission.v1.PermissionDefault.OP : def;
+            PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
             return permissions.check(b.build(), permission, effectiveDef);
         } catch (Throwable t) {
             return false;
@@ -217,13 +218,13 @@ final class FabricCommandBridge {
         }
     }
 
-    private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot, String effectivePerm, ru.pml.api.permission.v1.PermissionDefault effectiveDef) {
+    private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot, String effectivePerm, PermissionDefault effectiveDef) {
         List<ru.pml.api.command.v1.CommandArg> args = spec.args();
         if (args == null || args.isEmpty()) return;
         attachArgsChain(node, spec, canonicalRoot, args, 0, effectivePerm, effectiveDef);
     }
 
-    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<ru.pml.api.command.v1.CommandArg> args, int index, String effectivePerm, ru.pml.api.permission.v1.PermissionDefault effectiveDef) {
+    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<ru.pml.api.command.v1.CommandArg> args, int index, String effectivePerm, PermissionDefault effectiveDef) {
         if (index >= args.size()) return;
         ru.pml.api.command.v1.CommandArg a = args.get(index);
         boolean isLast = (index == args.size() - 1);
@@ -233,7 +234,7 @@ final class FabricCommandBridge {
         RequiredArgumentBuilder<Object, ?> argNode = buildArgNode(a, isLast, forceGreedyTail);
         // Use arg-level permission if specified, otherwise inherit the command's effective permission.
         final String argPerm = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permission() : effectivePerm;
-        final ru.pml.api.permission.v1.PermissionDefault argDef = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permissionDefault() : effectiveDef;
+        final PermissionDefault argDef = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permissionDefault() : effectiveDef;
         argNode.requires(src -> canUse(src, argPerm, argDef));
         // For RESOURCE_ID without custom provider let Brigadier/Minecraft provide native suggestions.
         boolean usePmlSuggestions = !(a.type() == ru.pml.api.command.v1.CommandArg.Type.RESOURCE_ID && a.suggestions() == null);

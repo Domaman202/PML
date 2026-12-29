@@ -21,9 +21,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.server.v1.Position;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.world.v1.WorldService;
 
@@ -222,7 +224,7 @@ public final class SimpleCommandService implements CommandService {
         CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail, parsed.parsedByName, parsed.parsedByIndex);
         if (target.async()) {
             final CommandSpec asyncTarget = target;
-            java.util.concurrent.CompletableFuture.runAsync(() -> {
+            CompletableFuture.runAsync(() -> {
                 try {
                     asyncTarget.handler().execute(ctx);
                 } catch (Throwable t) {
@@ -362,9 +364,9 @@ public final class SimpleCommandService implements CommandService {
                 if (ctx != null && sender.uniqueId() != null) {
                     ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
                     if (ss != null) {
-                        java.util.Optional<? extends Audience> p = ss.player(sender.uniqueId());
+                        Optional<? extends Audience> p = ss.player(sender.uniqueId());
                         if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
-                            java.util.Optional<ru.pml.api.server.v1.Position> pos = ((PlayerAudience) p.get()).position();
+                            Optional<Position> pos = ((PlayerAudience) p.get()).position();
                             if (pos.isPresent()) {
                                 ru.pml.api.server.v1.Position pp = pos.get();
                                 out.add(String.valueOf((int) Math.floor(pp.x())));
@@ -459,7 +461,7 @@ public final class SimpleCommandService implements CommandService {
             try {
                 ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
                 if (ss != null) {
-                    java.util.Optional<? extends Audience> p = ss.player(sender.uniqueId());
+                    Optional<? extends Audience> p = ss.player(sender.uniqueId());
                     if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
                         ((PlayerAudience) p.get()).worldName().ifPresent(b::world);
                     }
@@ -704,7 +706,7 @@ public final class SimpleCommandService implements CommandService {
         @Override public @NotNull List<String> path() { return delegate.path(); }
         @Override public @NotNull List<String> args() { return delegate.args(); }
         @Override public @NotNull String rawArgs() { return delegate.rawArgs(); }
-        @Override public @NotNull java.util.Map<String, Object> parsed() { return delegate.parsed(); }
+        @Override public @NotNull Map<String, Object> parsed() { return delegate.parsed(); }
     }
 
     private static final class ParseArgsResult {

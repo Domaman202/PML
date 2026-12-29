@@ -38,15 +38,8 @@ final class FoliaDisplayService implements DisplayService {
     }
 
     private static boolean detectAdventureBossBar() {
-        try {
-            Class<?> adv = Class.forName("net.kyori.adventure.bossbar.BossBar");
-            // Paper/Folia Player#showBossBar/hideBossBar
-            Player.class.getMethod("showBossBar", adv);
-            Player.class.getMethod("hideBossBar", adv);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        // Folia/Paper 26.1.x provides Adventure BossBar API on Player.
+        return net.kyori.adventure.bossbar.BossBar.class != null;
     }
 
     @Override

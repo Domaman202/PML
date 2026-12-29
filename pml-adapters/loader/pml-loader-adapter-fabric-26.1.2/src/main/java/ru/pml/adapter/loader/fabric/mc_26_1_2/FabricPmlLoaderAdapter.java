@@ -341,8 +341,7 @@ public final class FabricPmlLoaderAdapter {
         try {
             ClassLoader cl = FabricPmlLoaderAdapter.class.getClassLoader();
             if (cl.getResource("pml-builtin.mixins.json") == null) return;
-            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
-            mixins.getMethod("addConfiguration", String.class).invoke(null, "pml-builtin.mixins.json");
+            org.spongepowered.asm.mixin.Mixins.addConfiguration("pml-builtin.mixins.json");
             log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
         } catch (Throwable t) {
             // mixin not present or too late - ignore

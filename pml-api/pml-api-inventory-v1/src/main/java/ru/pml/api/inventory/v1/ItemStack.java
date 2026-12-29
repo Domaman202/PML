@@ -13,87 +13,93 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Переносимое представление предмета (v2).
+ * Универсальное переносимое представление предмета для кросс-версийных модов.
+ *
+ * <p>Содержит только поля, которые можно поддержать во всех целевых версиях (1.7.10/1.12.2/1.16.4+)
+ * best-effort через адаптеры платформы.</p>
  */
 @Stable
 public final class ItemStack {
-    private final String itemId;
-    private final int amount;
+    private final String id;
+    private final int count;
     private final Text name;
     private final List<Text> lore;
     private final Map<String, Integer> enchants;
-    private final Map<String, String> components;
-    private final boolean glint;
-    private final Integer customModelData;
+    private final Integer damage;
+    private final Integer legacyData;
+    private final boolean unbreakable;
 
     private ItemStack(Builder b) {
-        this.itemId = b.itemId;
-        this.amount = b.amount;
+        this.id = b.id;
+        this.count = b.count;
         this.name = b.name;
         this.lore = Collections.unmodifiableList(new ArrayList<Text>(b.lore));
         this.enchants = Collections.unmodifiableMap(new LinkedHashMap<String, Integer>(b.enchants));
-        this.components = Collections.unmodifiableMap(new LinkedHashMap<String, String>(b.components));
-        this.glint = b.glint;
-        this.customModelData = b.customModelData;
+        this.damage = b.damage;
+        this.legacyData = b.legacyData;
+        this.unbreakable = b.unbreakable;
     }
 
-    public static @NotNull Builder builder(@NotNull String itemId) { return new Builder(itemId); }
+    public static @NotNull Builder builder(@NotNull String id) { return new Builder(id); }
+    public static @NotNull ItemStack of(@NotNull String id) { return builder(id).build(); }
+    public static @NotNull ItemStack of(@NotNull String id, int count) { return builder(id).count(count).build(); }
+    public static @NotNull ItemStack of(@NotNull String id, int count, int legacyData) {
+        return builder(id).count(count).legacyData(Integer.valueOf(legacyData)).build();
+    }
 
-    public static @NotNull ItemStack of(@NotNull String itemId) { return builder(itemId).build(); }
-    public static @NotNull ItemStack of(@NotNull String itemId, int amount) { return builder(itemId).amount(amount).build(); }
-
-    public @NotNull String itemId() { return itemId; }
-    /** Количество (>=1). Для значений больше max-stack используйте {@link #split(int)}. */
-    public int amount() { return amount; }
-    public int count() { return amount; }
+    /** Namespaced item id (например minecraft:stone). */
+    public @NotNull String id() { return id; }
+    /** Количество (>=1). */
+    public int count() { return count; }
     public @Nullable Text name() { return name; }
     public @NotNull List<Text> lore() { return lore; }
     /** Чары/энчанты: id -> уровень. */
     public @NotNull Map<String, Integer> enchants() { return enchants; }
-    /** Компоненты/NBT-подобные данные (строковое переносимое представление). */
-    public @NotNull Map<String, String> components() { return components; }
-    public boolean glint() { return glint; }
-    public @Nullable Integer customModelData() { return customModelData; }
+    /** Повреждение/прочность (durability damage), если применимо. */
+    public @Nullable Integer damage() { return damage; }
+    /** Legacy metadata/data value (1.7.10/1.12.2 варианты предметов), если применимо. */
+    public @Nullable Integer legacyData() { return legacyData; }
+    public boolean unbreakable() { return unbreakable; }
 
     public @NotNull Builder toBuilder() {
-        Builder b = builder(itemId).amount(amount).name(name).lore(lore).glint(glint);
+        Builder b = builder(id).count(count).name(name).lore(lore).damage(damage).legacyData(legacyData).unbreakable(unbreakable);
         b.enchants.putAll(enchants);
-        b.components.putAll(components);
-        b.customModelData = customModelData;
         return b;
     }
 
-    public @NotNull ItemStack withAmount(int amount) { return toBuilder().amount(amount).build(); }
+    public @NotNull ItemStack withCount(int count) { return toBuilder().count(count).build(); }
+    public @NotNull ItemStack withDamage(@Nullable Integer damage) { return toBuilder().damage(damage).build(); }
+    public @NotNull ItemStack withLegacyData(@Nullable Integer legacyData) { return toBuilder().legacyData(legacyData).build(); }
 
     /**
-     * Делит стак на части по maxStackSize (стандартное поведение > max-stack).
+     * Делит стак на части по maxStackSize.
      * @param maxStackSize максимальный размер стака (<=0 трактуется как 64)
      */
     public @NotNull List<ItemStack> split(int maxStackSize) {
         int max = maxStackSize <= 0 ? 64 : maxStackSize;
         List<ItemStack> out = new ArrayList<ItemStack>();
-        int left = Math.max(1, amount);
+        int left = Math.max(1, count);
         while (left > 0) {
             int take = Math.min(max, left);
-            out.add(withAmount(take));
+            out.add(withCount(take));
             left -= take;
         }
         return out;
     }
 
     public static final class Builder {
-        private String itemId;
-        private int amount = 1;
+        private String id;
+        private int count = 1;
         private Text name;
         private final List<Text> lore = new ArrayList<Text>();
         private final Map<String, Integer> enchants = new LinkedHashMap<String, Integer>();
-        private final Map<String, String> components = new LinkedHashMap<String, String>();
-        private boolean glint;
-        private Integer customModelData;
+        private Integer damage;
+        private Integer legacyData;
+        private boolean unbreakable;
 
-        private Builder(String itemId) { this.itemId = Objects.requireNonNull(itemId, "itemId"); }
-        public @NotNull Builder itemId(@NotNull String itemId) { this.itemId = Objects.requireNonNull(itemId, "itemId"); return this; }
-        public @NotNull Builder amount(int amount) { this.amount = Math.max(1, amount); return this; }
+        private Builder(String id) { this.id = Objects.requireNonNull(id, "id"); }
+        public @NotNull Builder id(@NotNull String id) { this.id = Objects.requireNonNull(id, "id"); return this; }
+        public @NotNull Builder count(int count) { this.count = Math.max(1, count); return this; }
         public @NotNull Builder name(@Nullable Text name) { this.name = name; return this; }
         public @NotNull Builder lore(@NotNull List<? extends Text> lore) { this.lore.clear(); if (lore != null) this.lore.addAll(lore); return this; }
         public @NotNull Builder addLore(@NotNull Text line) { this.lore.add(Objects.requireNonNull(line, "line")); return this; }
@@ -108,20 +114,9 @@ public final class ItemStack {
             }
             return this;
         }
-        /** Компонент/NBT-подобное поле (строковое переносимое значение). */
-        public @NotNull Builder component(@NotNull String key, @NotNull String value) {
-            if (key != null && !key.trim().isEmpty() && value != null) components.put(key.trim(), value);
-            return this;
-        }
-        public @NotNull Builder components(@NotNull Map<String, String> components) {
-            this.components.clear();
-            if (components != null) {
-                for (Map.Entry<String, String> e : components.entrySet()) component(e.getKey(), e.getValue());
-            }
-            return this;
-        }
-        public @NotNull Builder glint(boolean glint) { this.glint = glint; return this; }
-        public @NotNull Builder customModelData(@Nullable Integer customModelData) { this.customModelData = customModelData; return this; }
+        public @NotNull Builder damage(@Nullable Integer damage) { this.damage = damage; return this; }
+        public @NotNull Builder legacyData(@Nullable Integer legacyData) { this.legacyData = legacyData; return this; }
+        public @NotNull Builder unbreakable(boolean unbreakable) { this.unbreakable = unbreakable; return this; }
         public @NotNull ItemStack build() { return new ItemStack(this); }
     }
 }

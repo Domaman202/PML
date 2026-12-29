@@ -9,6 +9,17 @@ import java.util.Optional;
 
 /**
  * Cross-platform networking abstraction (identifier-based channels).
+ *
+ * <p>Контракт потока/жизненного цикла:
+ * <ul>
+ *   <li>Обработчики вызываются адаптером после получения payload. На server-side обработчики должны вызываться
+ *   в безопасном контексте платформы (для Folia — scheduler игрока/региона; для Fabric — server thread).</li>
+ *   <li>Handshake (канал {@code pml:handshake}) используется для обмена {@link NetworkCapabilities}.
+ *   Peer/server capabilities становятся доступны только после успешного handshake.</li>
+ *   <li>При disconnect/переподключении capabilities считаются устаревшими и должны очищаться/обновляться
+ *   следующим handshake (адаптер отвечает за очистку stale state).</li>
+ *   <li>send* методы могут маршалиться адаптером на нужный поток; не рассчитывайте на синхронную доставку.</li>
+ * </ul></p>
  */
 @Stable
 public interface NetworkService {

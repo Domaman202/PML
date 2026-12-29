@@ -46,7 +46,9 @@ public final class Menu {
     public @NotNull MenuRules rules() { return rules; }
     /** Глобальный обработчик кликов (вызывается для кликов по меню). */
     public @Nullable Consumer<MenuClick> globalClick() { return globalClick; }
+    /** Вызывается после фактического открытия меню (источник истины открытия). */
     public @Nullable Consumer<MenuHandle> onOpen() { return onOpen; }
+    /** Вызывается при закрытии меню (игроком или программно), один раз на сессию. */
     public @Nullable Consumer<PlayerAudience> onClose() { return onClose; }
     /** Заполнитель readonly-слотов (опционально). */
     public @Nullable MenuItem filler() { return filler; }
@@ -90,7 +92,9 @@ public final class Menu {
             return this;
         }
 
+        /** Callback фактического открытия меню (может быть вызван асинхронно относительно openMenu()). */
         public @NotNull Builder onOpen(@Nullable Consumer<MenuHandle> onOpen) { this.onOpen = onOpen; return this; }
+        /** Callback закрытия меню (один раз; источник истины закрытия). */
         public @NotNull Builder onClose(@Nullable Consumer<PlayerAudience> onClose) { this.onClose = onClose; return this; }
         /** Установить readonly filler для пустых слотов. */
         public @NotNull Builder filler(@Nullable MenuItem filler) { this.filler = filler; return this; }

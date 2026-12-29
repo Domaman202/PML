@@ -59,7 +59,7 @@ final class FabricInventoryService implements InventoryService {
         @Override
         public boolean add(@NotNull ru.pml.api.inventory.v1.ItemStack stack) {
             if (stack == null) return false;
-            int remaining = Math.max(1, stack.amount());
+            int remaining = Math.max(1, stack.count());
             boolean anyInserted = false;
             while (remaining > 0) {
                 int chunk = Math.min(remaining, maxStackSize(stack));
@@ -85,7 +85,7 @@ final class FabricInventoryService implements InventoryService {
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack) {
-        return toMc(stack, stack == null ? 1 : stack.amount(), null);
+        return toMc(stack, stack == null ? 1 : stack.count(), null);
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
@@ -93,14 +93,14 @@ final class FabricInventoryService implements InventoryService {
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
-        return toMc(stack, stack == null ? 1 : stack.amount(), registryAccess);
+        return toMc(stack, stack == null ? 1 : stack.count(), registryAccess);
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
-            Identifier id = Identifier.parse(stack.itemId());
+            Identifier id = Identifier.parse(stack.id());
             out = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             out = new ItemStack(Items.PAPER);
@@ -117,21 +117,7 @@ final class FabricInventoryService implements InventoryService {
                 out.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lines));
             }
         } catch (Throwable ignored) {}
-        // v2: glint
-        try {
-            if (stack.glint()) out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
-        } catch (Throwable ignored) {}
-        // v2: custom model data (best-effort for current MC components API)
-        try {
-            if (stack.customModelData() != null) {
-                // 1.21+ CustomModelData may differ by mapping; keep safe no-op if unavailable.
-                out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                        new net.minecraft.world.item.component.CustomModelData(Collections.singletonList(Float.valueOf(stack.customModelData().floatValue())),
-                                Collections.<Boolean>emptyList(),
-                                Collections.<String>emptyList(),
-                                Collections.<Integer>emptyList()));
-            }
-        } catch (Throwable ignored) {}
+
         // v2: enchants -> нативный компонент ENCHANTMENTS через registryAccess (MC 26.1.2 data-driven).
         try {
             if (!stack.enchants().isEmpty()) {
@@ -158,59 +144,23 @@ final class FabricInventoryService implements InventoryService {
                         }
                     } catch (Throwable ignoredRegistry) {}
                 }
-                if (!applied && !stack.glint()) {
-                    out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+                if (!applied) {
+                    // no visible fallback in universal subset
                 }
             }
         } catch (Throwable ignored) {}
         try {
-            for (Map.Entry<String, String> e : stack.components().entrySet()) {
-                if (e.getKey() == null || e.getValue() == null) continue;
-                String key = e.getKey().trim().toLowerCase(Locale.ROOT);
-                String val = e.getValue().trim();
-                try {
-                    if ("minecraft:damage".equals(key) || "damage".equals(key)) {
-                        out.set(net.minecraft.core.component.DataComponents.DAMAGE, Integer.valueOf(Integer.parseInt(val)));
-                    } else if ("minecraft:max_stack_size".equals(key) || "max_stack_size".equals(key)) {
-                        out.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, Integer.valueOf(Math.max(1, Integer.parseInt(val))));
-                    } else if ("minecraft:unbreakable".equals(key) || "unbreakable".equals(key)) {
-                        if ("true".equalsIgnoreCase(val) || "1".equals(val)) out.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
-                    } else if ("minecraft:item_name".equals(key) || "item_name".equals(key)) {
-                        out.set(net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.literal(val));
-                    } else if ("minecraft:rarity".equals(key) || "rarity".equals(key)) {
-                        for (net.minecraft.world.item.Rarity r : net.minecraft.world.item.Rarity.values()) {
-                            if (r.name().equalsIgnoreCase(val)) { out.set(net.minecraft.core.component.DataComponents.RARITY, r); break; }
-                        }
-                    } else if ("minecraft:enchantment_glint_override".equals(key) || "enchantment_glint_override".equals(key) || "glint".equals(key)) {
-                        out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.valueOf("true".equalsIgnoreCase(val) || "1".equals(val)));
-                    } else if ("minecraft:custom_model_data".equals(key) || "custom_model_data".equals(key)) {
-                        out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                                new net.minecraft.world.item.component.CustomModelData(Collections.singletonList(Float.valueOf(Float.parseFloat(val))),
-                                        Collections.<Boolean>emptyList(),
-                                        Collections.<String>emptyList(),
-                                        Collections.<Integer>emptyList()));
-                    }
-                } catch (Throwable ignoredOne) {}
-            }
+            if (stack.damage() != null) out.set(net.minecraft.core.component.DataComponents.DAMAGE, Integer.valueOf(Math.max(0, stack.damage().intValue())));
         } catch (Throwable ignored) {}
         try {
-            if (!stack.enchants().isEmpty() || !stack.components().isEmpty()) {
-                net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-                net.minecraft.nbt.CompoundTag ench = new net.minecraft.nbt.CompoundTag();
-                for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
-                    if (e.getKey() == null) continue;
-                    ench.putInt(e.getKey(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
-                }
-                if (!ench.isEmpty()) tag.put("pml_enchants", ench);
-                net.minecraft.nbt.CompoundTag comps = new net.minecraft.nbt.CompoundTag();
-                for (Map.Entry<String, String> e : stack.components().entrySet()) {
-                    if (e.getKey() == null || e.getValue() == null) continue;
-                    comps.putString(e.getKey(), e.getValue());
-                }
-                if (!comps.isEmpty()) tag.put("pml_components", comps);
-                if (!tag.isEmpty()) {
-                    out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
-                }
+            if (stack.unbreakable()) out.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        } catch (Throwable ignored) {}
+        try {
+            // Modern MC has no legacy meta field; keep round-trip as internal custom data.
+            if (stack.legacyData() != null) {
+                net.minecraft.nbt.CompoundTag tag = out.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null ? new net.minecraft.nbt.CompoundTag() : out.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+                tag.putInt("pml_legacy_data", stack.legacyData().intValue());
+                out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
             }
         } catch (Throwable ignored) {}
         return out;
@@ -221,7 +171,7 @@ final class FabricInventoryService implements InventoryService {
         try {
             id = String.valueOf(BuiltInRegistries.ITEM.getKey(it.getItem()));
         } catch (Throwable ignored) {}
-        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).amount(Math.max(1, it.getCount()));
+        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).count(Math.max(1, it.getCount()));
         try {
             net.minecraft.network.chat.Component name = it.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
             if (name != null) b.name(FabricTexts.fromMinecraft(name));
@@ -236,17 +186,7 @@ final class FabricInventoryService implements InventoryService {
                 b.lore(lines);
             }
         } catch (Throwable ignored) {}
-        try {
-            Boolean glint = it.get(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
-            if (glint != null) b.glint(glint.booleanValue());
-        } catch (Throwable ignored) {}
-        try {
-            net.minecraft.world.item.component.CustomModelData cmd = it.get(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA);
-            if (cmd != null && cmd.floats() != null && !cmd.floats().isEmpty()) {
-                Float f = cmd.floats().get(0);
-                if (f != null) b.customModelData(Integer.valueOf(Math.round(f.floatValue())));
-            }
-        } catch (Throwable ignored) {}
+
         try {
             net.minecraft.world.item.enchantment.ItemEnchantments ench = it.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
             if (ench == null) ench = it.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
@@ -277,43 +217,25 @@ final class FabricInventoryService implements InventoryService {
                         }
                     }
                 }
-                if (tag.contains("pml_components")) {
-                    net.minecraft.nbt.CompoundTag comps = tag.getCompound("pml_components").orElse(null);
-                    if (comps != null) {
-                        for (String k : comps.keySet()) {
-                            try { String v = comps.getString(k).orElse(null); if (v != null) b.component(k, v); } catch (Throwable ignored2) {}
-                        }
-                    }
+                if (tag.contains("pml_legacy_data")) {
+                    try { b.legacyData(Integer.valueOf(tag.getInt("pml_legacy_data").orElse(0))); } catch (Throwable ignored2) {}
                 }
             }
         } catch (Throwable ignored) {}
-        // best-effort common components
         try {
             Integer damage = it.get(net.minecraft.core.component.DataComponents.DAMAGE);
-            if (damage != null) b.component("minecraft:damage", String.valueOf(damage));
-        } catch (Throwable ignored) {}
-        try {
-            Integer mss = it.get(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE);
-            if (mss != null) b.component("minecraft:max_stack_size", String.valueOf(mss));
+            if (damage != null) b.damage(damage);
         } catch (Throwable ignored) {}
         try {
             Object unbreakable = it.get(net.minecraft.core.component.DataComponents.UNBREAKABLE);
-            if (unbreakable != null) b.component("minecraft:unbreakable", "true");
-        } catch (Throwable ignored) {}
-        try {
-            net.minecraft.network.chat.Component itemName = it.get(net.minecraft.core.component.DataComponents.ITEM_NAME);
-            if (itemName != null) b.component("minecraft:item_name", itemName.getString());
-        } catch (Throwable ignored) {}
-        try {
-            net.minecraft.world.item.Rarity rarity = it.get(net.minecraft.core.component.DataComponents.RARITY);
-            if (rarity != null) b.component("minecraft:rarity", rarity.name().toLowerCase(Locale.ROOT));
+            if (unbreakable != null) b.unbreakable(true);
         } catch (Throwable ignored) {}
         return b.build();
     }
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
-            Identifier id = Identifier.parse(stack.itemId());
+            Identifier id = Identifier.parse(stack.id());
             ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
             int m = probe.getMaxStackSize();
             return m > 0 ? m : 64;

@@ -303,11 +303,9 @@ public final class ExampleMod implements UniversalMod {
                         final int amount = Math.max(1, c.get(AMOUNT_ARG, 1));
                         Runnable apply = () -> {
                             ItemStack stack = ItemStack.builder(item)
-                                    .amount(amount)
+                                    .count(amount)
                                     .name(Text.literal(item).color(TextColor.AQUA))
                                     .addLore(Text.literal("Выдано через PML Inventory v2").color(TextColor.GRAY))
-                                    .component("pml.example.given_by", c.senderName())
-                                    .glint("minecraft:diamond".equalsIgnoreCase(item))
                                     .build();
                             boolean ok = ctx.optionalService(InventoryService.class)
                                     .map(inv -> inv.give(pa, stack))

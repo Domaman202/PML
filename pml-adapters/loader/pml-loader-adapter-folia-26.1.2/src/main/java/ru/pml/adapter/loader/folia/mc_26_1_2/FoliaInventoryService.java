@@ -56,7 +56,7 @@ final class FoliaInventoryService implements InventoryService {
         @Override
         public boolean add(@NotNull ru.pml.api.inventory.v1.ItemStack stack) {
             if (stack == null) return false;
-            int remaining = Math.max(1, stack.amount());
+            int remaining = Math.max(1, stack.count());
             boolean anyInserted = false;
             int max = maxStackSize(stack);
             while (remaining > 0) {
@@ -81,13 +81,13 @@ final class FoliaInventoryService implements InventoryService {
     }
 
     static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack) {
-        return toBukkit(stack, stack == null ? 1 : stack.amount());
+        return toBukkit(stack, stack == null ? 1 : stack.count());
     }
 
     static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
         if (stack == null) return null;
-        Material mat = Material.matchMaterial(stack.itemId());
-        if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.itemId());
+        Material mat = Material.matchMaterial(stack.id());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.id());
         if (mat == null) mat = Material.PAPER;
         ItemStack it = new ItemStack(mat, Math.max(1, Math.min(maxStackSize(stack), amount)));
         ItemMeta meta = it.getItemMeta();
@@ -107,14 +107,13 @@ final class FoliaInventoryService implements InventoryService {
                     meta.setLore(lore);
                 }
             }
-            // v2: glint
+
             try {
-                if (stack.glint()) meta.setEnchantmentGlintOverride(Boolean.TRUE);
+                if (stack.damage() != null && meta instanceof org.bukkit.inventory.meta.Damageable) {
+                    ((org.bukkit.inventory.meta.Damageable) meta).setDamage(Math.max(0, stack.damage().intValue()));
+                }
             } catch (Throwable ignored) {}
-            // v2: custom model data
-            try {
-                if (stack.customModelData() != null) meta.setCustomModelData(Integer.valueOf(stack.customModelData().intValue()));
-            } catch (Throwable ignored) {}
+            try { meta.setUnbreakable(stack.unbreakable()); } catch (Throwable ignored) {}
             // v2: enchants (best-effort by NamespacedKey)
             try {
                 for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
@@ -125,17 +124,13 @@ final class FoliaInventoryService implements InventoryService {
             } catch (Throwable ignored) {}
             it.setItemMeta(meta);
         }
-        // v2: components fallback - если есть кастомные компоненты, сохраняем как PDC строки (best-effort).
+        // legacyData round-trip (internal; no public components API)
         try {
-            if (!stack.components().isEmpty()) {
+            if (stack.legacyData() != null) {
                 ItemMeta m2 = it.getItemMeta();
                 if (m2 != null) {
-                    org.bukkit.persistence.PersistentDataContainer pdc = m2.getPersistentDataContainer();
-                    for (Map.Entry<String, String> e : stack.components().entrySet()) {
-                        if (e.getKey() == null || e.getValue() == null) continue;
-                        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(e.getKey().contains(":") ? e.getKey() : ("pml:" + e.getKey().toLowerCase(Locale.ROOT).replace(' ', '_')));
-                        if (key != null) pdc.set(key, org.bukkit.persistence.PersistentDataType.STRING, e.getValue());
-                    }
+                    org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString("pml:legacy_data");
+                    if (key != null) m2.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.INTEGER, Integer.valueOf(stack.legacyData().intValue()));
                     it.setItemMeta(m2);
                 }
             }
@@ -148,7 +143,7 @@ final class FoliaInventoryService implements InventoryService {
         try {
             if (it.getType().getKey() != null) id = it.getType().getKey().toString();
         } catch (Throwable ignored) {}
-        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).amount(Math.max(1, it.getAmount()));
+        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).count(Math.max(1, it.getAmount()));
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
             try {
@@ -173,13 +168,8 @@ final class FoliaInventoryService implements InventoryService {
                     }
                 }
             } catch (Throwable ignored) {}
-            try {
-                if (meta.hasCustomModelData()) b.customModelData(Integer.valueOf(meta.getCustomModelData()));
-            } catch (Throwable ignored) {}
-            try {
-                Boolean glint = meta.getEnchantmentGlintOverride();
-                if (glint != null) b.glint(glint.booleanValue());
-            } catch (Throwable ignored) {}
+
+            try { if (meta.isUnbreakable()) b.unbreakable(true); } catch (Throwable ignored) {}
             try {
                 for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> e : meta.getEnchants().entrySet()) {
                     if (e.getKey() == null) continue;
@@ -188,21 +178,21 @@ final class FoliaInventoryService implements InventoryService {
                 }
             } catch (Throwable ignored) {}
             try {
-                org.bukkit.persistence.PersistentDataContainer pdc = meta.getPersistentDataContainer();
-                for (org.bukkit.NamespacedKey k : pdc.getKeys()) {
-                    if (k == null) continue;
-                    try {
-                        String v = pdc.get(k, org.bukkit.persistence.PersistentDataType.STRING);
-                        if (v != null) b.component(k.toString(), v);
-                    } catch (Throwable ignoredOne) {}
+                org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString("pml:legacy_data");
+                if (key != null) {
+                    Integer v = meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.INTEGER);
+                    if (v != null) b.legacyData(v);
+                    else {
+                        String sv = meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.STRING);
+                        if (sv != null) b.legacyData(Integer.valueOf(sv.trim()));
+                    }
                 }
             } catch (Throwable ignored) {}
         }
-        // common meta components
         try {
             if (it.getType() != null && it.getType().getMaxDurability() > 0 && meta instanceof org.bukkit.inventory.meta.Damageable) {
                 int damage = ((org.bukkit.inventory.meta.Damageable) meta).getDamage();
-                if (damage > 0) b.component("minecraft:damage", String.valueOf(damage));
+                if (damage > 0) b.damage(Integer.valueOf(damage));
             }
         } catch (Throwable ignored) {}
         return b.build();
@@ -210,8 +200,8 @@ final class FoliaInventoryService implements InventoryService {
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
-            Material mat = Material.matchMaterial(stack == null ? "stone" : stack.itemId());
-            if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.itemId()));
+            Material mat = Material.matchMaterial(stack == null ? "stone" : stack.id());
+            if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.id()));
             if (mat != null) return Math.max(1, mat.getMaxStackSize());
         } catch (Throwable ignored) {}
         return 64;

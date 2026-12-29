@@ -178,13 +178,13 @@ final class FabricMenuService implements MenuService {
     private static ItemStack toStack(MenuItem item) {
         ItemStack stack;
         try {
-            Identifier id = Identifier.parse(item.itemId());
+            Identifier id = Identifier.parse(item.id());
             stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             stack = new ItemStack(Items.PAPER);
         }
         if (stack.isEmpty()) stack = new ItemStack(Items.PAPER);
-        stack.setCount(Math.max(1, Math.min(64, item.amount())));
+        stack.setCount(Math.max(1, Math.min(64, item.count())));
         try {
             stack.set(DataComponents.CUSTOM_NAME, FabricTexts.toMinecraft(item.name()));
         } catch (Throwable ignored) {}

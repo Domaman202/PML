@@ -17,36 +17,36 @@ import java.util.function.Consumer;
 @Stable
 public final class MenuItem {
     private final int slot;
-    private final String itemId;
+    private final String id;
     private final Text name;
     private final List<Text> lore;
-    private final int amount;
+    private final int count;
     private final Consumer<MenuClick> onClick;
 
     private MenuItem(Builder b) {
         this.slot = b.slot;
-        this.itemId = b.itemId;
+        this.id = b.id;
         this.name = b.name == null ? Text.empty() : b.name;
         this.lore = Collections.unmodifiableList(new ArrayList<Text>(b.lore));
-        this.amount = b.amount;
+        this.count = b.count;
         this.onClick = b.onClick;
     }
 
     public static @NotNull Builder builder(int slot) { return new Builder(slot); }
 
     public int slot() { return slot; }
-    public @NotNull String itemId() { return itemId; }
+    public @NotNull String id() { return id; }
     public @NotNull Text name() { return name; }
     public @NotNull List<Text> lore() { return lore; }
-    public int amount() { return amount; }
+    public int count() { return count; }
     public @Nullable Consumer<MenuClick> onClick() { return onClick; }
 
     public static final class Builder {
         private final int slot;
-        private String itemId = "minecraft:stone";
+        private String id = "minecraft:stone";
         private Text name = Text.empty();
         private final List<Text> lore = new ArrayList<Text>();
-        private int amount = 1;
+        private int count = 1;
         private Consumer<MenuClick> onClick;
 
         private Builder(int slot) {
@@ -55,7 +55,11 @@ public final class MenuItem {
         }
 
         public @NotNull Builder item(@NotNull String itemId) {
-            this.itemId = Objects.requireNonNull(itemId, "itemId");
+            this.id = Objects.requireNonNull(itemId, "itemId");
+            return this;
+        }
+        public @NotNull Builder id(@NotNull String id) {
+            this.id = Objects.requireNonNull(id, "id");
             return this;
         }
 
@@ -75,8 +79,8 @@ public final class MenuItem {
             return this;
         }
 
-        public @NotNull Builder amount(int amount) {
-            this.amount = Math.max(1, amount);
+        public @NotNull Builder count(int count) {
+            this.count = Math.max(1, count);
             return this;
         }
 

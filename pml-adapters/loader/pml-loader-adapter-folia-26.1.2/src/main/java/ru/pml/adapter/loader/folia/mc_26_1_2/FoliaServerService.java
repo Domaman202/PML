@@ -1,11 +1,14 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.server.v1.Position;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
 import ru.pml.core.server.v1.AbstractServerService;
@@ -13,6 +16,7 @@ import ru.pml.core.server.v1.AbstractServerService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 final class FoliaServerService extends AbstractServerService {
@@ -55,9 +59,9 @@ final class FoliaServerService extends AbstractServerService {
             public void sendTitle(@NotNull Text title, @NotNull Text subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
                 try {
                     net.kyori.adventure.title.Title.Times times = net.kyori.adventure.title.Title.Times.times(
-                            java.time.Duration.ofMillis(Math.max(0, fadeInTicks) * 50L),
-                            java.time.Duration.ofMillis(Math.max(0, stayTicks) * 50L),
-                            java.time.Duration.ofMillis(Math.max(0, fadeOutTicks) * 50L));
+                            Duration.ofMillis(Math.max(0, fadeInTicks) * 50L),
+                            Duration.ofMillis(Math.max(0, stayTicks) * 50L),
+                            Duration.ofMillis(Math.max(0, fadeOutTicks) * 50L));
                     p.showTitle(net.kyori.adventure.title.Title.title(
                             FoliaTexts.toAdventure(title == null ? Text.empty() : title),
                             FoliaTexts.toAdventure(subtitle == null ? Text.empty() : subtitle),
@@ -87,29 +91,29 @@ final class FoliaServerService extends AbstractServerService {
             }
 
             @Override
-            public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+            public @NotNull Optional<Position> position() {
                 try {
-                    org.bukkit.Location l = p.getLocation();
-                    if (l == null || l.getWorld() == null) return java.util.Optional.empty();
-                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                    Location l = p.getLocation();
+                    if (l == null || l.getWorld() == null) return Optional.empty();
+                    return Optional.of(new Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
                 } catch (Throwable t) {
-                    return java.util.Optional.empty();
+                    return Optional.empty();
                 }
             }
 
             @Override
-            public @NotNull java.util.Optional<String> worldName() {
-                try { return java.util.Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
-                catch (Throwable t) { return java.util.Optional.empty(); }
+            public @NotNull Optional<String> worldName() {
+                try { return Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+                catch (Throwable t) { return Optional.empty(); }
             }
 
             @Override
             public boolean teleport(@NotNull ru.pml.api.server.v1.Position position) {
                 try {
                     if (position == null) return false;
-                    org.bukkit.World w = Bukkit.getWorld(position.world());
+                    World w = Bukkit.getWorld(position.world());
                     if (w == null) return false;
-                    org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+                    Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
                     // Folia-safe teleport
                     try {
                         p.teleportAsync(loc);

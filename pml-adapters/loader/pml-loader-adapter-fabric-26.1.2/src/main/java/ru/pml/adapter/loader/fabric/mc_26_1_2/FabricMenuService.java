@@ -6,6 +6,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -128,16 +130,16 @@ final class FabricMenuService implements MenuService {
             }
             @Override public boolean isOperator() {
                 try {
-                    net.minecraft.server.MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
                     if (srv == null) return false;
-                    return srv.getPlayerList().isOp(new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name()));
+                    return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
                 } catch (Throwable t) { return false; }
             }
             @Override public void setOperator(boolean value) {
                 try {
-                    net.minecraft.server.MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
                     if (srv == null) return;
-                    net.minecraft.server.players.NameAndId id = new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name());
+                    net.minecraft.server.players.NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
                     if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
                     srv.getPlayerList().sendPlayerPermissionLevel(p);
                 } catch (Throwable ignored) { }

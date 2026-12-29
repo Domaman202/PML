@@ -9,6 +9,15 @@ import ru.pml.api.display.v1.BossBar;
 import ru.pml.api.display.v1.BossBarColor;
 import ru.pml.api.display.v1.BossBarStyle;
 import ru.pml.api.display.v1.DisplayService;
+import ru.pml.api.display.v1.LiveTabList;
+import ru.pml.api.lifecycle.v1.ConfigEvents;
+import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.lifecycle.v1.ModScope;
+import ru.pml.api.scheduler.v1.ScheduledTask;
+import ru.pml.api.scheduler.v1.Scheduler;
+import ru.pml.api.config.v1.ConfigFactory;
+import java.util.Optional;
+import java.util.UUID;
 import ru.pml.api.display.v1.Sidebar;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
@@ -23,6 +32,10 @@ import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
 import ru.pml.api.text.v1.TextColor;
+import ru.pml.api.gui.v1.Menu;
+import ru.pml.api.gui.v1.MenuItem;
+import ru.pml.api.gui.v1.MenuService;
+import ru.pml.api.world.v1.WorldService;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.loader.api.UniversalMod;
@@ -34,15 +47,15 @@ public final class ExampleMod implements UniversalMod {
 
     private final CommandCooldowns helloCooldowns = new CommandCooldowns();
     private volatile BossBar helloBossBar;
-    private volatile ru.pml.api.scheduler.v1.ScheduledTask helloBossBarTask;
+    private volatile ScheduledTask helloBossBarTask;
     private final java.util.concurrent.atomic.AtomicInteger helloBossBarTick = new java.util.concurrent.atomic.AtomicInteger();
     private volatile String helloGreeting = "Hello from PML";
     private volatile String opPassword = "";
-    private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.display.v1.LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.display.v1.LiveTabList>();
-    private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask>();
+    private final java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList>();
+    private final java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask>();
 
     private volatile PlatformContext ctx;
-    private volatile ru.pml.api.lifecycle.v1.ModScope runtimeScope;
+    private volatile ModScope runtimeScope;
 
     /**
      * Создаёт пример мода.
@@ -168,7 +181,7 @@ public final class ExampleMod implements UniversalMod {
                     .description("Open example PML GUI")
                     .permission("pml.example.hello")
                     .executes(c -> {
-                        ctx.optionalService(ru.pml.api.world.v1.WorldService.class).ifPresent(ws -> {
+                        ctx.optionalService(WorldService.class).ifPresent(ws -> {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
                                     .append(Text.literal("worlds=" + ws.worlds()).color(TextColor.GRAY)));
                             ws.defaultWorld().ifPresent(dw -> ws.spawn(dw).ifPresent(spawn ->
@@ -179,11 +192,11 @@ public final class ExampleMod implements UniversalMod {
                             server.player(c.sender().name()).ifPresent(p -> {
                                 if (!(p instanceof PlayerAudience)) return;
                                 PlayerAudience pa = (PlayerAudience) p;
-                                ctx.optionalService(ru.pml.api.gui.v1.MenuService.class).ifPresent(menus -> {
-                                    ru.pml.api.gui.v1.Menu menu = ru.pml.api.gui.v1.Menu.builder()
+                                ctx.optionalService(MenuService.class).ifPresent(menus -> {
+                                    Menu menu = Menu.builder()
                                             .title(Text.literal("PML Example").color(TextColor.AQUA).bold())
                                             .rows(3)
-                                            .item(ru.pml.api.gui.v1.MenuItem.builder(11)
+                                            .item(MenuItem.builder(11)
                                                     .item("minecraft:diamond")
                                                     .name(Text.literal("Hello").color(TextColor.GREEN))
                                                     .addLore(Text.literal("Click me").color(TextColor.GRAY))
@@ -197,7 +210,7 @@ public final class ExampleMod implements UniversalMod {
                                                         click.close();
                                                     })
                                                     .build())
-                                            .item(ru.pml.api.gui.v1.MenuItem.builder(15)
+                                            .item(MenuItem.builder(15)
                                                     .item("minecraft:compass")
                                                     .name(Text.literal("My position").color(TextColor.YELLOW))
                                                     .addLore(Text.literal("Shows your position").color(TextColor.GRAY))
@@ -247,12 +260,12 @@ public final class ExampleMod implements UniversalMod {
                                     .append(Text.literal("Wrong password").color(TextColor.WHITE)));
                             return;
                         }
-                        java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+                        Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
                         if (!serverOpt.isPresent()) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Server service unavailable").color(TextColor.GRAY)));
                             return;
                         }
-                        java.util.Optional<ru.pml.api.server.v1.Audience> target = serverOpt.get().player(c.sender().name());
+                        Optional<ru.pml.api.server.v1.Audience> target = serverOpt.get().player(c.sender().name());
                         if (!target.isPresent() || !(target.get() instanceof PlayerAudience)) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Only a player can use this command").color(TextColor.GRAY)));
                             return;
@@ -274,7 +287,7 @@ public final class ExampleMod implements UniversalMod {
         if (runtimeScope != null) {
             try { runtimeScope.close(); } catch (Throwable ignored) {}
         }
-        final ru.pml.api.lifecycle.v1.ModScope scope = ru.pml.api.lifecycle.v1.ModScope.create(ctx);
+        final ModScope scope = ModScope.create(ctx);
         this.runtimeScope = scope;
 
         // Пример подписки: события жизненного цикла и игровые события.
@@ -285,9 +298,9 @@ public final class ExampleMod implements UniversalMod {
             Logger.of(event.context()).info("[ExampleMod] server started event received");
         });
         // Config demo: defaults + hot-reload watch
-        ctx.optionalService(ru.pml.api.config.v1.ConfigFactory.class).ifPresent(cf -> {
+        ctx.optionalService(ConfigFactory.class).ifPresent(cf -> {
             try {
-                ru.pml.api.config.v1.ConfigFactory.Config cfg = cf.config("example");
+                ConfigFactory.Config cfg = cf.config("example");
                 cfg.setIfAbsent("greeting", "Hello from PML");
                 cfg.setIfAbsent("op_password", "change-me");
                 cfg.save();
@@ -299,7 +312,7 @@ public final class ExampleMod implements UniversalMod {
                 log.warn("[ExampleMod] config demo failed: " + t);
             }
         });
-        scope.listen(ru.pml.api.lifecycle.v1.ConfigEvents.Reload.class, event -> {
+        scope.listen(ConfigEvents.Reload.class, event -> {
             Logger.of(ctx).info("[ExampleMod] config reloaded: " + event.name() + " keys=" + event.values().size());
             if ("example".equals(event.name())) {
                 String v = event.values().get("greeting");
@@ -309,21 +322,21 @@ public final class ExampleMod implements UniversalMod {
             }
         });
         scope.listen(PlayerEvents.Quit.class, event -> {
-            java.util.UUID id = event.playerId();
+            UUID id = event.playerId();
             if (id != null) {
-                ru.pml.api.scheduler.v1.ScheduledTask t = tabTasks.remove(id);
+                ScheduledTask t = tabTasks.remove(id);
                 if (t != null) t.cancel();
                 tabs.remove(id);
             }
         });
         scope.listen(PlayerEvents.Join.class, event -> {
             Logger.of(ctx).info("[ExampleMod] player joined: " + event.playerName() + " (" + event.playerId() + ")");
-            java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+            Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
             if (!serverOpt.isPresent()) return;
             ServerService server = serverOpt.get();
 
             Runnable showJoinUi = () -> {
-                java.util.Optional<ru.pml.api.server.v1.Audience> audienceOpt = server.player(event.playerId());
+                Optional<ru.pml.api.server.v1.Audience> audienceOpt = server.player(event.playerId());
                 if (!audienceOpt.isPresent() || !(audienceOpt.get() instanceof PlayerAudience)) return;
                 PlayerAudience pa = (PlayerAudience) audienceOpt.get();
                 pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
@@ -334,9 +347,9 @@ public final class ExampleMod implements UniversalMod {
 
             // Небольшая задержка: на join игрок может ещё не быть виден в ServerService/onlinePlayers(),
             // а клиент может быть не готов к title/tab/sidebar пакетам.
-            java.util.Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class);
+            java.util.Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(Scheduler.class);
             if (scheduler.isPresent()) {
-                ru.pml.api.scheduler.v1.Scheduler sch = scheduler.get();
+                Scheduler sch = scheduler.get();
                 Object nativePlayer = event.nativePlayer();
                 if (nativePlayer != null) {
                     sch.runForLater(nativePlayer, 40L, showJoinUi); // Folia-safe: entity/region owner
@@ -357,7 +370,7 @@ public final class ExampleMod implements UniversalMod {
                 helloBossBarTask.cancel();
                 helloBossBarTask = null;
             }
-            for (ru.pml.api.scheduler.v1.ScheduledTask t : tabTasks.values()) {
+            for (ScheduledTask t : tabTasks.values()) {
                 if (t != null) t.cancel();
             }
             tabTasks.clear();
@@ -370,7 +383,7 @@ public final class ExampleMod implements UniversalMod {
         this.ctx = ctx;
         Logger log = Logger.of(ctx);
         log.info("[ExampleMod] reload (soft) - re-registering runtime listeners/config");
-        ru.pml.api.lifecycle.v1.ModScope oldScope = this.runtimeScope;
+        ModScope oldScope = this.runtimeScope;
         if (oldScope != null) {
             try { oldScope.close(); } catch (Throwable ignored) {}
             this.runtimeScope = null;
@@ -380,7 +393,7 @@ public final class ExampleMod implements UniversalMod {
     }
 
     private void refreshOnlineUi(@NotNull PlatformContext ctx) {
-        java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+        Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
         if (!serverOpt.isPresent()) return;
         for (ru.pml.api.server.v1.Audience a : serverOpt.get().onlinePlayers()) {
             if (a instanceof PlayerAudience) {
@@ -392,7 +405,7 @@ public final class ExampleMod implements UniversalMod {
     private void showUiForPlayer(@NotNull PlatformContext ctx, @NotNull PlayerAudience pa, Object nativePlayer) {
         ctx.optionalService(DisplayService.class).ifPresent(display -> {
             try {
-                ru.pml.api.display.v1.LiveTabList tab = display.openTabList(pa,
+                LiveTabList tab = display.openTabList(pa,
                         Text.literal("PML Server").color(TextColor.AQUA).bold(),
                         Text.literal("example-mod loaded").color(TextColor.GRAY));
                 tabs.put(pa.uniqueId(), tab);
@@ -402,10 +415,10 @@ public final class ExampleMod implements UniversalMod {
                             .append(Text.literal("  x=" + (int) pos.x() + " y=" + (int) pos.y() + " z=" + (int) pos.z()).color(TextColor.DARK_GRAY))));
                 };
                 updateTab.run();
-                ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(schTab -> {
-                    ru.pml.api.scheduler.v1.ScheduledTask oldTask = tabTasks.remove(pa.uniqueId());
+                ctx.optionalService(Scheduler.class).ifPresent(schTab -> {
+                    ScheduledTask oldTask = tabTasks.remove(pa.uniqueId());
                     if (oldTask != null) oldTask.cancel();
-                    ru.pml.api.scheduler.v1.ScheduledTask task = (nativePlayer != null)
+                    ScheduledTask task = (nativePlayer != null)
                             ? schTab.runForRepeating(nativePlayer, 20L, 20L, updateTab)
                             : schTab.runGlobalRepeating(20L, 20L, updateTab);
                     tabTasks.put(pa.uniqueId(), task);
@@ -425,9 +438,9 @@ public final class ExampleMod implements UniversalMod {
                     helloBossBar = bar;
                 }
                 final BossBar animBar = bar;
-                ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(sch2 -> {
+                ctx.optionalService(Scheduler.class).ifPresent(sch2 -> {
                     if (helloBossBarTask != null) return;
-                    ru.pml.api.scheduler.v1.ScheduledTask bt = sch2.runGlobalRepeating(0L, 10L, () -> {
+                    ScheduledTask bt = sch2.runGlobalRepeating(0L, 10L, () -> {
                         int t = helloBossBarTick.getAndIncrement();
                         int cycle = t % 40;
                         float progress = cycle <= 20 ? (cycle / 20.0f) : ((40 - cycle) / 20.0f);
@@ -459,7 +472,7 @@ public final class ExampleMod implements UniversalMod {
 
     @Override
     public void onShutdown() {
-        ru.pml.api.lifecycle.v1.ModScope oldScope = this.runtimeScope;
+        ModScope oldScope = this.runtimeScope;
         if (oldScope != null) {
             try { oldScope.close(); } catch (Throwable ignored) {}
             this.runtimeScope = null;

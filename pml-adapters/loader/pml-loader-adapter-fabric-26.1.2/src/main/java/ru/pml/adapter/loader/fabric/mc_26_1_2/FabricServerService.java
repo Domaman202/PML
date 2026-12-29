@@ -3,6 +3,7 @@ package ru.pml.adapter.loader.fabric.mc_26_1_2;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
@@ -172,7 +173,7 @@ final class FabricServerService extends AbstractServerService {
                 try {
                     MinecraftServer srv = server.get();
                     if (srv == null) return false;
-                    return srv.getPlayerList().isOp(new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name()));
+                    return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
                 } catch (Throwable t) {
                     return false;
                 }
@@ -183,7 +184,7 @@ final class FabricServerService extends AbstractServerService {
                 try {
                     MinecraftServer srv = server.get();
                     if (srv == null) return;
-                    net.minecraft.server.players.NameAndId id = new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name());
+                    net.minecraft.server.players.NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
                     if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
                     srv.getPlayerList().sendPlayerPermissionLevel(p);
                 } catch (Throwable ignored) { }

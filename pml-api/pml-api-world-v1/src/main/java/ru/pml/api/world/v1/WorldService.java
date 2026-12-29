@@ -11,7 +11,7 @@ import java.util.Collection;
 import java.util.Optional;
 
 /**
- * Portable world/location actions.
+ * Переносимый сервис действий с мирами/локациями.
  */
 @Stable
 public interface WorldService {
@@ -24,34 +24,34 @@ public interface WorldService {
         return ctx.optionalService(WorldService.class);
     }
 
-    /** Known world names/identifiers. */
+    /** Имена/идентификаторы известных миров. */
     @AnyThread
     @NotNull Collection<String> worlds();
 
-    /** Default/main world name if known. */
+    /** Имя основного мира (если известно). */
     @AnyThread
     @NotNull Optional<String> defaultWorld();
 
-    /** @return true if world exists/is loaded. */
+    /** @return {@code true}, если мир существует/загружен. */
     @AnyThread
     boolean isLoaded(@NotNull String world);
 
-    /** Spawn position for world, if available. */
+    /** Точка спавна мира, если доступна. */
     @AnyThread
     @NotNull Optional<Position> spawn(@NotNull String world);
 
-    /** Teleports player to position. */
+    /** Телепортирует игрока в указанную позицию. */
     @AnyThread
     boolean teleport(@NotNull PlayerAudience player, @NotNull Position position);
 
     /**
-     * Executes task at the location/region owning the position.
-     * Falls back to global/main execution when region scheduling is unavailable.
+     * Выполняет задачу в регионе/потоке, владеющем позицией.
+     * Если региональное планирование недоступно, используется безопасный fallback.
      */
     @AnyThread
     void runAt(@NotNull Position position, @NotNull Runnable task);
 
-    /** @return true if current thread owns the region for this position. */
+    /** @return {@code true}, если текущий поток владеет регионом этой позиции. */
     @AnyThread
     boolean isOwnedByCurrentRegion(@NotNull Position position);
 }

@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Immutable menu item definition.
+ * Неизменяемое описание элемента меню.
  */
 @Stable
 public final class MenuItem {

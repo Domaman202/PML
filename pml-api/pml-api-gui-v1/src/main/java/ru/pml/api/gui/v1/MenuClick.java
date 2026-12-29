@@ -5,7 +5,7 @@ import ru.pml.api.base.Stable;
 import ru.pml.api.server.v1.PlayerAudience;
 
 /**
- * Click context for a menu item.
+ * Контекст клика по элементу меню.
  */
 @Stable
 public interface MenuClick {
@@ -13,7 +13,7 @@ public interface MenuClick {
     int slot();
     @NotNull ClickType type();
 
-    /** Closes the menu for the player. */
+    /** Закрывает меню игрока. */
     void close();
 
     enum ClickType {

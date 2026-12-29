@@ -9,7 +9,7 @@ import ru.pml.loader.api.PlatformContext;
 import java.util.Optional;
 
 /**
- * Portable menu GUI service.
+ * Переносимый сервис GUI-меню (инвентарей).
  */
 @Stable
 public interface MenuService {
@@ -23,13 +23,13 @@ public interface MenuService {
     }
 
     /**
-     * Opens a menu for a player.
-     * @return true if menu was opened
+     * Открывает меню игроку.
+     * @return {@code true}, если меню было открыто
      */
     @AnyThread
     boolean open(@NotNull PlayerAudience player, @NotNull Menu menu);
 
-    /** Closes currently open menu (if supported). */
+    /** Закрывает текущее меню (если поддерживается платформой). */
     @AnyThread
     default void close(@NotNull PlayerAudience player) {
         player.closeInventory();

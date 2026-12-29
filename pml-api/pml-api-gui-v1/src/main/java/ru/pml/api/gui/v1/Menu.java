@@ -4,15 +4,13 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Stable;
 import ru.pml.api.text.v1.Text;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Immutable menu definition.
+ * Неизменяемое описание меню.
  */
 @Stable
 public final class Menu {

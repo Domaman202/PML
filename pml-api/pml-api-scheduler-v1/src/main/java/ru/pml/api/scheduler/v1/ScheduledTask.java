@@ -7,7 +7,7 @@ import ru.pml.api.base.Stable;
  * Дескриптор запланированной задачи.
  */
 @Stable
-public interface ScheduledTask {
+public interface ScheduledTask extends AutoCloseable {
 
     /**
      * Дескриптор задачи-заглушки (ничего не было запланировано / уже неактивна).
@@ -33,5 +33,11 @@ public interface ScheduledTask {
      */
     default boolean isActive() {
         return !isCancelled();
+    }
+
+    /** Alias for {@link #cancel()} for try-with-resources / scope tracking. */
+    @Override
+    default void close() {
+        cancel();
     }
 }

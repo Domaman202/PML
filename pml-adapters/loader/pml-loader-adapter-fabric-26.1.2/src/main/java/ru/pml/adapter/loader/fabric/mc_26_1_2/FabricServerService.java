@@ -16,6 +16,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.Collections;
+import java.util.Optional;
 
 final class FabricServerService extends AbstractServerService {
     private final Supplier<MinecraftServer> server;
@@ -99,23 +101,23 @@ final class FabricServerService extends AbstractServerService {
             }
 
             @Override
-            public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+            public @NotNull Optional<ru.pml.api.server.v1.Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
                     String world = String.valueOf(level.dimension().identifier());
-                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
+                    return Optional.of(new ru.pml.api.server.v1.Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) {
-                    return java.util.Optional.empty();
+                    return Optional.empty();
                 }
             }
 
             @Override
-            public @NotNull java.util.Optional<String> worldName() {
+            public @NotNull Optional<String> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return java.util.Optional.of(String.valueOf(level.dimension().identifier()));
+                    return Optional.of(String.valueOf(level.dimension().identifier()));
                 } catch (Throwable t) {
-                    return java.util.Optional.empty();
+                    return Optional.empty();
                 }
             }
 
@@ -134,7 +136,7 @@ final class FabricServerService extends AbstractServerService {
                     }
                     if (target == null) return false;
                     final net.minecraft.server.level.ServerLevel to = target;
-                    p.teleportTo(to, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), false);
+                    p.teleportTo(to, position.x(), position.y(), position.z(), Collections.emptySet(), position.yaw(), position.pitch(), false);
                     return true;
                 } catch (Throwable t) {
                     return false;

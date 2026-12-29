@@ -12,6 +12,8 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
 
 /**
  * MixinService, который регистрирует конфиги через SpongePowered Mixin reflection API.
@@ -197,7 +199,7 @@ public final class ReflectiveMixinService implements MixinService {
         URL url = dir.toURI().toURL();
         // URLClassLoader
         try {
-            Method m = java.net.URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
+            Method m = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
             m.setAccessible(true);
             m.invoke(cl, url);
             return;
@@ -220,13 +222,13 @@ public final class ReflectiveMixinService implements MixinService {
         }
         for (String name : new String[] {"addCodeSource", "addPath"}) {
             try {
-                Method m = cl.getClass().getMethod(name, java.nio.file.Path.class);
+                Method m = cl.getClass().getMethod(name, Path.class);
                 m.invoke(cl, dir.toPath());
                 return;
             } catch (Throwable ignored) {
             }
             try {
-                Method m = cl.getClass().getDeclaredMethod(name, java.nio.file.Path.class);
+                Method m = cl.getClass().getDeclaredMethod(name, Path.class);
                 m.setAccessible(true);
                 m.invoke(cl, dir.toPath());
                 return;
@@ -236,7 +238,7 @@ public final class ReflectiveMixinService implements MixinService {
         try {
             Class<?> iface = Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClassLoaderInterface");
             if (iface.isInstance(cl)) {
-                Method m = iface.getMethod("addCodeSource", java.nio.file.Path.class);
+                Method m = iface.getMethod("addCodeSource", Path.class);
                 m.invoke(cl, dir.toPath());
                 return;
             }

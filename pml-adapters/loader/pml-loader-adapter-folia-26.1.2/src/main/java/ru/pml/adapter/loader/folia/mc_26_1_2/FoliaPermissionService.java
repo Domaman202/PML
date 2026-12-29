@@ -12,6 +12,12 @@ import ru.pml.core.permission.v1.PermissionRegistry;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 final class FoliaPermissionService implements PermissionService {
 
@@ -75,19 +81,19 @@ final class FoliaPermissionService implements PermissionService {
     }
 
     @Override
-    public @NotNull java.util.Collection<PermissionNode> nodes() {
+    public @NotNull Collection<PermissionNode> nodes() {
         return registry.nodes();
     }
 
     @Override
-    public @NotNull java.util.Collection<String> groups(@NotNull Object subject) {
+    public @NotNull Collection<String> groups(@NotNull Object subject) {
         CommandSender sender = asBukkitSender(subject);
-        if (sender == null) return java.util.Collections.emptyList();
+        if (sender == null) return Collections.emptyList();
         return registry.subjectGroups(sender.getName());
     }
 
     @Override
-    public @NotNull java.util.Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
+    public @NotNull Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
 
     @Override
     public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
@@ -102,16 +108,16 @@ final class FoliaPermissionService implements PermissionService {
     public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
 
     @Override
-    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return registry.assignments(); }
+    public @NotNull Map<String, Set<String>> assignments() { return registry.assignments(); }
 
     @Override
     public void saveState() {
-        try { registry.saveTo(java.nio.file.Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.saveTo(Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
     }
 
     @Override
     public void loadState() {
-        try { registry.loadFrom(java.nio.file.Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.loadFrom(Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
     }
 
     @Override
@@ -126,7 +132,7 @@ final class FoliaPermissionService implements PermissionService {
         }
         String n = node.trim();
         CommandSender sender = asBukkitSender(context.subject());
-        java.util.List<String> trace = new java.util.ArrayList<String>();
+        List<String> trace = new ArrayList<String>();
         trace.add("node="+n);
         trace.add("world="+safe(context.world()));
         if (sender == null) {
@@ -166,9 +172,9 @@ final class FoliaPermissionService implements PermissionService {
     }
 
 
-    private static PermissionDecision withTrace(PermissionDecision d, java.util.List<String> base) {
+    private static PermissionDecision withTrace(PermissionDecision d, List<String> base) {
         if (d == null) return null;
-        java.util.List<String> t = new java.util.ArrayList<String>(base);
+        List<String> t = new ArrayList<String>(base);
         t.addAll(d.trace());
         return new PermissionDecision(d.allowed(), d.source(), d.defaultValue(), d.node(), t);
     }

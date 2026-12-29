@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import ru.pml.loader.api.meta.ModMetadata;
 
 /** Проверяет depends/conflicts и сортирует моды по зависимостям. */
 public final class DependencyResolver {
@@ -204,7 +205,7 @@ public final class DependencyResolver {
             return null;
         }
         try {
-            return ru.pml.loader.api.meta.ModMetadata.canonicalizeModId(id);
+            return ModMetadata.canonicalizeModId(id);
         } catch (IllegalArgumentException e) {
             return id;
         }

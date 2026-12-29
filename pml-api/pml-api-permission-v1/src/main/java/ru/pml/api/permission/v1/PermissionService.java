@@ -7,6 +7,8 @@ import ru.pml.api.base.Stable;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Портативные проверки прав для PML.
@@ -132,7 +134,7 @@ public interface PermissionService {
     default void removeGroup(@NotNull String name) { /* optional */ }
 
     /** Назначения subject -> groups (v2.1, для отладки/команд). */
-    default @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return java.util.Collections.emptyMap(); }
+    default @NotNull Map<String, Set<String>> assignments() { return Collections.emptyMap(); }
 
     /** Сохранить состояние групп/назначений (если поддерживается). */
     @AnyThread

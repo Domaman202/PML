@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 
 /** Простая неизменяемая реализация {@link ConfigSpec} с builder-ом. */
 @Stable
@@ -96,7 +97,7 @@ public final class SimpleConfigSpec implements ConfigSpec {
             return entry(ConfigEntry.ofDouble(key, defaultValue, comment));
         }
 
-        public @NotNull Builder defineStringList(@NotNull String key, @Nullable java.util.List<String> defaultValue, @Nullable String comment) {
+        public @NotNull Builder defineStringList(@NotNull String key, @Nullable List<String> defaultValue, @Nullable String comment) {
             return entry(ConfigEntry.ofStringList(key, defaultValue, comment));
         }
 

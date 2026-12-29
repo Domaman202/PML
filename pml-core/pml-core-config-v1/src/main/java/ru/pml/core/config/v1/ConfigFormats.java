@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.io.StringReader;
+import java.util.Properties;
 
 /** Простейшие форматы конфигов: properties/json/yaml/toml (flat + dotted sections). */
 final class ConfigFormats {
@@ -28,8 +30,8 @@ final class ConfigFormats {
         if ("yaml".equals(fmt)) return parseYaml(text);
         if ("toml".equals(fmt)) return parseToml(text);
         // properties
-        java.util.Properties p = new java.util.Properties();
-        try (java.io.StringReader r = new java.io.StringReader(text)) { p.load(r); }
+        Properties p = new Properties();
+        try (StringReader r = new StringReader(text)) { p.load(r); }
         Map<String,String> out = new LinkedHashMap<String,String>();
         for (String k : p.stringPropertyNames()) out.put(k, p.getProperty(k));
         return out;

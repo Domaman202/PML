@@ -17,6 +17,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.UUID;
 
 final class FabricDisplayService implements DisplayService {
     @Override
@@ -62,7 +65,7 @@ final class FabricDisplayService implements DisplayService {
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(net.minecraft.world.scores.DisplaySlot.SIDEBAR, obj));
 
             int score = sidebar.lines().size();
-            java.util.Set<String> used = new java.util.HashSet<String>();
+            Set<String> used = new HashSet<String>();
             for (Text line : sidebar.lines()) {
                 String entry = line == null ? "" : line.toPlain();
                 if (entry.length() > 40) entry = entry.substring(0, 40);
@@ -72,8 +75,8 @@ final class FabricDisplayService implements DisplayService {
                         entry,
                         "pmlsb",
                         score--,
-                        java.util.Optional.of(FabricTexts.toMinecraft(line == null ? Text.empty() : line)),
-                        java.util.Optional.empty()
+                        Optional.of(FabricTexts.toMinecraft(line == null ? Text.empty() : line)),
+                        Optional.empty()
                 ));
             }
         } catch (Throwable t) {
@@ -118,7 +121,7 @@ final class FabricDisplayService implements DisplayService {
         PmlBossBar(Text title, BossBarColor color, BossBarStyle style) {
             this.title = title == null ? Text.empty() : title;
             this.bar = new ServerBossEvent(
-                    java.util.UUID.randomUUID(),
+                    UUID.randomUUID(),
                     FabricTexts.toMinecraft(this.title),
                     toColor(color),
                     toOverlay(style)

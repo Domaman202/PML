@@ -13,6 +13,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Iterator;
+import ru.pml.api.lifecycle.v1.EventOwnership;
+import ru.pml.loader.api.Logger;
 
 /** Реализация EventBus с приоритетами и MONITOR-слушателями. */
 public final class SimpleEventBus implements EventBus {
@@ -29,7 +32,7 @@ public final class SimpleEventBus implements EventBus {
     /** {@inheritDoc} */
     @Override
     public <T extends Event> @NotNull Subscription subscribe(@NotNull Class<T> type, @NotNull EventPriority priority, @NotNull Listener<T> listener) {
-        return subscribe((Object) ru.pml.api.lifecycle.v1.EventOwnership.current(), type, priority, listener);
+        return subscribe((Object) EventOwnership.current(), type, priority, listener);
     }
 
     /** {@inheritDoc} */
@@ -82,7 +85,7 @@ public final class SimpleEventBus implements EventBus {
     public void unsubscribeAll(@NotNull Object owner) {
         if (owner == null) return;
         synchronized (lock) {
-            java.util.Iterator<Map.Entry<Class<?>, List<Entry>>> it = listeners.entrySet().iterator();
+            Iterator<Map.Entry<Class<?>, List<Entry>>> it = listeners.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<Class<?>, List<Entry>> e = it.next();
                 List<Entry> bucket = e.getValue();
@@ -154,7 +157,7 @@ public final class SimpleEventBus implements EventBus {
                 ((Listener<T>) entry.listener).on(event);
             } catch (Throwable t) {
                 try {
-                    ru.pml.loader.api.Logger.get("EVENTBUS").error("Event listener failed for " + event.getClass().getName(), t);
+                    Logger.get("EVENTBUS").error("Event listener failed for " + event.getClass().getName(), t);
                 } catch (Throwable ignored) {
                     // no-op
                 }

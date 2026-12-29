@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Consumer;
 
 /**
  * Схема конфига: версия, ключи/дефолты, миграции, валидация.
@@ -113,7 +114,7 @@ public final class ConfigSchema implements ConfigSpec {
         }
         public @NotNull Builder entry(@NotNull ConfigEntry entry) { entries.put(entry.key(), entry); return this; }
         public @NotNull Builder migration(@NotNull ConfigMigration migration) { migrations.add(Objects.requireNonNull(migration, "migration")); return this; }
-        public @NotNull Builder migration(final int from, final int to, @NotNull final java.util.function.Consumer<ConfigFactory.Config> fn) {
+        public @NotNull Builder migration(final int from, final int to, @NotNull final Consumer<ConfigFactory.Config> fn) {
             migrations.add(new ConfigMigration() {
                 @Override public void migrate(@NotNull ConfigFactory.Config config) { fn.accept(config); }
                 @Override public int fromVersion() { return from; }

@@ -27,6 +27,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import ru.pml.api.command.v1.CommandArg;
+import ru.pml.api.permission.v1.PermissionContext;
+import ru.pml.loader.api.Logger;
 
 /**
  * Bridges PML CommandService to Fabric Brigadier.
@@ -106,7 +109,7 @@ final class FabricCommandBridge {
         for (CommandSpec gc : child.children()) b.then(gc);
         // args
         try {
-            for (ru.pml.api.command.v1.CommandArg arg : child.args()) b.arg(arg);
+            for (CommandArg arg : child.args()) b.arg(arg);
         } catch (Throwable ignored) {}
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
@@ -175,7 +178,7 @@ final class FabricCommandBridge {
             CommandSender sender = new FabricCommandSender(source, permissions);
             if (permission == null || permission.trim().isEmpty()) return true;
             // Context-aware permission check (player/world)
-            ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+            PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
                     .playerName(sender.name());
             if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
             try {
@@ -219,20 +222,20 @@ final class FabricCommandBridge {
             commands.dispatch(sender, commandName, args);
             return 1;
         } catch (Throwable t) {
-            ru.pml.loader.api.Logger.get("PML").error("Command bridge execution failed", t);
+            Logger.get("PML").error("Command bridge execution failed", t);
             return 0;
         }
     }
 
     private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot, String effectivePerm, PermissionDefault effectiveDef) {
-        List<ru.pml.api.command.v1.CommandArg> args = spec.args();
+        List<CommandArg> args = spec.args();
         if (args == null || args.isEmpty()) return;
         attachArgsChain(node, spec, canonicalRoot, args, 0, effectivePerm, effectiveDef);
     }
 
-    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<ru.pml.api.command.v1.CommandArg> args, int index, String effectivePerm, PermissionDefault effectiveDef) {
+    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<CommandArg> args, int index, String effectivePerm, PermissionDefault effectiveDef) {
         if (index >= args.size()) return;
-        ru.pml.api.command.v1.CommandArg a = args.get(index);
+        CommandArg a = args.get(index);
         boolean isLast = (index == args.size() - 1);
         // Brigadier word() cannot accept ':' and custom arg types need client sync.
         // Collapse non-last word-like args into a greedy tail so raw input parsing (PML) works.
@@ -243,7 +246,7 @@ final class FabricCommandBridge {
         final PermissionDefault argDef = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permissionDefault() : effectiveDef;
         argNode.requires(src -> canUse(src, argPerm, argDef));
         // For RESOURCE_ID without custom provider let Brigadier/Minecraft provide native suggestions.
-        boolean usePmlSuggestions = !(a.type() == ru.pml.api.command.v1.CommandArg.Type.RESOURCE_ID && a.suggestions() == null);
+        boolean usePmlSuggestions = !(a.type() == CommandArg.Type.RESOURCE_ID && a.suggestions() == null);
         if (usePmlSuggestions) {
             argNode.suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder));
         }
@@ -255,7 +258,7 @@ final class FabricCommandBridge {
         parent.then(argNode);
     }
 
-    private boolean isWordLike(ru.pml.api.command.v1.CommandArg arg) {
+    private boolean isWordLike(CommandArg arg) {
         switch (arg.type()) {
             case WORD:
             case STRING:
@@ -270,7 +273,7 @@ final class FabricCommandBridge {
         }
     }
 
-    private RequiredArgumentBuilder<Object, ?> buildArgNode(ru.pml.api.command.v1.CommandArg arg, boolean isLast, boolean forceGreedyTail) {
+    private RequiredArgumentBuilder<Object, ?> buildArgNode(CommandArg arg, boolean isLast, boolean forceGreedyTail) {
         String name = arg.name();
         switch (arg.type()) {
             case INT:

@@ -11,6 +11,11 @@ import ru.pml.api.text.v1.Text;
 import ru.pml.api.world.v1.WorldService;
 import ru.pml.loader.api.PlatformContext;
 
+import ru.pml.api.permission.v1.PermissionContext;
+import ru.pml.api.permission.v1.PermissionDecision;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,8 +72,8 @@ public final class CommandContext2 implements CommandContext {
     public @NotNull Optional<WorldService> world() { return platform.optionalService(WorldService.class); }
 
     /** PermissionContext для отправителя (с миром/игроком, если доступно). */
-    public @NotNull ru.pml.api.permission.v1.PermissionContext permissionContext() {
-        ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender().nativeHandle() != null ? sender().nativeHandle() : sender())
+    public @NotNull PermissionContext permissionContext() {
+        PermissionContext.Builder b = PermissionContext.builder(sender().nativeHandle() != null ? sender().nativeHandle() : sender())
                 .playerName(sender().name());
         if (sender().uniqueId() != null) b.playerId(sender().uniqueId());
         player().flatMap(PlayerAudience::worldName).ifPresent(b::world);
@@ -76,15 +81,15 @@ public final class CommandContext2 implements CommandContext {
     }
 
     /** Проверка права через PermissionService с контекстом (мир/игрок). */
-    public boolean hasPermission(@NotNull String node, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
-        return platform.optionalService(ru.pml.api.permission.v1.PermissionService.class)
+    public boolean hasPermission(@NotNull String node, @NotNull PermissionDefault def) {
+        return platform.optionalService(PermissionService.class)
                 .map(ps -> ps.check(permissionContext(), node, def))
                 .orElseGet(() -> sender().hasPermission(node));
     }
 
     /** Результат проверки права (с причиной). */
-    public @NotNull Optional<ru.pml.api.permission.v1.PermissionDecision> permissionDecision(@NotNull String node, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
-        return platform.optionalService(ru.pml.api.permission.v1.PermissionService.class)
+    public @NotNull Optional<PermissionDecision> permissionDecision(@NotNull String node, @NotNull PermissionDefault def) {
+        return platform.optionalService(PermissionService.class)
                 .map(ps -> ps.resolve(permissionContext(), node, def));
     }
 }

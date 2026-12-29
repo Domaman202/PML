@@ -11,7 +11,6 @@ import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.network.v1.NetworkCapabilities;
 import ru.pml.api.network.v1.NetworkService;
 import ru.pml.api.permission.v1.PermissionDecision;
-import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.scheduler.v1.Scheduler;
@@ -24,6 +23,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Collection;
+import java.util.Optional;
+import ru.pml.api.permission.v1.PermissionGroup;
+import ru.pml.api.permission.v1.PermissionContext;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.server.v1.ServerService;
+import ru.pml.api.server.v1.PlayerAudience;
 
 /**
  * Built-in PML diagnostic/management command specs shared by platform loader adapters.
@@ -163,7 +169,7 @@ public final class PmlBuiltinCommands {
                     ctx.reply(" §7локально: §ev" + local.protocolVersion() + " §7возможности=§f" + local.capabilities());
 
                     Object senderHandle = ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender();
-                    java.util.Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
+                    Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
                     ctx.reply(" §7пир(" + ctx.senderName() + "): §f" + (peerCaps.isPresent()
                             ? "v" + peerCaps.get().protocolVersion() + " возможности=" + peerCaps.get().capabilities()
                             : "§8<нет handshake>"));
@@ -215,13 +221,13 @@ public final class PmlBuiltinCommands {
                     ctx.reply("§6§lPML Client §8» §fСеть");
                     ctx.reply(" §7локально: §ev" + local.protocolVersion() + " §7возможности=§f" + local.capabilities());
 
-                    java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
+                    Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
                     ctx.reply(" §7сервер: §f" + (serverCaps.isPresent()
                             ? "v" + serverCaps.get().protocolVersion() + " возможности=" + serverCaps.get().capabilities()
                             : "§8<нет handshake>"));
 
                     Object senderHandle = ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender();
-                    java.util.Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
+                    Optional<NetworkCapabilities> peerCaps = net.peerCapabilities(senderHandle);
                     if (peerCaps.isPresent()) {
                         ctx.reply(" §7пир(" + ctx.senderName() + "): §f"
                                 + "v" + peerCaps.get().protocolVersion() + " возможности=" + peerCaps.get().capabilities());
@@ -380,8 +386,8 @@ public final class PmlBuiltinCommands {
                                     List<String> out = new ArrayList<String>();
                                     if (context != null && context.optionalService(PermissionService.class).isPresent()) {
                                         PermissionService ps = context.service(PermissionService.class);
-                                        for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) out.add(g.name());
-                                        for (java.util.Map.Entry<String, java.util.Set<String>> e : ps.assignments().entrySet()) out.add(e.getKey());
+                                        for (PermissionGroup g : ps.groups()) out.add(g.name());
+                                        for (Map.Entry<String, Set<String>> e : ps.assignments().entrySet()) out.add(e.getKey());
                                     }
                                     return out;
                                 }))
@@ -392,7 +398,7 @@ public final class PmlBuiltinCommands {
                                     String filter = ctx.getString("filter", null);
                                     ctx.reply("§6§lPML §8» §fНазначения групп:");
                                     int n=0;
-                                    for (java.util.Map.Entry<String, java.util.Set<String>> e : ps.assignments().entrySet()) {
+                                    for (Map.Entry<String, Set<String>> e : ps.assignments().entrySet()) {
                                         if (filter != null && !filter.isEmpty() && !e.getKey().toLowerCase().contains(filter.toLowerCase()) && !e.getValue().toString().toLowerCase().contains(filter.toLowerCase())) continue;
                                         ctx.reply(" §8• §b" + e.getKey() + " §7-> §f" + e.getValue());
                                         n++;
@@ -408,11 +414,11 @@ public final class PmlBuiltinCommands {
                                     ps.loadState();
                                     ctx.reply("§6§lPML §8» §fГруппы прав:");
                                     int n=0;
-                                    for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) {
+                                    for (PermissionGroup g : ps.groups()) {
                                         ctx.reply(" §8• §d" + g.name());
                                         if (!g.parents().isEmpty()) ctx.reply("    §8inherit: §7" + g.parents());
                                         if (!g.permissions().isEmpty()) {
-                                            for (java.util.Map.Entry<String, Boolean> e : g.permissions().entrySet()) {
+                                            for (Map.Entry<String, Boolean> e : g.permissions().entrySet()) {
                                                 ctx.reply("    §8- §f" + e.getKey() + " §7= " + (Boolean.TRUE.equals(e.getValue()) ? "§aallow" : "§cdeny"));
                                             }
                                         } else {
@@ -430,34 +436,34 @@ public final class PmlBuiltinCommands {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String name = ctx.getString("name");
-                                    for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) {
+                                    for (PermissionGroup g : ps.groups()) {
                                         if (g.name().equalsIgnoreCase(name)) { ctx.reply("§eГруппа уже существует: §f" + g.name()); return; }
                                     }
-                                    ps.defineGroup(ru.pml.api.permission.v1.PermissionGroup.builder(name).build());
+                                    ps.defineGroup(PermissionGroup.builder(name).build());
                                     ctx.reply("§aГруппа создана: §f" + name);
                                 }).build())
                         .then(CommandSpec.builder("inherit")
                                 .description("Наследовать группу")
                                 .arg(CommandArg.word("name").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .arg(CommandArg.word("parent").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .executes(ctx -> {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String name = ctx.getString("name"); String parent = ctx.getString("parent");
-                                    ru.pml.api.permission.v1.PermissionGroup existing = null;
-                                    for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
-                                    ru.pml.api.permission.v1.PermissionGroup.Builder b = ru.pml.api.permission.v1.PermissionGroup.builder(name);
+                                    PermissionGroup existing = null;
+                                    for (PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
+                                    PermissionGroup.Builder b = PermissionGroup.builder(name);
                                     if (existing != null) {
                                         for (String p : existing.parents()) b.parent(p);
-                                        for (java.util.Map.Entry<String, Boolean> e : existing.permissions().entrySet()) { if (Boolean.TRUE.equals(e.getValue())) b.allow(e.getKey()); else b.deny(e.getKey()); }
+                                        for (Map.Entry<String, Boolean> e : existing.permissions().entrySet()) { if (Boolean.TRUE.equals(e.getValue())) b.allow(e.getKey()); else b.deny(e.getKey()); }
                                     }
                                     b.parent(parent);
                                     ps.defineGroup(b.build());
@@ -467,7 +473,7 @@ public final class PmlBuiltinCommands {
                                 .description("Выдать/запретить ноду группе")
                                 .arg(CommandArg.word("name").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .arg(CommandArg.word("node").suggests(c -> {
@@ -480,12 +486,12 @@ public final class PmlBuiltinCommands {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String name = ctx.getString("name"); String node = ctx.getString("node"); boolean value = ctx.getBool("value", true);
-                                    ru.pml.api.permission.v1.PermissionGroup existing = null;
-                                    for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
-                                    ru.pml.api.permission.v1.PermissionGroup.Builder b = ru.pml.api.permission.v1.PermissionGroup.builder(name);
+                                    PermissionGroup existing = null;
+                                    for (PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
+                                    PermissionGroup.Builder b = PermissionGroup.builder(name);
                                     if (existing != null) {
                                         for (String p : existing.parents()) b.parent(p);
-                                        for (java.util.Map.Entry<String, Boolean> e : existing.permissions().entrySet()) { if (Boolean.TRUE.equals(e.getValue())) b.allow(e.getKey()); else b.deny(e.getKey()); }
+                                        for (Map.Entry<String, Boolean> e : existing.permissions().entrySet()) { if (Boolean.TRUE.equals(e.getValue())) b.allow(e.getKey()); else b.deny(e.getKey()); }
                                     }
                                     if (value) b.allow(node); else b.deny(node);
                                     ps.defineGroup(b.build());
@@ -495,7 +501,7 @@ public final class PmlBuiltinCommands {
                                 .description("Убрать ноду из группы")
                                 .arg(CommandArg.word("name").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .arg(CommandArg.word("node").suggests(c -> {
@@ -507,12 +513,12 @@ public final class PmlBuiltinCommands {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String name = ctx.getString("name"); String node = ctx.getString("node");
-                                    ru.pml.api.permission.v1.PermissionGroup existing = null;
-                                    for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
+                                    PermissionGroup existing = null;
+                                    for (PermissionGroup g : ps.groups()) if (g.name().equalsIgnoreCase(name)) { existing = g; break; }
                                     if (existing == null) { ctx.reply("§cГруппа не найдена: " + name); return; }
-                                    ru.pml.api.permission.v1.PermissionGroup.Builder b = ru.pml.api.permission.v1.PermissionGroup.builder(name);
+                                    PermissionGroup.Builder b = PermissionGroup.builder(name);
                                     for (String p : existing.parents()) b.parent(p);
-                                    for (java.util.Map.Entry<String, Boolean> e : existing.permissions().entrySet()) {
+                                    for (Map.Entry<String, Boolean> e : existing.permissions().entrySet()) {
                                         if (e.getKey().equalsIgnoreCase(node)) continue;
                                         if (Boolean.TRUE.equals(e.getValue())) b.allow(e.getKey()); else b.deny(e.getKey());
                                     }
@@ -523,14 +529,14 @@ public final class PmlBuiltinCommands {
                                 .description("Назначить группу игроку/субъекту")
                                 .arg(CommandArg.word("subject").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(ru.pml.api.server.v1.ServerService.class).isPresent()) {
-                                        for (Object o : context.service(ru.pml.api.server.v1.ServerService.class).onlinePlayers()) { if (o instanceof ru.pml.api.server.v1.PlayerAudience) out.add(((ru.pml.api.server.v1.PlayerAudience)o).name()); }
+                                    if (context != null && context.optionalService(ServerService.class).isPresent()) {
+                                        for (Object o : context.service(ServerService.class).onlinePlayers()) { if (o instanceof PlayerAudience) out.add(((PlayerAudience)o).name()); }
                                     }
                                     return out;
                                 }))
                                 .arg(CommandArg.word("group").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .executes(ctx -> {
@@ -542,14 +548,14 @@ public final class PmlBuiltinCommands {
                                 .description("Снять группу с игрока/субъекта")
                                 .arg(CommandArg.word("subject").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(ru.pml.api.server.v1.ServerService.class).isPresent()) {
-                                        for (Object o : context.service(ru.pml.api.server.v1.ServerService.class).onlinePlayers()) { if (o instanceof ru.pml.api.server.v1.PlayerAudience) out.add(((ru.pml.api.server.v1.PlayerAudience)o).name()); }
+                                    if (context != null && context.optionalService(ServerService.class).isPresent()) {
+                                        for (Object o : context.service(ServerService.class).onlinePlayers()) { if (o instanceof PlayerAudience) out.add(((PlayerAudience)o).name()); }
                                     }
                                     return out;
                                 }))
                                 .arg(CommandArg.word("group").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .executes(ctx -> {
@@ -561,7 +567,7 @@ public final class PmlBuiltinCommands {
                                 .description("Удалить группу")
                                 .arg(CommandArg.word("name").suggests(c -> {
                                     List<String> out = new ArrayList<String>();
-                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (ru.pml.api.permission.v1.PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
+                                    if (context != null && context.optionalService(PermissionService.class).isPresent()) for (PermissionGroup g : context.service(PermissionService.class).groups()) out.add(g.name());
                                     return out;
                                 }))
                                 .executes(ctx -> {
@@ -580,7 +586,7 @@ public final class PmlBuiltinCommands {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String filter = ctx.getString("filter", null);
-                                    ru.pml.api.permission.v1.PermissionContext pctx = ru.pml.api.permission.v1.PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
+                                    PermissionContext pctx = PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
                                             .playerName(ctx.sender().name())
                                             .playerId(ctx.sender().uniqueId())
                                             .build();
@@ -605,11 +611,11 @@ public final class PmlBuiltinCommands {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
                                     String nodeName = ctx.getString("node");
-                                    ru.pml.api.permission.v1.PermissionContext pctx = ru.pml.api.permission.v1.PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
+                                    PermissionContext pctx = PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
                                             .playerName(ctx.sender().name())
                                             .playerId(ctx.sender().uniqueId())
                                             .build();
-                                    PermissionDecision d = ps.resolve(pctx, nodeName, ru.pml.api.permission.v1.PermissionDefault.OP);
+                                    PermissionDecision d = ps.resolve(pctx, nodeName, PermissionDefault.OP);
                                     ctx.reply("§6§lPML §8» §f" + nodeName);
                                     ctx.reply(" §7result=§f" + (d.allowed()?"allow":"deny") + " §7reason=§f" + d.reason() + " §7default=§f" + d.defaultValue());
                                     ctx.reply(" §7trace=§f" + d.trace());
@@ -647,7 +653,7 @@ public final class PmlBuiltinCommands {
                             if (!nn.contains(f)) continue;
                         }
                         String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                        ru.pml.api.permission.v1.PermissionContext pctx = ru.pml.api.permission.v1.PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
+                        PermissionContext pctx = PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
                                 .playerName(ctx.senderName())
                                 .playerId(ctx.sender().uniqueId())
                                 .build();
@@ -705,7 +711,7 @@ public final class PmlBuiltinCommands {
                     NetworkService net = c.optionalService(NetworkService.class).orElse(null);
                     if (net != null) {
                         NetworkCapabilities local = net.localCapabilities();
-                        java.util.Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
+                        Optional<NetworkCapabilities> serverCaps = net.serverCapabilities();
                         ctx.reply("§8• §7Сеть: §fлокально §av" + local.protocolVersion()
                                 + " §8| §7сервер: " + (serverCaps.isPresent() ? "§av" + serverCaps.get().protocolVersion() : "§c<нет handshake>"));
                     }
@@ -729,7 +735,7 @@ public final class PmlBuiltinCommands {
         return value ? "§a✔" : "§c✘";
     }
 
-    private static @NotNull String join(@NotNull java.util.Collection<String> parts, @NotNull String sep) {
+    private static @NotNull String join(@NotNull Collection<String> parts, @NotNull String sep) {
         StringBuilder sb = new StringBuilder();
         for (String p : parts) {
             if (sb.length() > 0) sb.append(sep);

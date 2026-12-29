@@ -60,7 +60,7 @@ public interface CommandService {
      * @return {@code true}, если root-команда существовала и была обновлена
      */
     default boolean registerSubcommand(@NotNull String rootName, @NotNull CommandSpec child) {
-        java.util.Optional<CommandSpec> rootOpt = get(rootName);
+        Optional<CommandSpec> rootOpt = get(rootName);
         if (!rootOpt.isPresent()) return false;
         CommandSpec root = rootOpt.get();
         CommandSpec.Builder b = CommandSpec.builder(root.name())

@@ -13,6 +13,9 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ScheduledFuture;
 
 /**
  * Реализация переносимого API {@link Scheduler} для Fabric.
@@ -65,7 +68,7 @@ public final class FabricSchedulerService implements Scheduler {
         final Runnable safe = safe(task);
         if (delayMillis < 0) throw new IllegalArgumentException("delayMillis must not be negative: " + delayMillis);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        java.util.concurrent.ScheduledFuture<?> future = asyncExecutor.schedule(new Runnable() {
+        ScheduledFuture<?> future = asyncExecutor.schedule(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) safe.run();
@@ -80,7 +83,7 @@ public final class FabricSchedulerService implements Scheduler {
         if (initialDelayMillis < 0) throw new IllegalArgumentException("initialDelayMillis must not be negative: " + initialDelayMillis);
         if (periodMillis <= 0) throw new IllegalArgumentException("periodMillis must be positive: " + periodMillis);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        java.util.concurrent.ScheduledFuture<?> future = asyncExecutor.scheduleAtFixedRate(new Runnable() {
+        ScheduledFuture<?> future = asyncExecutor.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) safe.run();
@@ -142,8 +145,8 @@ public final class FabricSchedulerService implements Scheduler {
 
     private void runDueTickTasks(long now) {
         // Snapshot-like iteration; tasks re-add themselves if repeating.
-        java.util.List<TickTask> due = new java.util.ArrayList<TickTask>();
-        java.util.List<TickTask> keep = new java.util.ArrayList<TickTask>();
+        List<TickTask> due = new ArrayList<TickTask>();
+        List<TickTask> keep = new ArrayList<TickTask>();
         TickTask t;
         while ((t = tickTasks.poll()) != null) {
             if (t.isCancelled()) continue;
@@ -207,10 +210,10 @@ public final class FabricSchedulerService implements Scheduler {
     }
 
     private static final class FutureScheduledTask implements ScheduledTask {
-        private final java.util.concurrent.ScheduledFuture<?> future;
+        private final ScheduledFuture<?> future;
         private final AtomicBoolean cancelled;
 
-        private FutureScheduledTask(java.util.concurrent.ScheduledFuture<?> future, AtomicBoolean cancelled) {
+        private FutureScheduledTask(ScheduledFuture<?> future, AtomicBoolean cancelled) {
             this.future = future;
             this.cancelled = cancelled;
         }

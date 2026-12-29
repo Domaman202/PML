@@ -6,6 +6,7 @@ import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
 import java.util.Optional;
+import java.util.Objects;
 
 /**
  * Портируемый планировщик задач.
@@ -70,7 +71,7 @@ public interface Scheduler {
     @AnyThread
     default @NotNull ScheduledTask submitGlobal(@NotNull Runnable task) {
         final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final Runnable r = java.util.Objects.requireNonNull(task, "task");
+        final Runnable r = Objects.requireNonNull(task, "task");
         runGlobal(new Runnable() {
             @Override
             public void run() {
@@ -147,7 +148,7 @@ public interface Scheduler {
     @AnyThread
     default @NotNull ScheduledTask submitAsync(@NotNull Runnable task) {
         final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final Runnable r = java.util.Objects.requireNonNull(task, "task");
+        final Runnable r = Objects.requireNonNull(task, "task");
         runAsync(new Runnable() {
             @Override
             public void run() {
@@ -221,8 +222,8 @@ public interface Scheduler {
      */
     @AnyThread
     default void runFor(@NotNull Object ownerHandle, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(ownerHandle, "ownerHandle");
+        Objects.requireNonNull(task, "task");
         runGlobal(task);
     }
 
@@ -237,8 +238,8 @@ public interface Scheduler {
      */
     @AnyThread
     default @NotNull ScheduledTask runForLater(@NotNull Object ownerHandle, long delayTicks, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(ownerHandle, "ownerHandle");
+        Objects.requireNonNull(task, "task");
         return runGlobalLater(delayTicks, task);
     }
 
@@ -254,8 +255,8 @@ public interface Scheduler {
      */
     @AnyThread
     default @NotNull ScheduledTask runForRepeating(@NotNull Object ownerHandle, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(ownerHandle, "ownerHandle");
+        Objects.requireNonNull(task, "task");
         return runGlobalRepeating(initialDelayTicks, periodTicks, task);
     }
 
@@ -268,7 +269,7 @@ public interface Scheduler {
      */
     @AnyThread
     default boolean isOwnedByCurrentThread(@NotNull Object ownerHandle) {
-        java.util.Objects.requireNonNull(ownerHandle, "ownerHandle");
+        Objects.requireNonNull(ownerHandle, "ownerHandle");
         return isMainThread();
     }
 
@@ -279,8 +280,8 @@ public interface Scheduler {
      */
     @AnyThread
     default void runAt(@NotNull Object worldHandle, int blockX, int blockZ, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(worldHandle, "worldHandle");
+        Objects.requireNonNull(task, "task");
         runGlobal(task);
     }
 
@@ -290,8 +291,8 @@ public interface Scheduler {
      */
     @AnyThread
     default @NotNull ScheduledTask runAtLater(@NotNull Object worldHandle, int blockX, int blockZ, long delayTicks, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(worldHandle, "worldHandle");
+        Objects.requireNonNull(task, "task");
         return runGlobalLater(delayTicks, task);
     }
 
@@ -301,8 +302,8 @@ public interface Scheduler {
      */
     @AnyThread
     default @NotNull ScheduledTask runAtRepeating(@NotNull Object worldHandle, int blockX, int blockZ, long initialDelayTicks, long periodTicks, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(worldHandle, "worldHandle");
+        Objects.requireNonNull(task, "task");
         return runGlobalRepeating(initialDelayTicks, periodTicks, task);
     }
 
@@ -312,7 +313,7 @@ public interface Scheduler {
      */
     @AnyThread
     default boolean isOwnedByCurrentRegion(@NotNull Object worldHandle, int blockX, int blockZ) {
-        java.util.Objects.requireNonNull(worldHandle, "worldHandle");
+        Objects.requireNonNull(worldHandle, "worldHandle");
         return isMainThread();
     }
 
@@ -323,15 +324,15 @@ public interface Scheduler {
      */
     @AnyThread
     default void runAt(@NotNull String worldName, int blockX, int blockZ, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(worldName, "worldName");
-        runGlobal(java.util.Objects.requireNonNull(task, "task"));
+        Objects.requireNonNull(worldName, "worldName");
+        runGlobal(Objects.requireNonNull(task, "task"));
     }
 
     /** Выполняет задачу в контексте сущности (entity scheduler на Folia). */
     @AnyThread
     default void runAtEntity(@NotNull Object entityHandle, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(entityHandle, "entityHandle");
-        runFor(entityHandle, java.util.Objects.requireNonNull(task, "task"));
+        Objects.requireNonNull(entityHandle, "entityHandle");
+        runFor(entityHandle, Objects.requireNonNull(task, "task"));
     }
 
     /** Контекст выполнения (переносимый). */
@@ -358,8 +359,8 @@ public interface Scheduler {
     /** Выполняет задачу в указанном контексте. */
     @AnyThread
     default void runIn(@NotNull TaskContext context, @NotNull Runnable task) {
-        java.util.Objects.requireNonNull(context, "context");
-        java.util.Objects.requireNonNull(task, "task");
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(task, "task");
         if (context.entity() != null) { runAtEntity(context.entity(), task); return; }
         if (context.world() != null && context.x() != null && context.z() != null) { runAt(context.world(), context.x().intValue(), context.z().intValue(), task); return; }
         runGlobal(task);
@@ -372,7 +373,7 @@ public interface Scheduler {
         private final java.util.concurrent.atomic.AtomicBoolean cancelled;
 
         CancelFlagScheduledTask(@NotNull java.util.concurrent.atomic.AtomicBoolean cancelled) {
-            this.cancelled = java.util.Objects.requireNonNull(cancelled, "cancelled");
+            this.cancelled = Objects.requireNonNull(cancelled, "cancelled");
         }
 
         @Override

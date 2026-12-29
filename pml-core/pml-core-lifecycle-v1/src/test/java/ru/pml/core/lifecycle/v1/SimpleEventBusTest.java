@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.util.Arrays;
 
 class SimpleEventBusTest {
     static final class E extends Event {}
@@ -47,6 +48,6 @@ class SimpleEventBusTest {
         bus.subscribe(C.class, EventPriority.NORMAL, e -> order.add("normal"));
         C event = bus.post(new C());
         assertTrue(event.isCancelled());
-        assertEquals(java.util.Arrays.asList("early"), order); // EARLY runs before NORMAL/LATE, cancelled stops rest
+        assertEquals(Arrays.asList("early"), order); // EARLY runs before NORMAL/LATE, cancelled stops rest
     }
 }

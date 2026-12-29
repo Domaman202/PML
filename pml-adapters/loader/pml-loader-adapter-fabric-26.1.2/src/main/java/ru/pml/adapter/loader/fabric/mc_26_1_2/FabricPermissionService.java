@@ -15,6 +15,12 @@ import ru.pml.core.permission.v1.PermissionRegistry;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 final class FabricPermissionService implements PermissionService {
 
@@ -86,23 +92,23 @@ final class FabricPermissionService implements PermissionService {
     }
 
     @Override
-    public @NotNull java.util.Collection<PermissionNode> nodes() {
+    public @NotNull Collection<PermissionNode> nodes() {
         return registry.nodes();
     }
 
     @Override
-    public @NotNull java.util.Collection<String> groups(@NotNull Object subject) {
+    public @NotNull Collection<String> groups(@NotNull Object subject) {
         CommandSourceStack source = asCommandSource(subject);
         if (source != null && source.getPlayer() != null) {
             return registry.subjectGroups(source.getPlayer().getGameProfile().name());
         }
         Entity e = asEntity(subject);
         if (e != null) return registry.subjectGroups(e.getName().getString());
-        return java.util.Collections.emptyList();
+        return Collections.emptyList();
     }
 
     @Override
-    public @NotNull java.util.Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
+    public @NotNull Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
 
     @Override
     public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
@@ -117,16 +123,16 @@ final class FabricPermissionService implements PermissionService {
     public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
 
     @Override
-    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return registry.assignments(); }
+    public @NotNull Map<String, Set<String>> assignments() { return registry.assignments(); }
 
     @Override
     public void saveState() {
-        try { registry.saveTo(java.nio.file.Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.saveTo(Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
     }
 
     @Override
     public void loadState() {
-        try { registry.loadFrom(java.nio.file.Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.loadFrom(Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
     }
 
     @Override
@@ -146,7 +152,7 @@ final class FabricPermissionService implements PermissionService {
             return new PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
         }
         String n = node.trim();
-        java.util.List<String> trace = new java.util.ArrayList<String>();
+        List<String> trace = new ArrayList<String>();
         trace.add("node="+n);
         trace.add("world="+safe(context.world()));
         CommandSourceStack source = asCommandSource(context.subject());
@@ -206,9 +212,9 @@ final class FabricPermissionService implements PermissionService {
     }
 
 
-    private static PermissionDecision withTrace(PermissionDecision d, java.util.List<String> base) {
+    private static PermissionDecision withTrace(PermissionDecision d, List<String> base) {
         if (d == null) return null;
-        java.util.List<String> t = new java.util.ArrayList<String>(base);
+        List<String> t = new ArrayList<String>(base);
         t.addAll(d.trace());
         return new PermissionDecision(d.allowed(), d.source(), d.defaultValue(), d.node(), t);
     }

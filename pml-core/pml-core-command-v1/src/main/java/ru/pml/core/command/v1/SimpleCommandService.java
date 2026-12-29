@@ -25,9 +25,10 @@ import java.util.concurrent.CompletableFuture;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
-import ru.pml.api.server.v1.Position;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.world.v1.WorldService;
+import java.util.Arrays;
+import ru.pml.api.server.v1.Position;
 
 /**
  * Portable command dispatcher with help and tab-completion.
@@ -375,7 +376,7 @@ public final class SimpleCommandService implements CommandService {
                         if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
                             Optional<Position> pos = ((PlayerAudience) p.get()).position();
                             if (pos.isPresent()) {
-                                ru.pml.api.server.v1.Position pp = pos.get();
+                                Position pp = pos.get();
                                 out.add(String.valueOf((int) Math.floor(pp.x())));
                                 out.add(String.valueOf((int) Math.floor(pp.x())) + " " + String.valueOf((int) Math.floor(pp.y())) + " " + String.valueOf((int) Math.floor(pp.z())));
                             }
@@ -397,7 +398,7 @@ public final class SimpleCommandService implements CommandService {
             return out;
         }
         if (type == CommandArg.Type.BOOL) {
-            return java.util.Arrays.asList("true", "false");
+            return Arrays.asList("true", "false");
         }
         if (ctx == null) return Collections.emptyList();
         try {

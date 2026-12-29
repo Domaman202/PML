@@ -6,7 +6,6 @@ import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-import ru.pml.loader.api.Logger;
 
 import java.io.File;
 import java.lang.reflect.Method;
@@ -15,6 +14,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.jar.JarFile;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import ru.pml.loader.api.Logger;
 
 /**
  * Mixin plugin, который рано подхватывает mixin-конфиги PML-модов.
@@ -24,7 +26,7 @@ import java.util.jar.JarFile;
  */
 public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
 
-    private static final Logger LOG = ru.pml.loader.api.Logger.get("PML").named("PML mixin");
+    private static final Logger LOG = Logger.get("PML").named("PML mixin");
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -77,7 +79,7 @@ public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
         URL url = jar.toURI().toURL();
         // URLClassLoader.addURL
         try {
-            Method m = java.net.URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
+            Method m = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
             m.setAccessible(true);
             m.invoke(cl, url);
             return true;
@@ -102,13 +104,13 @@ public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
         }
         for (String name : new String[] {"addCodeSource", "addPath"}) {
             try {
-                Method m = cl.getClass().getMethod(name, java.nio.file.Path.class);
+                Method m = cl.getClass().getMethod(name, Path.class);
                 m.invoke(cl, jar.toPath());
                 return true;
             } catch (Throwable ignored) {
             }
             try {
-                Method m = cl.getClass().getDeclaredMethod(name, java.nio.file.Path.class);
+                Method m = cl.getClass().getDeclaredMethod(name, Path.class);
                 m.setAccessible(true);
                 m.invoke(cl, jar.toPath());
                 return true;
@@ -119,7 +121,7 @@ public final class PmlMixinBootstrapPlugin implements IMixinConfigPlugin {
         try {
             Class<?> iface = Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClassLoaderInterface");
             if (iface.isInstance(cl)) {
-                Method m = iface.getMethod("addCodeSource", java.nio.file.Path.class);
+                Method m = iface.getMethod("addCodeSource", Path.class);
                 m.invoke(cl, jar.toPath());
                 return true;
             }

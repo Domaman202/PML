@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.MixinDiscoveryResult;
-import ru.pml.loader.api.Logger;
 
 import java.io.File;
 import java.lang.instrument.ClassFileTransformer;
@@ -13,6 +12,9 @@ import java.lang.reflect.Method;
 import java.security.ProtectionDomain;
 import java.util.List;
 import java.util.jar.JarFile;
+import java.net.URL;
+import java.util.ArrayList;
+import ru.pml.loader.api.Logger;
 
 /**
  * Опциональный агент: поднимает настоящий SpongePowered Mixin и регистрирует
@@ -88,7 +90,7 @@ public final class PmlAgent {
         }
         // 2) Jar containing this class (works when agent is loaded as its own jar)
         try {
-            java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
+            URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
             if (loc != null) {
                 File f = new File(loc.toURI());
                 if (f.isFile() && f.getName().endsWith(".jar") && f.getName().startsWith("pml-loader-agent")) {
@@ -114,7 +116,7 @@ public final class PmlAgent {
         }
         // 4) Fallback to code-source jar even if name doesn't match (may be plugin jar with Agent-Class manifest)
         try {
-            java.net.URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
+            URL loc = PmlAgent.class.getProtectionDomain().getCodeSource().getLocation();
             if (loc != null) {
                 File f = new File(loc.toURI());
                 if (f.isFile() && f.getName().endsWith(".jar")) return f.getAbsolutePath();
@@ -142,7 +144,7 @@ public final class PmlAgent {
         }
         LOG.info("Mixin bootstrapped via MixinBootstrap (" + boot.detail() + ")");
 
-        List<String> configs = new java.util.ArrayList<String>(MixinConfigRegistrar.discover(loader, LOG));
+        List<String> configs = new ArrayList<String>(MixinConfigRegistrar.discover(loader, LOG));
         if (PmlAgent.class.getClassLoader().getResource("pml-builtin.mixins.json") != null && !configs.contains("pml-builtin.mixins.json")) {
             configs.add(0, "pml-builtin.mixins.json");
             LOG.info("PML: added builtin mixin config pml-builtin.mixins.json");
@@ -212,7 +214,7 @@ public final class PmlAgent {
                                 m.setAccessible(true);
                             }
                             transformMethod = m;
-                            ru.pml.loader.api.Logger.get("PML").info("[PML agent][INFO] PML: Mixin transformer resolved lazily");
+                            Logger.get("PML").info("[PML agent][INFO] PML: Mixin transformer resolved lazily");
                         }
                         String dot = className.replace('/', '.');
                         Object out = transformMethod.invoke(transformer, dot, dot, classfileBuffer);
@@ -224,7 +226,7 @@ public final class PmlAgent {
                     } catch (Throwable t) {
                         if (!warned) {
                             warned = true;
-                            ru.pml.loader.api.Logger.get("PML").warn("[PML agent][WARN] Mixin transform error: " + t);
+                            Logger.get("PML").warn("[PML agent][WARN] Mixin transform error: " + t);
                         }
                         return null;
                     }

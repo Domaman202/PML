@@ -1,5 +1,5 @@
 /*
- * Inventory/Item API v2.
+ * Inventory/Item API v1.
  */
 dependencies {
     api project(':pml-api:pml-api-base')

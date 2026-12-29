@@ -37,7 +37,7 @@ include ':pml-api:pml-api-server-v1'
 include ':pml-api:pml-api-world-v1'
 include ':pml-api:pml-api-gui-v1'
 include ':pml-api:pml-api-network-v1'
-include ':pml-api:pml-api-inventory-v2'
+include ':pml-api:pml-api-inventory-v1'
 include ':pml-api:pml-api-display-v1'
 
 // --- Loader ---

@@ -51,6 +51,9 @@ import ru.pml.loader.core.PmlBuiltinCommands;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Collection;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Минимальный bootstrap PML на Fabric 26.1.2.
@@ -150,7 +153,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(ServerService.class, new FabricServerService(() -> this.mcServer))
                 .service(ru.pml.api.world.v1.WorldService.class, new FabricWorldService(() -> this.mcServer, schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FabricMenuService())
-                .service(ru.pml.api.inventory.v2.InventoryService.class, new FabricInventoryService())
+                .service(ru.pml.api.inventory.v1.InventoryService.class, new FabricInventoryService())
                 .service(DisplayService.class, new FabricDisplayService())
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)
@@ -257,7 +260,7 @@ public final class FabricPmlLoaderAdapter {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             try {
                 ServerPlayer player = handler.getPlayer();
-                java.util.UUID id = player.getUUID();
+                UUID id = player.getUUID();
                 String name = player.getName().getString();
                 // Откладываем на следующий server task, чтобы игрок уже был в player list / сервисах.
                 server.execute(() -> {
@@ -396,10 +399,10 @@ public final class FabricPmlLoaderAdapter {
 
         @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
-        @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
-        @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+        @Override public Collection<CommandSpec> commands() { return delegate.commands(); }
+        @Override public Optional<CommandSpec> get(String name) { return delegate.get(name); }
+        @Override public boolean dispatch(CommandSender sender, String label, List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public List<String> suggest(CommandSender sender, String label, List<String> args) { return delegate.suggest(sender, label, args); }
     }
 
     private static void registerPermissions(CommandSpec spec, PermissionService permissions) {
@@ -424,9 +427,9 @@ public final class FabricPmlLoaderAdapter {
 
         @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
-        @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
-        @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public java.util.List<String> suggest(CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+        @Override public Collection<CommandSpec> commands() { return delegate.commands(); }
+        @Override public Optional<CommandSpec> get(String name) { return delegate.get(name); }
+        @Override public boolean dispatch(CommandSender sender, String label, List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public List<String> suggest(CommandSender sender, String label, List<String> args) { return delegate.suggest(sender, label, args); }
     }
 }

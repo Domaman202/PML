@@ -5,6 +5,7 @@ import ru.pml.api.text.v1.Text;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.Optional;
 
 /**
  * Аудитория игрока.
@@ -65,15 +66,15 @@ public interface PlayerAudience extends Audience {
     /**
      * Текущая позиция игрока (если доступна).
      */
-    default @NotNull java.util.Optional<Position> position() {
-        return java.util.Optional.empty();
+    default @NotNull Optional<Position> position() {
+        return Optional.empty();
     }
 
     /**
      * Имя мира игрока (если доступно).
      */
-    default @NotNull java.util.Optional<String> worldName() {
-        return java.util.Optional.empty();
+    default @NotNull Optional<String> worldName() {
+        return Optional.empty();
     }
 
     /**

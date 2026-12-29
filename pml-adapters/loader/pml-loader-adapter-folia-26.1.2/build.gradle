@@ -34,7 +34,7 @@ dependencies {
     implementation project(':pml-api:pml-api-server-v1')
     implementation project(':pml-api:pml-api-world-v1')
     implementation project(':pml-api:pml-api-gui-v1')
-    implementation project(':pml-api:pml-api-inventory-v2')
+    implementation project(':pml-api:pml-api-inventory-v1')
     implementation project(':pml-api:pml-api-display-v1')
     implementation project(':pml-api:pml-api-network-v1')
     implementation project(':pml-core:pml-core-command-v1')

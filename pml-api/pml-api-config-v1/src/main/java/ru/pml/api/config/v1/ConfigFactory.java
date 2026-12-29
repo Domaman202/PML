@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.function.Consumer;
 
 /** Простой конфиг без привязки к формату платформы. */
 @Stable
@@ -200,8 +202,8 @@ public interface ConfigFactory {
         }
 
         /** Возвращает копию всех значений (если поддерживается реализацией). */
-        default @NotNull java.util.Map<String, String> values() {
-            return java.util.Collections.emptyMap();
+        default @NotNull Map<String, String> values() {
+            return Collections.emptyMap();
         }
 
         /**
@@ -295,7 +297,7 @@ public interface ConfigFactory {
             String p = prefix == null ? "" : prefix.trim();
             if (p.isEmpty()) return values();
             String dot = p.endsWith(".") ? p : (p + ".");
-            Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+            Map<String, String> out = new LinkedHashMap<String, String>();
             for (Map.Entry<String, String> e : values().entrySet()) {
                 String k = e.getKey();
                 if (k != null && k.startsWith(dot)) out.put(k.substring(dot.length()), e.getValue());
@@ -318,9 +320,9 @@ public interface ConfigFactory {
         default @NotNull Map<String, String> snapshot() { return values(); }
 
         /** Хук до reload (получает событие; after может быть пустым). */
-        default @NotNull AutoCloseable onBeforeReload(@NotNull java.util.function.Consumer<ConfigReloadEvent> listener) { return () -> { }; }
+        default @NotNull AutoCloseable onBeforeReload(@NotNull Consumer<ConfigReloadEvent> listener) { return () -> { }; }
 
         /** Хук после reload (с diff before/after). */
-        default @NotNull AutoCloseable onAfterReload(@NotNull java.util.function.Consumer<ConfigReloadEvent> listener) { return () -> { }; }
+        default @NotNull AutoCloseable onAfterReload(@NotNull Consumer<ConfigReloadEvent> listener) { return () -> { }; }
     }
 }

@@ -3,6 +3,9 @@ package ru.pml.api.command.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import ru.pml.api.permission.v1.PermissionDefault;
+import java.util.UUID;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -31,7 +34,7 @@ public final class CommandArg<T> {
         DOUBLE("дробное число"),
         /** Логическое значение ({@code true/false}). */
         BOOL("true/false"),
-        /** UUID ({@link java.util.UUID}). */
+        /** UUID ({@link UUID}). */
         UUID("uuid"),
         /** Строка из фиксированного набора вариантов. */
         CHOICE("вариант"),
@@ -120,7 +123,7 @@ public final class CommandArg<T> {
     private final List<String> choices;
     private final Function<T, String> validator;
     private final String permission;
-    private final ru.pml.api.permission.v1.PermissionDefault permissionDefault;
+    private final PermissionDefault permissionDefault;
     private final boolean playerOnly;
     private final boolean consoleOnly;
     private final int arity; // how many input tokens this arg consumes
@@ -129,20 +132,20 @@ public final class CommandArg<T> {
     private final List<String> enumValues;
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices) {
-        this(name, description, required, greedy, type, suggestions, choices, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, -1, null, null, null);
+        this(name, description, required, greedy, type, suggestions, choices, null, null, PermissionDefault.OP, false, false, -1, null, null, null);
     }
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices, Function<T, String> validator) {
-        this(name, description, required, greedy, type, suggestions, choices, validator, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, -1, null, null, null);
+        this(name, description, required, greedy, type, suggestions, choices, validator, null, PermissionDefault.OP, false, false, -1, null, null, null);
     }
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices,
-                       Function<T, String> validator, String permission, ru.pml.api.permission.v1.PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly) {
+                       Function<T, String> validator, String permission, PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly) {
         this(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, -1, null, null, null);
     }
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices,
-                       Function<T, String> validator, String permission, ru.pml.api.permission.v1.PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly,
+                       Function<T, String> validator, String permission, PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly,
                        int arity, Double min, Double max, List<String> enumValues) {
         this.name = name;
         this.description = description;
@@ -157,7 +160,7 @@ public final class CommandArg<T> {
         }
         this.validator = validator;
         this.permission = (permission == null || permission.trim().isEmpty()) ? null : permission.trim();
-        this.permissionDefault = permissionDefault == null ? ru.pml.api.permission.v1.PermissionDefault.OP : permissionDefault;
+        this.permissionDefault = permissionDefault == null ? PermissionDefault.OP : permissionDefault;
         this.playerOnly = playerOnly;
         this.consoleOnly = consoleOnly;
         this.arity = arity;
@@ -218,8 +221,8 @@ public final class CommandArg<T> {
     }
 
     /** Создаёт обязательный UUID-аргумент. */
-    public static @NotNull CommandArg<java.util.UUID> uuid(@NotNull String name) {
-        return new CommandArg<java.util.UUID>(name, "", true, false, Type.UUID, null, null);
+    public static @NotNull CommandArg<UUID> uuid(@NotNull String name) {
+        return new CommandArg<UUID>(name, "", true, false, Type.UUID, null, null);
     }
 
     /** Создаёт аргумент игрока (онлайн). */
@@ -264,12 +267,12 @@ public final class CommandArg<T> {
 
     /** Позиция блока x y z (3 токена), поддерживает ~ относительные координаты. */
     public static @NotNull CommandArg<Position3> blockPos(@NotNull String name) {
-        return new CommandArg<Position3>(name, "", true, false, Type.BLOCK_POS, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 3, null, null, null);
+        return new CommandArg<Position3>(name, "", true, false, Type.BLOCK_POS, null, null, null, null, PermissionDefault.OP, false, false, 3, null, null, null);
     }
 
     /** Позиция x y z (3 токена), поддерживает ~ относительные координаты. */
     public static @NotNull CommandArg<Position3> vec3(@NotNull String name) {
-        return new CommandArg<Position3>(name, "", true, false, Type.VEC3, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 3, null, null, null);
+        return new CommandArg<Position3>(name, "", true, false, Type.VEC3, null, null, null, null, PermissionDefault.OP, false, false, 3, null, null, null);
     }
 
     /** Длительность: 20t/5s/2m/1h/1d. Возвращает DurationValue. */
@@ -279,12 +282,12 @@ public final class CommandArg<T> {
 
     /** Целое в диапазоне [min,max]. */
     public static @NotNull CommandArg<Integer> intRange(@NotNull String name, int min, int max) {
-        return new CommandArg<Integer>(name, "", true, false, Type.INT_RANGE, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
+        return new CommandArg<Integer>(name, "", true, false, Type.INT_RANGE, null, null, null, null, PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
     }
 
     /** Дробное в диапазоне [min,max]. */
     public static @NotNull CommandArg<Double> doubleRange(@NotNull String name, double min, double max) {
-        return new CommandArg<Double>(name, "", true, false, Type.DOUBLE_RANGE, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
+        return new CommandArg<Double>(name, "", true, false, Type.DOUBLE_RANGE, null, null, null, null, PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
     }
 
     /** Оффлайн-игрок: имя или UUID. */
@@ -298,7 +301,7 @@ public final class CommandArg<T> {
         for (Object c : enumClass.getEnumConstants()) {
             if (c instanceof Enum<?>) vals.add(((Enum<?>) c).name().toLowerCase(Locale.ROOT));
         }
-        return new CommandArg<String>(name, "", true, false, Type.ENUM, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, null, null, vals);
+        return new CommandArg<String>(name, "", true, false, Type.ENUM, null, null, null, null, PermissionDefault.OP, false, false, 1, null, null, vals);
     }
 
     /** Устанавливает описание аргумента. */
@@ -339,10 +342,10 @@ public final class CommandArg<T> {
 
     /** Требование права для использования/подсказки этого аргумента. */
     public @NotNull CommandArg<T> permission(@Nullable String permission) {
-        return permission(permission, ru.pml.api.permission.v1.PermissionDefault.OP);
+        return permission(permission, PermissionDefault.OP);
     }
 
-    public @NotNull CommandArg<T> permission(@Nullable String permission, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
+    public @NotNull CommandArg<T> permission(@Nullable String permission, @NotNull PermissionDefault def) {
         return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, def, playerOnly, consoleOnly);
     }
 
@@ -357,7 +360,7 @@ public final class CommandArg<T> {
     }
 
     public @Nullable String permission() { return permission; }
-    public @NotNull ru.pml.api.permission.v1.PermissionDefault permissionDefault() { return permissionDefault; }
+    public @NotNull PermissionDefault permissionDefault() { return permissionDefault; }
     public boolean isPlayerOnly() { return playerOnly; }
     public boolean isConsoleOnly() { return consoleOnly; }
     /** Кол-во токенов, потребляемых аргументом (<=0 = авто по типу). */
@@ -459,7 +462,7 @@ public final class CommandArg<T> {
             }
             case UUID:
                 try {
-                    return ParseResult.ok(java.util.UUID.fromString(value.trim()));
+                    return ParseResult.ok(UUID.fromString(value.trim()));
                 } catch (IllegalArgumentException e) {
                     return ParseResult.error("ожидался UUID");
                 }
@@ -550,7 +553,7 @@ public final class CommandArg<T> {
                 String v = value.trim();
                 if (v.isEmpty()) return ParseResult.error("ожидался ник или UUID игрока");
                 try {
-                    java.util.UUID uuid = java.util.UUID.fromString(v);
+                    UUID uuid = UUID.fromString(v);
                     return ParseResult.ok(new OfflinePlayerRef(null, uuid));
                 } catch (IllegalArgumentException ignored) {
                     return ParseResult.ok(new OfflinePlayerRef(v, null));

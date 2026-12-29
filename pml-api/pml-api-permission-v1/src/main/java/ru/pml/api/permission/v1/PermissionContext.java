@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Collection;
 
 /**
  * Контекст проверки прав (player/world/groups/атрибуты).
@@ -61,7 +62,7 @@ public final class PermissionContext {
             if (group != null && !group.trim().isEmpty()) this.groups.add(group.trim());
             return this;
         }
-        public @NotNull Builder groups(@Nullable java.util.Collection<String> groups) {
+        public @NotNull Builder groups(@Nullable Collection<String> groups) {
             if (groups != null) for (String g : groups) group(g);
             return this;
         }

@@ -1,7 +1,7 @@
-package ru.pml.api.inventory.v2;
+package ru.pml.api.inventory.v1;
 
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.inventory.v2.ItemStack;
+import ru.pml.api.inventory.v1.ItemStack;
 
 /**
  * Контекстный маппер ItemStack (например с доступом к registryAccess на Fabric).

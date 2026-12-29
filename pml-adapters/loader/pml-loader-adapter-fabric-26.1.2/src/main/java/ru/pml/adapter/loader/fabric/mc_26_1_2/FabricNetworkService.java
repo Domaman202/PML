@@ -16,6 +16,7 @@ import ru.pml.core.network.v1.SimpleNetworkService;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.nio.charset.StandardCharsets;
 
 final class FabricNetworkService extends SimpleNetworkService {
     private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("NET/FABRIC");
@@ -28,7 +29,7 @@ final class FabricNetworkService extends SimpleNetworkService {
             new CustomPacketPayload.Type<PmlNetPayload>(Identifier.parse(PmlNetWire.WIRE_CHANNEL));
     static final StreamCodec<RegistryFriendlyByteBuf, PmlNetPayload> CODEC = StreamCodec.of(
             (buf, payload) -> {
-                byte[] ch = payload.channel().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] ch = payload.channel().getBytes(StandardCharsets.UTF_8);
                 byte[] data = payload.data();
                 buf.writeInt(ch.length);
                 buf.writeBytes(ch);
@@ -44,7 +45,7 @@ final class FabricNetworkService extends SimpleNetworkService {
                 if (dataLen < 0) throw new IllegalArgumentException("Bad payload length: " + dataLen);
                 byte[] data = new byte[dataLen];
                 buf.readBytes(data);
-                return new PmlNetPayload(new String(ch, java.nio.charset.StandardCharsets.UTF_8), data);
+                return new PmlNetPayload(new String(ch, StandardCharsets.UTF_8), data);
             }
     );
 

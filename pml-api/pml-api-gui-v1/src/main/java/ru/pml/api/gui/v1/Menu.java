@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import ru.pml.api.server.v1.PlayerAudience;
 
 /**
  * Неизменяемое описание меню.
@@ -22,7 +23,7 @@ public final class Menu {
     private final MenuRules rules;
     private final Consumer<MenuClick> globalClick;
     private final Consumer<MenuHandle> onOpen;
-    private final Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
+    private final Consumer<PlayerAudience> onClose;
     private final MenuItem filler;
 
     private Menu(Builder b) {
@@ -46,7 +47,7 @@ public final class Menu {
     /** Глобальный обработчик кликов (вызывается для кликов по меню). */
     public @Nullable Consumer<MenuClick> globalClick() { return globalClick; }
     public @Nullable Consumer<MenuHandle> onOpen() { return onOpen; }
-    public @Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose() { return onClose; }
+    public @Nullable Consumer<PlayerAudience> onClose() { return onClose; }
     /** Заполнитель readonly-слотов (опционально). */
     public @Nullable MenuItem filler() { return filler; }
 
@@ -57,7 +58,7 @@ public final class Menu {
         private MenuRules rules = MenuRules.denyAll();
         private Consumer<MenuClick> globalClick;
         private Consumer<MenuHandle> onOpen;
-        private Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
+        private Consumer<PlayerAudience> onClose;
         private MenuItem filler;
 
         public @NotNull Builder title(@NotNull Text title) {
@@ -90,7 +91,7 @@ public final class Menu {
         }
 
         public @NotNull Builder onOpen(@Nullable Consumer<MenuHandle> onOpen) { this.onOpen = onOpen; return this; }
-        public @NotNull Builder onClose(@Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose) { this.onClose = onClose; return this; }
+        public @NotNull Builder onClose(@Nullable Consumer<PlayerAudience> onClose) { this.onClose = onClose; return this; }
         /** Установить readonly filler для пустых слотов. */
         public @NotNull Builder filler(@Nullable MenuItem filler) { this.filler = filler; return this; }
 

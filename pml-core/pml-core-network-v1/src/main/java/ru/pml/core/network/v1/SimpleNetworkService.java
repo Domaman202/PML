@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import ru.pml.loader.api.Logger;
 
 /**
  * Base network service with local handler registry and dispatch helper.
@@ -156,7 +157,7 @@ public class SimpleNetworkService implements NetworkService {
      */
     protected void handleHandshake(@NotNull NetworkMessage message) {
         NetworkCapabilities caps = PmlNetHandshake.decode(message.payload());
-        ru.pml.loader.api.Logger.get("NET/CORE").debug("handleHandshake side=" + message.side() + " channel=" + message.channelId() + " caps=" + caps);
+        Logger.get("NET/CORE").debug("handleHandshake side=" + message.side() + " channel=" + message.channelId() + " caps=" + caps);
         if (message.side() == NetworkSide.CLIENT) {
             // Client received server capabilities.
             this.serverCapabilities = caps;

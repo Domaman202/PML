@@ -1,4 +1,4 @@
-package ru.pml.api.inventory.v2;
+package ru.pml.api.inventory.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

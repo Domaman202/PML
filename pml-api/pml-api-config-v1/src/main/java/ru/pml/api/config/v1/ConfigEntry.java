@@ -3,6 +3,7 @@ package ru.pml.api.config.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
+import java.util.List;
 
 /** Одно объявление ключа: тип, значение по умолчанию и комментарий. */
 @Stable
@@ -50,7 +51,7 @@ public interface ConfigEntry {
         return of(key, Double.class, Double.valueOf(defaultValue), comment);
     }
 
-    static @NotNull ConfigEntry ofStringList(@NotNull String key, @Nullable java.util.List<String> defaultValue, @Nullable String comment) {
+    static @NotNull ConfigEntry ofStringList(@NotNull String key, @Nullable List<String> defaultValue, @Nullable String comment) {
         String joined = "";
         if (defaultValue != null && !defaultValue.isEmpty()) {
             StringBuilder sb = new StringBuilder();
@@ -61,6 +62,6 @@ public interface ConfigEntry {
             }
             joined = sb.toString();
         }
-        return of(key, java.util.List.class, joined, comment);
+        return of(key, List.class, joined, comment);
     }
 }

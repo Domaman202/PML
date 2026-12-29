@@ -10,6 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.text.v1.Text;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 final class FoliaTexts {
     private FoliaTexts() {}
@@ -29,7 +31,7 @@ final class FoliaTexts {
                 return Component.text(text.text());
             case TRANSLATABLE: {
                 if (text.args().isEmpty()) return Component.translatable(text.text());
-                java.util.List<Component> args = new java.util.ArrayList<Component>(text.args().size());
+                List<Component> args = new ArrayList<Component>(text.args().size());
                 for (Object a : text.args()) {
                     if (a instanceof Text) args.add(toAdventure((Text) a));
                     else if (a instanceof Component) args.add((Component) a);

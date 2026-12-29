@@ -7,14 +7,16 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.inventory.v2.InventoryService;
-import ru.pml.api.inventory.v2.PlayerInventory;
+import ru.pml.api.inventory.v1.InventoryService;
+import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.text.v1.Text;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.Map;
 
 /** Folia/Paper реализация {@link InventoryService}. */
 final class FoliaInventoryService implements InventoryService {
@@ -38,7 +40,7 @@ final class FoliaInventoryService implements InventoryService {
         @Override public int size() { return inv.getSize(); }
 
         @Override
-        public @NotNull Optional<ru.pml.api.inventory.v2.ItemStack> get(int slot) {
+        public @NotNull Optional<ru.pml.api.inventory.v1.ItemStack> get(int slot) {
             if (slot < 0 || slot >= inv.getSize()) return Optional.empty();
             ItemStack it = inv.getItem(slot);
             if (it == null || it.getType() == Material.AIR) return Optional.empty();
@@ -46,13 +48,13 @@ final class FoliaInventoryService implements InventoryService {
         }
 
         @Override
-        public void set(int slot, ru.pml.api.inventory.v2.ItemStack stack) {
+        public void set(int slot, ru.pml.api.inventory.v1.ItemStack stack) {
             if (slot < 0 || slot >= inv.getSize()) return;
             inv.setItem(slot, toBukkit(stack));
         }
 
         @Override
-        public boolean add(@NotNull ru.pml.api.inventory.v2.ItemStack stack) {
+        public boolean add(@NotNull ru.pml.api.inventory.v1.ItemStack stack) {
             if (stack == null) return false;
             int remaining = Math.max(1, stack.amount());
             boolean anyInserted = false;
@@ -61,7 +63,7 @@ final class FoliaInventoryService implements InventoryService {
                 int chunk = Math.min(remaining, max);
                 ItemStack b = toBukkit(stack, chunk);
                 if (b == null) break;
-                java.util.Map<Integer, ItemStack> left = inv.addItem(b);
+                Map<Integer, ItemStack> left = inv.addItem(b);
                 int inserted = chunk - (left.isEmpty() ? 0 : left.values().iterator().next().getAmount());
                 if (inserted > 0) anyInserted = true;
                 if (!left.isEmpty()) break;
@@ -71,18 +73,18 @@ final class FoliaInventoryService implements InventoryService {
         }
 
         @Override
-        public @NotNull List<Optional<ru.pml.api.inventory.v2.ItemStack>> contents() {
-            List<Optional<ru.pml.api.inventory.v2.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v2.ItemStack>>(inv.getSize());
+        public @NotNull List<Optional<ru.pml.api.inventory.v1.ItemStack>> contents() {
+            List<Optional<ru.pml.api.inventory.v1.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v1.ItemStack>>(inv.getSize());
             for (int i = 0; i < inv.getSize(); i++) out.add(get(i));
             return out;
         }
     }
 
-    static ItemStack toBukkit(ru.pml.api.inventory.v2.ItemStack stack) {
+    static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack) {
         return toBukkit(stack, stack == null ? 1 : stack.amount());
     }
 
-    static ItemStack toBukkit(ru.pml.api.inventory.v2.ItemStack stack, int amount) {
+    static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
         if (stack == null) return null;
         Material mat = Material.matchMaterial(stack.itemId());
         if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.itemId());
@@ -115,7 +117,7 @@ final class FoliaInventoryService implements InventoryService {
             } catch (Throwable ignored) {}
             // v2: enchants (best-effort by NamespacedKey)
             try {
-                for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
                     if (e.getKey() == null) continue;
                     org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.fromString(e.getKey()));
                     if (ench != null) meta.addEnchant(ench, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()), true);
@@ -129,9 +131,9 @@ final class FoliaInventoryService implements InventoryService {
                 ItemMeta m2 = it.getItemMeta();
                 if (m2 != null) {
                     org.bukkit.persistence.PersistentDataContainer pdc = m2.getPersistentDataContainer();
-                    for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+                    for (Map.Entry<String, String> e : stack.components().entrySet()) {
                         if (e.getKey() == null || e.getValue() == null) continue;
-                        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(e.getKey().contains(":") ? e.getKey() : ("pml:" + e.getKey().toLowerCase(java.util.Locale.ROOT).replace(' ', '_')));
+                        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(e.getKey().contains(":") ? e.getKey() : ("pml:" + e.getKey().toLowerCase(Locale.ROOT).replace(' ', '_')));
                         if (key != null) pdc.set(key, org.bukkit.persistence.PersistentDataType.STRING, e.getValue());
                     }
                     it.setItemMeta(m2);
@@ -141,12 +143,12 @@ final class FoliaInventoryService implements InventoryService {
         return it;
     }
 
-    static ru.pml.api.inventory.v2.ItemStack fromBukkit(ItemStack it) {
+    static ru.pml.api.inventory.v1.ItemStack fromBukkit(ItemStack it) {
         String id = "minecraft:stone";
         try {
             if (it.getType().getKey() != null) id = it.getType().getKey().toString();
         } catch (Throwable ignored) {}
-        ru.pml.api.inventory.v2.ItemStack.Builder b = ru.pml.api.inventory.v2.ItemStack.builder(id).amount(it.getAmount());
+        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).amount(it.getAmount());
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
             try {
@@ -156,7 +158,7 @@ final class FoliaInventoryService implements InventoryService {
         return b.build();
     }
 
-    private static int maxStackSize(ru.pml.api.inventory.v2.ItemStack stack) {
+    private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
             Material mat = Material.matchMaterial(stack == null ? "stone" : stack.itemId());
             if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.itemId()));

@@ -7,6 +7,7 @@ import ru.pml.api.text.v1.Text;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Портируемый fallback-хэндл меню: обновление через переоткрытие меню.
@@ -17,7 +18,7 @@ final class SimpleMenuHandle implements MenuHandle {
     private volatile Text title;
     private volatile int rows;
     private volatile MenuRules rules;
-    private volatile java.util.function.Consumer<MenuClick> globalClick;
+    private volatile Consumer<MenuClick> globalClick;
     private final Map<Integer, MenuItem> items = new LinkedHashMap<Integer, MenuItem>();
     private volatile boolean open = true;
 

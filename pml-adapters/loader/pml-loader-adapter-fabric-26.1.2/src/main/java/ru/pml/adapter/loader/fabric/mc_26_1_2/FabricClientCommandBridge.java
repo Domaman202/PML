@@ -23,6 +23,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import ru.pml.api.command.v1.CommandArg;
+import ru.pml.api.permission.v1.PermissionContext;
+import ru.pml.loader.api.Logger;
 
 /**
  * Мост между PML {@code ClientCommandService} и клиентским Brigadier Fabric.
@@ -96,7 +99,7 @@ final class FabricClientCommandBridge {
         if (child.consoleOnly()) b.consoleOnly();
         for (CommandSpec gc : child.children()) b.then(gc);
         try {
-            for (ru.pml.api.command.v1.CommandArg arg : child.args()) b.arg(arg);
+            for (CommandArg arg : child.args()) b.arg(arg);
         } catch (Throwable ignored) {}
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
@@ -166,7 +169,7 @@ final class FabricClientCommandBridge {
         try {
             CommandSender sender = new FabricCommandSender(source, permissions);
             if (permission == null || permission.trim().isEmpty()) return true;
-            ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+            PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
                     .playerName(sender.name());
             if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
             PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
@@ -205,7 +208,7 @@ final class FabricClientCommandBridge {
             commands.dispatch(sender, commandName, args);
             return 1;
         } catch (Throwable t) {
-            ru.pml.loader.api.Logger.get("PML").error("Command bridge execution failed", t);
+            Logger.get("PML").error("Command bridge execution failed", t);
             return 0;
         }
     }

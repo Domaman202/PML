@@ -16,7 +16,7 @@ import ru.pml.api.config.v1.ConfigValidation;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.gui.v1.PaginatedMenu;
-import ru.pml.api.inventory.v2.InventoryService;
+import ru.pml.api.inventory.v1.InventoryService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import ru.pml.api.inventory.v2.ItemStack;
+import ru.pml.api.inventory.v1.ItemStack;
 import ru.pml.api.command.v1.Args;
 import ru.pml.api.command.v1.CommandContext2;
 import ru.pml.api.command.v1.Suggestions;
@@ -60,6 +60,8 @@ import ru.pml.api.world.v1.WorldService;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.loader.api.UniversalMod;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Минимальный пример мода для PML.
@@ -72,8 +74,8 @@ public final class ExampleMod implements UniversalMod {
     private final AtomicInteger helloBossBarTick = new AtomicInteger();
     private volatile String helloGreeting = "Привет от PML";
     private volatile String opPassword = "";
-    private final java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList>();
-    private final java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask>();
+    private final ConcurrentHashMap<UUID, LiveTabList> tabs = new ConcurrentHashMap<UUID, LiveTabList>();
+    private final ConcurrentHashMap<UUID, ScheduledTask> tabTasks = new ConcurrentHashMap<UUID, ScheduledTask>();
 
     private volatile PlatformContext ctx;
     private volatile ModScope runtimeScope;
@@ -402,7 +404,7 @@ public final class ExampleMod implements UniversalMod {
                 try { cfg.watch(); } catch (Throwable ignored) {}
                 log.info("[ExampleMod] config watch active: " + cfg.name() + " watching=" + cfg.isWatching());
                 // v2.1 typed/object binding demo
-                java.util.Map<String, String> bossbar = ConfigBinder.bind(cfg, "bossbar", m -> m);
+                Map<String, String> bossbar = ConfigBinder.bind(cfg, "bossbar", m -> m);
                 log.info("[ExampleMod] config bind section bossbar: " + bossbar);
             } catch (Throwable t) {
                 log.warn("[ExampleMod] config demo failed: " + t);
@@ -444,7 +446,7 @@ public final class ExampleMod implements UniversalMod {
 
             // Небольшая задержка: на join игрок может ещё не быть виден в ServerService/onlinePlayers(),
             // а клиент может быть не готов к title/tab/sidebar пакетам.
-            java.util.Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(Scheduler.class);
+            Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(Scheduler.class);
             if (scheduler.isPresent()) {
                 Scheduler sch = scheduler.get();
                 Object nativePlayer = event.nativePlayer();
@@ -612,11 +614,11 @@ public final class ExampleMod implements UniversalMod {
                         .addLore(Text.literal("PaginatedMenu компонент").color(TextColor.GRAY))
                         .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
                         .build()
-        ).entries(java.util.Arrays.asList("Инфо"));
+        ).entries(Arrays.asList("Инфо"));
         Menu built = pm.page(0).build(1);
         // Добавим кнопку назад/закрыть поверх (простая демонстрация компонента)
         Menu.Builder b2 = Menu.builder().title(built.title()).rows(built.rows()).rules(rules);
-        for (java.util.Map.Entry<Integer, MenuItem> e : built.items().entrySet()) b2.item(e.getValue());
+        for (Map.Entry<Integer, MenuItem> e : built.items().entrySet()) b2.item(e.getValue());
         b2.item(MenuItem.builder(10).item("minecraft:arrow").name(Text.literal("Пред. страница").color(TextColor.AQUA)).onClick(click -> openPage.accept(0)).build());
         b2.item(MenuItem.builder(22).item("minecraft:barrier").name(Text.literal("Закрыть").color(TextColor.RED)).onClick(MenuClick::close).build());
         return b2.build();

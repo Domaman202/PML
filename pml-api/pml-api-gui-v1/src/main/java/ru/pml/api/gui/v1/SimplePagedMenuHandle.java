@@ -27,7 +27,7 @@ public final class SimplePagedMenuHandle implements PagedMenuHandle {
 
     @Override public @NotNull PlayerAudience player() { return delegate.player(); }
     @Override public void update() { delegate.update(); }
-    @Override public void setItem(int slot, @NotNull ru.pml.api.gui.v1.MenuItem item) { delegate.setItem(slot, item); }
+    @Override public void setItem(int slot, @NotNull MenuItem item) { delegate.setItem(slot, item); }
     @Override public void clearItem(int slot) { delegate.clearItem(slot); }
     @Override public void close() { stopRefresh(); delegate.close(); }
     @Override public boolean isOpen() { return delegate.isOpen(); }

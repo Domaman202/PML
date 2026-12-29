@@ -14,6 +14,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 
 /**
  * Потокобезопасный реестр метаданных permission-нод.
@@ -79,13 +85,13 @@ public final class PermissionRegistry {
     }
 
     /** subjectKey -> groups (копия для отладки/команд). */
-    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() {
+    public @NotNull Map<String, Set<String>> assignments() {
         synchronized (lock) {
-            java.util.Map<String, java.util.Set<String>> out = new java.util.LinkedHashMap<String, java.util.Set<String>>();
-            for (java.util.Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
+            Map<String, Set<String>> out = new LinkedHashMap<String, Set<String>>();
+            for (Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
                 out.put(e.getKey(), Collections.unmodifiableSet(new LinkedHashSet<String>(e.getValue())));
             }
-            return java.util.Collections.unmodifiableMap(out);
+            return Collections.unmodifiableMap(out);
         }
     }
 
@@ -110,7 +116,7 @@ public final class PermissionRegistry {
                 if (group == null) continue;
                 Boolean v = matchNode(group.permissions(), n);
                 if (v != null) {
-                    java.util.List<String> trace = new java.util.ArrayList<String>();
+                    List<String> trace = new ArrayList<String>();
                     trace.add("group=" + group.name());
                     trace.add("node=" + n);
                     trace.add("matched=" + v);
@@ -166,30 +172,30 @@ public final class PermissionRegistry {
     }
 
     /** Простая персистентность: groups.<name>.parents / groups.<name>.perm.<node>=true|false ; assign.<subject>=g1,g2 */
-    public synchronized void saveTo(@NotNull java.nio.file.Path file) throws java.io.IOException {
-        java.util.Properties p = new java.util.Properties();
+    public synchronized void saveTo(@NotNull Path file) throws IOException {
+        Properties p = new Properties();
         synchronized (lock) {
             for (PermissionGroup g : groups.values()) {
                 p.setProperty("group." + g.name() + ".parents", String.join(",", g.parents()));
-                for (java.util.Map.Entry<String, Boolean> e : g.permissions().entrySet()) {
+                for (Map.Entry<String, Boolean> e : g.permissions().entrySet()) {
                     p.setProperty("group." + g.name() + ".perm." + e.getKey(), String.valueOf(Boolean.TRUE.equals(e.getValue())));
                 }
             }
-            for (java.util.Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
+            for (Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
                 p.setProperty("assign." + e.getKey(), String.join(",", e.getValue()));
             }
         }
-        java.nio.file.Files.createDirectories(file.getParent());
-        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(file)) { p.store(out, "PML permissions"); }
+        Files.createDirectories(file.getParent());
+        try (OutputStream out = Files.newOutputStream(file)) { p.store(out, "PML permissions"); }
     }
 
-    public synchronized void loadFrom(@NotNull java.nio.file.Path file) throws java.io.IOException {
-        if (!java.nio.file.Files.exists(file)) return;
-        java.util.Properties p = new java.util.Properties();
-        try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) { p.load(in); }
+    public synchronized void loadFrom(@NotNull Path file) throws IOException {
+        if (!Files.exists(file)) return;
+        Properties p = new Properties();
+        try (InputStream in = Files.newInputStream(file)) { p.load(in); }
         synchronized (lock) {
             // groups
-            java.util.Map<String, PermissionGroup.Builder> builders = new LinkedHashMap<String, PermissionGroup.Builder>();
+            Map<String, PermissionGroup.Builder> builders = new LinkedHashMap<String, PermissionGroup.Builder>();
             for (String k : p.stringPropertyNames()) {
                 if (k.startsWith("group.") && k.endsWith(".parents")) {
                     String name = k.substring("group.".length(), k.length() - ".parents".length());

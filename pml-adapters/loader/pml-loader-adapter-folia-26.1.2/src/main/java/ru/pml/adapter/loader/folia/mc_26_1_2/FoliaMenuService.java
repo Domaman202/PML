@@ -301,7 +301,7 @@ final class FoliaMenuService implements MenuService, Listener {
         return new PlayerAudience() {
             @Override public void sendMessage(String message) { p.sendMessage(message == null ? "" : message); }
             @Override public void sendMessage(Text message) { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
-            @Override public java.util.UUID uniqueId() { return p.getUniqueId(); }
+            @Override public UUID uniqueId() { return p.getUniqueId(); }
             @Override public String name() { return p.getName(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }

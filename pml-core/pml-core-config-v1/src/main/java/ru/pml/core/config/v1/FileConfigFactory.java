@@ -3,7 +3,6 @@ package ru.pml.core.config.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.config.v1.ConfigFactory;
-import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.config.v1.ConfigReloadEvent;
 import java.util.List;
@@ -21,12 +20,26 @@ import java.util.LinkedHashSet;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import ru.pml.api.config.v1.ConfigSchema;
+import ru.pml.api.config.v1.ConfigValidation;
+import ru.pml.api.lifecycle.v1.ConfigEvents;
 
 /** Реализация ConfigFactory из модуля pml-impl-config-v1. */
 public final class FileConfigFactory implements ConfigFactory {
 
-    private static final java.util.concurrent.ScheduledExecutorService WATCH_EXECUTOR =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(new java.util.concurrent.ThreadFactory() {
+    private static final ScheduledExecutorService WATCH_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
                 @Override
                 public Thread newThread(Runnable r) {
                     Thread t = new Thread(r, "pml-config-watch");
@@ -68,16 +81,16 @@ public final class FileConfigFactory implements ConfigFactory {
     }
 
     @Override
-    public @NotNull Config config(@NotNull String name, @Nullable ru.pml.api.config.v1.ConfigSchema schema) {
+    public @NotNull Config config(@NotNull String name, @Nullable ConfigSchema schema) {
         FileConfig cfg = new FileConfig(name);
         if (schema != null) {
             cfg.setSchema(schema);
-            ru.pml.api.config.v1.ConfigValidation v = schema.apply(cfg);
+            ConfigValidation v = schema.apply(cfg);
             if (v != null && !v.isOk()) {
                 System.out.println("[PML][WARN][Config] " + cfg.name() + " validation: " + v.errors());
             }
             if (eventBus != null && v != null) {
-                try { eventBus.post(new ru.pml.api.lifecycle.v1.ConfigEvents.Validation(cfg.name(), cfg.path(), v.errors())); } catch (Throwable ignored) {}
+                try { eventBus.post(new ConfigEvents.Validation(cfg.name(), cfg.path(), v.errors())); } catch (Throwable ignored) {}
             }
             cfg.save();
         }
@@ -125,9 +138,9 @@ public final class FileConfigFactory implements ConfigFactory {
         private final List<Runnable> reloadListeners = new CopyOnWriteArrayList<Runnable>();
         private final List<Consumer<ConfigReloadEvent>> beforeReloadListeners = new CopyOnWriteArrayList<Consumer<ConfigReloadEvent>>();
         private final List<Consumer<ConfigReloadEvent>> afterReloadListeners = new CopyOnWriteArrayList<Consumer<ConfigReloadEvent>>();
-        private volatile java.util.concurrent.ScheduledFuture<?> watchTask;
+        private volatile ScheduledFuture<?> watchTask;
         private volatile String lastKnownHash = null;
-        private volatile ru.pml.api.config.v1.ConfigSchema schema;
+        private volatile ConfigSchema schema;
 
         FileConfig(String name) {
             String n = safeName(name);
@@ -195,19 +208,19 @@ public final class FileConfigFactory implements ConfigFactory {
         }
 
         @Override
-        public synchronized @NotNull java.util.List<String> getStringList(@NotNull String key, @Nullable java.util.List<String> fallback) {
+        public synchronized @NotNull List<String> getStringList(@NotNull String key, @Nullable List<String> fallback) {
             safeKey(key);
             String value = props.getProperty(key);
             if (value == null) {
-                return fallback == null ? java.util.Collections.<String>emptyList()
-                        : java.util.Collections.unmodifiableList(new java.util.ArrayList<String>(fallback));
+                return fallback == null ? Collections.<String>emptyList()
+                        : Collections.unmodifiableList(new ArrayList<String>(fallback));
             }
             String trimmed = value.trim();
             if (trimmed.isEmpty()) {
-                return java.util.Collections.emptyList();
+                return Collections.emptyList();
             }
             String[] parts = trimmed.split("[,;\\n\\r]+");
-            java.util.List<String> out = new java.util.ArrayList<String>(parts.length);
+            List<String> out = new ArrayList<String>(parts.length);
             for (String part : parts) {
                 if (part == null) continue;
                 String item = part.trim();
@@ -215,7 +228,7 @@ public final class FileConfigFactory implements ConfigFactory {
                     out.add(item);
                 }
             }
-            return java.util.Collections.unmodifiableList(out);
+            return Collections.unmodifiableList(out);
         }
 
         @Override
@@ -268,7 +281,7 @@ public final class FileConfigFactory implements ConfigFactory {
 
         @Override
         public synchronized void reload() {
-            java.util.Map<String, String> before = values();
+            Map<String, String> before = values();
             // before event
             ConfigReloadEvent beforeEvent = new ConfigReloadEvent(name, before, before, true);
             for (Consumer<ConfigReloadEvent> l : beforeReloadListeners) {
@@ -286,7 +299,7 @@ public final class FileConfigFactory implements ConfigFactory {
                 }
             }
             // Автоприменение схемы/миграций и отчёт валидации (reload/watch)
-            ru.pml.api.config.v1.ConfigValidation validation = null;
+            ConfigValidation validation = null;
             if (schema != null) {
                 try {
                     validation = schema.apply(this);
@@ -300,12 +313,12 @@ public final class FileConfigFactory implements ConfigFactory {
             // Publish validation report as event (log already emitted above)
             if (eventBus != null && validation != null) {
                 try {
-                    eventBus.post(new ru.pml.api.lifecycle.v1.ConfigEvents.Validation(name, file.toString(), validation.errors()));
+                    eventBus.post(new ConfigEvents.Validation(name, file.toString(), validation.errors()));
                 } catch (Throwable ignored) {}
             }
             lastKnownHash = bytes == null ? hashMissing() : hashBytes(bytes);
 
-            java.util.Map<String, String> after = values();
+            Map<String, String> after = values();
             ConfigReloadEvent afterEvent = new ConfigReloadEvent(name, before, after, false);
 
             for (Runnable r : reloadListeners) {
@@ -346,12 +359,12 @@ public final class FileConfigFactory implements ConfigFactory {
         }
 
         @Override
-        public synchronized @NotNull java.util.Map<String, String> values() {
-            java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+        public synchronized @NotNull Map<String, String> values() {
+            Map<String, String> out = new LinkedHashMap<String, String>();
             for (String keyName : props.stringPropertyNames()) {
                 out.put(keyName, props.getProperty(keyName));
             }
-            return java.util.Collections.unmodifiableMap(out);
+            return Collections.unmodifiableMap(out);
         }
 
         @Override
@@ -372,13 +385,13 @@ public final class FileConfigFactory implements ConfigFactory {
         @Override
         public synchronized @NotNull AutoCloseable watch() {
             if (watchTask != null && !watchTask.isCancelled()) {
-                final java.util.concurrent.ScheduledFuture<?> existing = watchTask;
+                final ScheduledFuture<?> existing = watchTask;
                 return new AutoCloseable() {
                     @Override public void close() { existing.cancel(false); if (watchTask == existing) watchTask = null; }
                 };
             }
             updateWatchFingerprint();
-            final java.util.concurrent.ScheduledFuture<?> task = WATCH_EXECUTOR.scheduleAtFixedRate(new Runnable() {
+            final ScheduledFuture<?> task = WATCH_EXECUTOR.scheduleAtFixedRate(new Runnable() {
                 @Override
                 public void run() {
                     try {
@@ -401,7 +414,7 @@ public final class FileConfigFactory implements ConfigFactory {
                         // no-op: watcher must not die
                     }
                 }
-            }, 1L, 1L, java.util.concurrent.TimeUnit.SECONDS);
+            }, 1L, 1L, TimeUnit.SECONDS);
             watchTask = task;
             return new AutoCloseable() {
                 @Override public void close() { task.cancel(false); if (watchTask == task) watchTask = null; }
@@ -410,7 +423,7 @@ public final class FileConfigFactory implements ConfigFactory {
 
         @Override
         public boolean isWatching() {
-            java.util.concurrent.ScheduledFuture<?> t = watchTask;
+            ScheduledFuture<?> t = watchTask;
             return t != null && !t.isCancelled();
         }
 
@@ -430,7 +443,7 @@ public final class FileConfigFactory implements ConfigFactory {
         private byte[] readBytes(@NotNull Path p) throws IOException {
             InputStream in = Files.newInputStream(p);
             try {
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[4096];
                 int r;
                 while ((r = in.read(buf)) >= 0) {
@@ -444,7 +457,7 @@ public final class FileConfigFactory implements ConfigFactory {
 
         private synchronized void loadFromBytes(byte[] bytes) throws IOException {
             Properties p = new Properties();
-            java.io.ByteArrayInputStream bin = new java.io.ByteArrayInputStream(bytes == null ? new byte[0] : bytes);
+            ByteArrayInputStream bin = new ByteArrayInputStream(bytes == null ? new byte[0] : bytes);
             p.load(bin);
             for (String k : p.stringPropertyNames()) {
                 props.setProperty(k, p.getProperty(k));
@@ -459,13 +472,13 @@ public final class FileConfigFactory implements ConfigFactory {
                 loadFromBytes(bytes);
                 return;
             }
-            java.util.Map<String, String> m = ConfigFormats.read(file);
-            for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+            Map<String, String> m = ConfigFormats.read(file);
+            for (Map.Entry<String, String> e : m.entrySet()) {
                 if (e.getKey() != null && e.getValue() != null) props.setProperty(e.getKey(), String.valueOf(e.getValue()));
             }
         }
 
-        void setSchema(ru.pml.api.config.v1.ConfigSchema schema) { this.schema = schema; }
+        void setSchema(ConfigSchema schema) { this.schema = schema; }
 
         private String hashMissing() {
             return "<missing>";
@@ -485,7 +498,7 @@ public final class FileConfigFactory implements ConfigFactory {
                 return sb.toString();
             } catch (Exception e) {
                 // Fallback: length + java hash
-                return bytes.length + ":" + java.util.Arrays.hashCode(bytes);
+                return bytes.length + ":" + Arrays.hashCode(bytes);
             }
         }
     }

@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
+import java.util.List;
 
 final class FoliaDisplayService implements DisplayService {
     private final Plugin plugin;
@@ -152,9 +154,9 @@ final class FoliaDisplayService implements DisplayService {
         private final Plugin plugin;
         private final Player player;
         private me.catcoder.sidebar.Sidebar<Component> sb;
-        private final java.util.List<me.catcoder.sidebar.SidebarLine<Component>> lineHandles = new java.util.ArrayList<me.catcoder.sidebar.SidebarLine<Component>>();
+        private final List<me.catcoder.sidebar.SidebarLine<Component>> lineHandles = new ArrayList<me.catcoder.sidebar.SidebarLine<Component>>();
         private Text title;
-        private final java.util.List<Text> lines = new java.util.ArrayList<Text>();
+        private final List<Text> lines = new ArrayList<Text>();
         private boolean removed;
 
         FoliaLiveSidebar(Plugin plugin, Player player, Sidebar initial, FoliaDisplayService owner) {
@@ -183,8 +185,8 @@ final class FoliaDisplayService implements DisplayService {
         }
 
         @Override
-        public synchronized @NotNull java.util.List<Text> lines() {
-            return java.util.Collections.unmodifiableList(new java.util.ArrayList<Text>(lines));
+        public synchronized @NotNull List<Text> lines() {
+            return Collections.unmodifiableList(new ArrayList<Text>(lines));
         }
 
         @Override
@@ -230,7 +232,7 @@ final class FoliaDisplayService implements DisplayService {
         }
 
         @Override
-        public synchronized void setLines(@NotNull java.util.Collection<? extends Text> newLines) {
+        public synchronized void setLines(@NotNull Collection<? extends Text> newLines) {
             if (removed) return;
             lines.clear();
             if (newLines != null) {
@@ -260,7 +262,7 @@ final class FoliaDisplayService implements DisplayService {
 
         @Override
         public synchronized @NotNull Sidebar snapshot() {
-            return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
+            return Sidebar.of(title, new ArrayList<Text>(lines));
         }
 
         private void rebuildLinesLocked() {

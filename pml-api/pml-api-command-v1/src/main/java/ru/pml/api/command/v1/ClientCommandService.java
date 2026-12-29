@@ -51,7 +51,7 @@ public interface ClientCommandService {
      * Добавляет/заменяет дочернюю подкоманду у существующей корневой клиентской команды.
      */
     default boolean registerSubcommand(@NotNull String rootName, @NotNull CommandSpec child) {
-        java.util.Optional<CommandSpec> rootOpt = get(rootName);
+        Optional<CommandSpec> rootOpt = get(rootName);
         if (!rootOpt.isPresent()) return false;
         CommandSpec root = rootOpt.get();
         CommandSpec.Builder b = CommandSpec.builder(root.name())

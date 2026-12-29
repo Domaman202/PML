@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Immutable command specification (name, aliases, metadata, args, subcommands, executor).
@@ -111,7 +112,7 @@ public final class CommandSpec {
     }
 
     static @NotNull String normalize(String s) {
-        return s == null ? "" : s.trim().toLowerCase(java.util.Locale.ROOT);
+        return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 
     public static final class Builder {

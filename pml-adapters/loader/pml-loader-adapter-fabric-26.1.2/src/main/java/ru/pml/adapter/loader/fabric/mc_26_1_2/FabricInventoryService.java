@@ -6,13 +6,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.inventory.v2.InventoryService;
-import ru.pml.api.inventory.v2.PlayerInventory;
+import ru.pml.api.inventory.v1.InventoryService;
+import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Map;
 
 /** Fabric реализация {@link InventoryService}. */
 final class FabricInventoryService implements InventoryService {
@@ -39,7 +42,7 @@ final class FabricInventoryService implements InventoryService {
         }
 
         @Override
-        public @NotNull Optional<ru.pml.api.inventory.v2.ItemStack> get(int slot) {
+        public @NotNull Optional<ru.pml.api.inventory.v1.ItemStack> get(int slot) {
             if (slot < 0 || slot >= size()) return Optional.empty();
             ItemStack it = player.getInventory().getItem(slot);
             if (it == null || it.isEmpty()) return Optional.empty();
@@ -47,14 +50,14 @@ final class FabricInventoryService implements InventoryService {
         }
 
         @Override
-        public void set(int slot, ru.pml.api.inventory.v2.ItemStack stack) {
+        public void set(int slot, ru.pml.api.inventory.v1.ItemStack stack) {
             if (slot < 0 || slot >= size()) return;
             player.getInventory().setItem(slot, toMc(stack, player.level().registryAccess()));
             player.containerMenu.broadcastChanges();
         }
 
         @Override
-        public boolean add(@NotNull ru.pml.api.inventory.v2.ItemStack stack) {
+        public boolean add(@NotNull ru.pml.api.inventory.v1.ItemStack stack) {
             if (stack == null) return false;
             int remaining = Math.max(1, stack.amount());
             boolean anyInserted = false;
@@ -74,26 +77,26 @@ final class FabricInventoryService implements InventoryService {
         }
 
         @Override
-        public @NotNull List<Optional<ru.pml.api.inventory.v2.ItemStack>> contents() {
-            List<Optional<ru.pml.api.inventory.v2.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v2.ItemStack>>(size());
+        public @NotNull List<Optional<ru.pml.api.inventory.v1.ItemStack>> contents() {
+            List<Optional<ru.pml.api.inventory.v1.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v1.ItemStack>>(size());
             for (int i = 0; i < size(); i++) out.add(get(i));
             return out;
         }
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack) {
+    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack) {
         return toMc(stack, stack == null ? 1 : stack.amount(), null);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, int amount) {
+    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
         return toMc(stack, amount, null);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
+    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
         return toMc(stack, stack == null ? 1 : stack.amount(), registryAccess);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
+    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
@@ -123,10 +126,10 @@ final class FabricInventoryService implements InventoryService {
             if (stack.customModelData() != null) {
                 // 1.21+ CustomModelData may differ by mapping; keep safe no-op if unavailable.
                 out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                        new net.minecraft.world.item.component.CustomModelData(java.util.Collections.singletonList(Float.valueOf(stack.customModelData().floatValue())),
-                                java.util.Collections.<Boolean>emptyList(),
-                                java.util.Collections.<String>emptyList(),
-                                java.util.Collections.<Integer>emptyList()));
+                        new net.minecraft.world.item.component.CustomModelData(Collections.singletonList(Float.valueOf(stack.customModelData().floatValue())),
+                                Collections.<Boolean>emptyList(),
+                                Collections.<String>emptyList(),
+                                Collections.<Integer>emptyList()));
             }
         } catch (Throwable ignored) {}
         // v2: enchants -> нативный компонент ENCHANTMENTS через registryAccess (MC 26.1.2 data-driven).
@@ -138,12 +141,12 @@ final class FabricInventoryService implements InventoryService {
                         var reg = registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
                         net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
                                 new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
-                        for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                        for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
                             if (e.getKey() == null || e.getKey().trim().isEmpty()) continue;
                             Identifier eid = Identifier.tryParse(e.getKey().trim());
-                            if (eid == null) eid = Identifier.tryParse("minecraft:" + e.getKey().trim().toLowerCase(java.util.Locale.ROOT));
+                            if (eid == null) eid = Identifier.tryParse("minecraft:" + e.getKey().trim().toLowerCase(Locale.ROOT));
                             if (eid == null) continue;
-                            java.util.Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
+                            Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
                                     reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
                             if (holder.isPresent()) {
                                 mutable.set(holder.get(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
@@ -161,9 +164,9 @@ final class FabricInventoryService implements InventoryService {
             }
         } catch (Throwable ignored) {}
         try {
-            for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+            for (Map.Entry<String, String> e : stack.components().entrySet()) {
                 if (e.getKey() == null || e.getValue() == null) continue;
-                String key = e.getKey().trim().toLowerCase(java.util.Locale.ROOT);
+                String key = e.getKey().trim().toLowerCase(Locale.ROOT);
                 String val = e.getValue().trim();
                 try {
                     if ("minecraft:damage".equals(key) || "damage".equals(key)) {
@@ -182,10 +185,10 @@ final class FabricInventoryService implements InventoryService {
                         out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.valueOf("true".equalsIgnoreCase(val) || "1".equals(val)));
                     } else if ("minecraft:custom_model_data".equals(key) || "custom_model_data".equals(key)) {
                         out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                                new net.minecraft.world.item.component.CustomModelData(java.util.Collections.singletonList(Float.valueOf(Float.parseFloat(val))),
-                                        java.util.Collections.<Boolean>emptyList(),
-                                        java.util.Collections.<String>emptyList(),
-                                        java.util.Collections.<Integer>emptyList()));
+                                new net.minecraft.world.item.component.CustomModelData(Collections.singletonList(Float.valueOf(Float.parseFloat(val))),
+                                        Collections.<Boolean>emptyList(),
+                                        Collections.<String>emptyList(),
+                                        Collections.<Integer>emptyList()));
                     }
                 } catch (Throwable ignoredOne) {}
             }
@@ -194,13 +197,13 @@ final class FabricInventoryService implements InventoryService {
             if (!stack.enchants().isEmpty() || !stack.components().isEmpty()) {
                 net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
                 net.minecraft.nbt.CompoundTag ench = new net.minecraft.nbt.CompoundTag();
-                for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
                     if (e.getKey() == null) continue;
                     ench.putInt(e.getKey(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
                 }
                 if (!ench.isEmpty()) tag.put("pml_enchants", ench);
                 net.minecraft.nbt.CompoundTag comps = new net.minecraft.nbt.CompoundTag();
-                for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+                for (Map.Entry<String, String> e : stack.components().entrySet()) {
                     if (e.getKey() == null || e.getValue() == null) continue;
                     comps.putString(e.getKey(), e.getValue());
                 }
@@ -213,15 +216,15 @@ final class FabricInventoryService implements InventoryService {
         return out;
     }
 
-    static ru.pml.api.inventory.v2.ItemStack fromMc(ItemStack it) {
+    static ru.pml.api.inventory.v1.ItemStack fromMc(ItemStack it) {
         String id = "minecraft:stone";
         try {
             id = String.valueOf(BuiltInRegistries.ITEM.getKey(it.getItem()));
         } catch (Throwable ignored) {}
-        return ru.pml.api.inventory.v2.ItemStack.builder(id).amount(it.getCount()).build();
+        return ru.pml.api.inventory.v1.ItemStack.builder(id).amount(it.getCount()).build();
     }
 
-    private static int maxStackSize(ru.pml.api.inventory.v2.ItemStack stack) {
+    private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
             Identifier id = Identifier.parse(stack.itemId());
             ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));

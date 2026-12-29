@@ -1,6 +1,5 @@
 package ru.pml.core.json;
 
-import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.ModContainer;
 import ru.pml.loader.api.Side;
 import ru.pml.loader.api.UniversalMod;
@@ -24,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import ru.pml.loader.api.Logger;
 
 /** Ищет `pml.mod.json` в classpath и инстанцирует подходящие entrypoints. */
 public final class ModDiscoverer {
@@ -81,7 +81,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped mod from " + url, e);
                 } else {
-                    ru.pml.loader.api.Logger.get("PML").warn("skipped mod from " + url + ": " + e);
+                    Logger.get("PML").warn("skipped mod from " + url + ": " + e);
                 }
             }
         }
@@ -95,15 +95,15 @@ public final class ModDiscoverer {
     }
 
     private void discoverFromModsDir(List<ModContainer> result, Set<String> seenUrls, Set<String> seenIds, ClassLoader loader) {
-        java.io.File modsDir = new java.io.File(System.getProperty("pml.mods.dir", "mods"));
+        File modsDir = new File(System.getProperty("pml.mods.dir", "mods"));
         if (!modsDir.isDirectory()) return;
-        java.io.File[] jars = modsDir.listFiles(new java.io.FilenameFilter() {
-            public boolean accept(java.io.File dir, String name) {
+        File[] jars = modsDir.listFiles(new FilenameFilter() {
+            public boolean accept(File dir, String name) {
                 return name.endsWith(".jar");
             }
         });
         if (jars == null) return;
-        for (java.io.File jar : jars) {
+        for (File jar : jars) {
             java.util.jar.JarFile jf = null;
             try {
                 jf = new java.util.jar.JarFile(jar);
@@ -124,7 +124,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped mod jar " + jar, e);
                 } else {
-                    ru.pml.loader.api.Logger.get("PML").warn("skipped mod jar " + jar + ": " + e);
+                    Logger.get("PML").warn("skipped mod jar " + jar + ": " + e);
                 }
             } finally {
                 if (jf != null) try { jf.close(); } catch (IOException ignored) {}
@@ -175,7 +175,7 @@ public final class ModDiscoverer {
                 if (log != null) {
                     log.error("PML: skipped pml-mods jar " + jar, e);
                 } else {
-                    ru.pml.loader.api.Logger.get("PML").warn("skipped pml-mods jar " + jar + ": " + e);
+                    Logger.get("PML").warn("skipped pml-mods jar " + jar + ": " + e);
                 }
             } finally {
                 if (jf != null) try { jf.close(); } catch (IOException ignored) {}
@@ -184,7 +184,7 @@ public final class ModDiscoverer {
     }
 
     private URLClassLoader createModClassLoader(File jar, ClassLoader parent) throws Exception {
-        java.util.List<URL> urls = new java.util.ArrayList<URL>();
+        List<URL> urls = new ArrayList<URL>();
         urls.add(jar.toURI().toURL());
         // Make mixin/runtime classes visible to mod mixins when agent jar is known.
         String agent = System.getProperty("pml.agent.jar");

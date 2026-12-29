@@ -11,6 +11,8 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ScheduledFuture;
+import ru.pml.loader.api.Logger;
 
 /**
  * Простой платформенно-независимый планировщик.
@@ -64,7 +66,7 @@ public class SimpleScheduler implements Scheduler {
 
     private ScheduledTask scheduleTickLoop() {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        final java.util.concurrent.ScheduledFuture<?> future = globalExecutor.scheduleAtFixedRate(new Runnable() {
+        final ScheduledFuture<?> future = globalExecutor.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) {
@@ -86,7 +88,7 @@ public class SimpleScheduler implements Scheduler {
         final Runnable safe = safe(task);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         long delayMs = ticksToMillis(delayTicks);
-        java.util.concurrent.ScheduledFuture<?> future = globalExecutor.schedule(new Runnable() {
+        ScheduledFuture<?> future = globalExecutor.schedule(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) {
@@ -104,7 +106,7 @@ public class SimpleScheduler implements Scheduler {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         long initialMs = ticksToMillis(initialDelayTicks);
         long periodMs = ticksToMillis(periodTicks);
-        java.util.concurrent.ScheduledFuture<?> future = globalExecutor.scheduleAtFixedRate(new Runnable() {
+        ScheduledFuture<?> future = globalExecutor.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) {
@@ -126,7 +128,7 @@ public class SimpleScheduler implements Scheduler {
         final Runnable safe = safe(task);
         if (delayMillis < 0) throw new IllegalArgumentException("delayMillis must not be negative: " + delayMillis);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        java.util.concurrent.ScheduledFuture<?> future = asyncExecutor.schedule(new Runnable() {
+        ScheduledFuture<?> future = asyncExecutor.schedule(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) {
@@ -143,7 +145,7 @@ public class SimpleScheduler implements Scheduler {
         if (initialDelayMillis < 0) throw new IllegalArgumentException("initialDelayMillis must not be negative: " + initialDelayMillis);
         if (periodMillis <= 0) throw new IllegalArgumentException("periodMillis must be positive: " + periodMillis);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        java.util.concurrent.ScheduledFuture<?> future = asyncExecutor.scheduleAtFixedRate(new Runnable() {
+        ScheduledFuture<?> future = asyncExecutor.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
                 if (!cancelled.get()) {
@@ -205,7 +207,7 @@ public class SimpleScheduler implements Scheduler {
                 try {
                     t.run();
                 } catch (Throwable ex) {
-                    ru.pml.loader.api.Logger.get("PML").error("SimpleScheduler task failed", ex);
+                    Logger.get("PML").error("SimpleScheduler task failed", ex);
                 }
             }
         };
@@ -220,10 +222,10 @@ public class SimpleScheduler implements Scheduler {
     }
 
     private static final class FutureScheduledTask implements ScheduledTask {
-        private final java.util.concurrent.ScheduledFuture<?> future;
+        private final ScheduledFuture<?> future;
         private final AtomicBoolean cancelled;
 
-        private FutureScheduledTask(java.util.concurrent.ScheduledFuture<?> future, AtomicBoolean cancelled) {
+        private FutureScheduledTask(ScheduledFuture<?> future, AtomicBoolean cancelled) {
             this.future = future;
             this.cancelled = cancelled;
         }

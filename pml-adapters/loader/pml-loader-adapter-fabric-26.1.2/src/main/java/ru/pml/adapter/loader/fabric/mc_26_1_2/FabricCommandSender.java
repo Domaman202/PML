@@ -11,6 +11,8 @@ import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.api.text.v1.Text;
+import java.util.Locale;
+import java.util.UUID;
 
 final class FabricCommandSender implements CommandSender {
 
@@ -134,7 +136,7 @@ final class FabricCommandSender implements CommandSender {
     }
 
     private static PermissionDefault defaultForNode(@NotNull String permission) {
-        String p = permission.trim().toLowerCase(java.util.Locale.ROOT);
+        String p = permission.trim().toLowerCase(Locale.ROOT);
         if (p.endsWith(".reload") || p.contains("reload") || p.endsWith(".admin")) {
             return PermissionDefault.OP;
         }
@@ -155,7 +157,7 @@ final class FabricCommandSender implements CommandSender {
     }
 
     @Override
-    public @Nullable java.util.UUID uniqueId() {
+    public @Nullable UUID uniqueId() {
         try {
             if (source instanceof CommandSourceStack) {
                 var e = ((CommandSourceStack) source).getEntity();

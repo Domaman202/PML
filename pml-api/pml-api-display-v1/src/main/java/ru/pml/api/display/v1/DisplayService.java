@@ -7,6 +7,11 @@ import ru.pml.api.text.v1.Text;
 import ru.pml.loader.api.PlatformContext;
 
 import java.util.Optional;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Портируемый сервис отображения: bossbar, tablist, sidebar.
@@ -128,12 +133,12 @@ public interface DisplayService {
         private final DisplayService service;
         private final PlayerAudience player;
         private Text title;
-        private final java.util.List<Text> lines = new java.util.ArrayList<Text>();
+        private final List<Text> lines = new ArrayList<Text>();
         private boolean removed;
 
         DefaultLiveSidebar(@NotNull DisplayService service, @NotNull PlayerAudience player, @NotNull Sidebar initial) {
-            this.service = java.util.Objects.requireNonNull(service, "service");
-            this.player = java.util.Objects.requireNonNull(player, "player");
+            this.service = Objects.requireNonNull(service, "service");
+            this.player = Objects.requireNonNull(player, "player");
             Sidebar init = initial == null ? Sidebar.of(Text.empty()) : initial;
             this.title = init.title();
             this.lines.addAll(init.lines());
@@ -151,8 +156,8 @@ public interface DisplayService {
         }
 
         @Override
-        public synchronized @NotNull java.util.List<Text> lines() {
-            return java.util.Collections.unmodifiableList(new java.util.ArrayList<Text>(lines));
+        public synchronized @NotNull List<Text> lines() {
+            return Collections.unmodifiableList(new ArrayList<Text>(lines));
         }
 
         @Override
@@ -186,7 +191,7 @@ public interface DisplayService {
         }
 
         @Override
-        public synchronized void setLines(@NotNull java.util.Collection<? extends Text> newLines) {
+        public synchronized void setLines(@NotNull Collection<? extends Text> newLines) {
             if (removed) return;
             lines.clear();
             if (newLines != null) {
@@ -209,7 +214,7 @@ public interface DisplayService {
         public synchronized @NotNull Sidebar snapshot() { return snapshotLocked(); }
 
         private Sidebar snapshotLocked() {
-            return Sidebar.of(title, new java.util.ArrayList<Text>(lines));
+            return Sidebar.of(title, new ArrayList<Text>(lines));
         }
     }
 
@@ -224,8 +229,8 @@ public interface DisplayService {
         private boolean removed;
 
         DefaultLiveTabList(@NotNull DisplayService service, @NotNull PlayerAudience player, @NotNull Text header, @NotNull Text footer) {
-            this.service = java.util.Objects.requireNonNull(service, "service");
-            this.player = java.util.Objects.requireNonNull(player, "player");
+            this.service = Objects.requireNonNull(service, "service");
+            this.player = Objects.requireNonNull(player, "player");
             this.header = header == null ? Text.empty() : header;
             this.footer = footer == null ? Text.empty() : footer;
             this.service.setTabList(this.player, this.header, this.footer);
@@ -279,7 +284,7 @@ public interface DisplayService {
         private boolean removed;
 
         DefaultLiveActionBar(@NotNull PlayerAudience player, @NotNull Text initial) {
-            this.player = java.util.Objects.requireNonNull(player, "player");
+            this.player = Objects.requireNonNull(player, "player");
             this.text = initial == null ? Text.empty() : initial;
             this.player.sendActionBar(this.text);
         }

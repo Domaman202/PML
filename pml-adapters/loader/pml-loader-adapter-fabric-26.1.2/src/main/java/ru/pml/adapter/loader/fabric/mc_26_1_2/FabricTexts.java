@@ -9,6 +9,7 @@ import ru.pml.api.text.v1.TextColor;
 import ru.pml.api.text.v1.TextDecoration;
 
 import java.util.Map;
+import java.net.URI;
 
 final class FabricTexts {
 
@@ -77,7 +78,7 @@ final class FabricTexts {
             String v = click.value();
             switch (click.action()) {
                 case OPEN_URL:
-                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(v)));
+                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(URI.create(v)));
                 case RUN_COMMAND:
                     return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(v));
                 case SUGGEST_COMMAND:

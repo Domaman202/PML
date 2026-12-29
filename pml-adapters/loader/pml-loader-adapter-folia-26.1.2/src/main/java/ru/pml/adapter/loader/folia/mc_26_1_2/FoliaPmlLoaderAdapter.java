@@ -41,6 +41,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Collection;
+import java.util.Optional;
 
 /**
  * Minimal PML loader adapter for Folia/Paper 26.1.2.
@@ -126,7 +128,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(ServerService.class, new FoliaServerService())
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
-                .service(ru.pml.api.inventory.v2.InventoryService.class, new FoliaInventoryService())
+                .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService())
                 .service(DisplayService.class, new FoliaDisplayService(plugin))
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)
@@ -321,10 +323,10 @@ public final class FoliaPmlLoaderAdapter {
 
         @Override public void register(CommandSpec command) { registerPermissions(command); delegate.register(command); }
         @Override public boolean unregister(String name) { return delegate.unregister(name); }
-        @Override public java.util.Collection<CommandSpec> commands() { return delegate.commands(); }
-        @Override public java.util.Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public java.util.List<String> suggest(ru.pml.api.command.v1.CommandSender sender, String label, java.util.List<String> args) { return delegate.suggest(sender, label, args); }
+        @Override public Collection<CommandSpec> commands() { return delegate.commands(); }
+        @Override public Optional<CommandSpec> get(String name) { return delegate.get(name); }
+        @Override public boolean dispatch(ru.pml.api.command.v1.CommandSender sender, String label, List<String> args) { return delegate.dispatch(sender, label, args); }
+        @Override public List<String> suggest(ru.pml.api.command.v1.CommandSender sender, String label, List<String> args) { return delegate.suggest(sender, label, args); }
 
         private void registerPermissions(CommandSpec spec) {
             if (spec == null || permissions == null) return;

@@ -35,6 +35,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Fabric реализация {@link MenuService} на базе серверного {@link ChestMenu}.
@@ -94,7 +97,7 @@ final class FabricMenuService implements MenuService {
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
             };
             ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
-                final java.util.concurrent.ScheduledExecutorService exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
                     Thread t = new Thread(r, "pml-menu-refresh");
                     t.setDaemon(true);
                     return t;
@@ -107,7 +110,7 @@ final class FabricMenuService implements MenuService {
                         if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
                     } catch (Throwable ignored) {}
                 };
-                exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
+                exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, TimeUnit.MILLISECONDS);
                 return () -> { running.set(false); exec.shutdownNow(); };
             });
             session.handle = handle;
@@ -205,7 +208,7 @@ final class FabricMenuService implements MenuService {
         return new PlayerAudience() {
             @Override public void sendMessage(String message) { p.sendSystemMessage(Component.literal(message == null ? "" : message)); }
             @Override public void sendMessage(Text message) { p.sendSystemMessage(FabricTexts.toMinecraft(message)); }
-            @Override public java.util.UUID uniqueId() { return p.getUUID(); }
+            @Override public UUID uniqueId() { return p.getUUID(); }
             @Override public String name() { return p.getGameProfile().name(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { try { p.closeContainer(); } catch (Throwable ignored) {} }
@@ -216,10 +219,10 @@ final class FabricMenuService implements MenuService {
                     return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
-            @Override public @NotNull java.util.Optional<String> worldName() {
+            @Override public @NotNull Optional<String> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return java.util.Optional.of(String.valueOf(level.dimension().identifier()));
+                    return Optional.of(String.valueOf(level.dimension().identifier()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public boolean isOperator() {

@@ -6,6 +6,8 @@ import ru.pml.api.base.Stable;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /** События конфигурации. */
 @Stable
@@ -74,17 +76,17 @@ public final class ConfigEvents {
     public static final class Validation extends Event {
         private final String name;
         private final String path;
-        private final java.util.List<String> errors;
+        private final List<String> errors;
 
-        public Validation(@NotNull String name, @NotNull String path, @NotNull java.util.List<String> errors) {
+        public Validation(@NotNull String name, @NotNull String path, @NotNull List<String> errors) {
             this.name = name == null ? "" : name;
             this.path = path == null ? "" : path;
-            this.errors = errors == null ? java.util.Collections.<String>emptyList() : java.util.Collections.unmodifiableList(new java.util.ArrayList<String>(errors));
+            this.errors = errors == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<String>(errors));
         }
 
         public @NotNull String name() { return name; }
         public @NotNull String path() { return path; }
-        public @NotNull java.util.List<String> errors() { return errors; }
+        public @NotNull List<String> errors() { return errors; }
         public boolean isOk() { return errors.isEmpty(); }
     }
 }

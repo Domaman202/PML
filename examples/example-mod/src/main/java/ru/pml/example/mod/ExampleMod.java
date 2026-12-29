@@ -11,7 +11,18 @@ import ru.pml.api.display.v1.BossBarStyle;
 import ru.pml.api.display.v1.DisplayService;
 import ru.pml.api.display.v2.PlayerScoreboards;
 import ru.pml.api.display.v2.ScoreboardState;
+import ru.pml.api.config.v1.ConfigSchema;
+import ru.pml.api.config.v1.ConfigValidation;
+import ru.pml.api.gui.v1.MenuHandle;
+import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.inventory.v2.InventoryService;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import ru.pml.api.inventory.v2.ItemStack;
 import ru.pml.api.command.v2.Args;
 import ru.pml.api.command.v2.CommandContext2;
@@ -56,7 +67,7 @@ public final class ExampleMod implements UniversalMod {
     private final CommandCooldowns helloCooldowns = new CommandCooldowns();
     private volatile BossBar helloBossBar;
     private volatile ScheduledTask helloBossBarTask;
-    private final java.util.concurrent.atomic.AtomicInteger helloBossBarTick = new java.util.concurrent.atomic.AtomicInteger();
+    private final AtomicInteger helloBossBarTick = new AtomicInteger();
     private volatile String helloGreeting = "Привет от PML";
     private volatile String opPassword = "";
     private final java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList>();
@@ -112,8 +123,8 @@ public final class ExampleMod implements UniversalMod {
                     .arg(CommandArg.word("name")
                             .optional()
                             .description("Имя для приветствия")
-                            .suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
-                    .arg(CommandArg.choice("mode", java.util.Arrays.asList("plain", "fancy")).optional().description("Стиль приветствия"))
+                            .suggests(c -> Arrays.asList("world", c.sender().name())))
+                    .arg(CommandArg.choice("mode", Arrays.asList("plain", "fancy")).optional().description("Стиль приветствия"))
                     .executes(c -> {
                         String cdKey = "hello:" + c.sender().name();
                         long rem = helloCooldowns.remainingMillis(cdKey);
@@ -197,9 +208,9 @@ public final class ExampleMod implements UniversalMod {
                                 if (!(p instanceof PlayerAudience)) return;
                                 PlayerAudience pa = (PlayerAudience) p;
                                 ctx.optionalService(MenuService.class).ifPresent(menus -> {
-                                    final java.util.concurrent.atomic.AtomicInteger clicks = new java.util.concurrent.atomic.AtomicInteger();
-                                    final java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle> handleRef = new java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle>();
-                                    final java.util.concurrent.atomic.AtomicReference<java.util.function.IntConsumer> openPage = new java.util.concurrent.atomic.AtomicReference<java.util.function.IntConsumer>();
+                                    final AtomicInteger clicks = new AtomicInteger();
+                                    final AtomicReference<MenuHandle> handleRef = new AtomicReference<MenuHandle>();
+                                    final AtomicReference<IntConsumer> openPage = new AtomicReference<IntConsumer>();
                                     openPage.set(page -> {
                                         Menu menu = buildGuiPage(page, pa, clicks, handleRef, openPage.get());
                                         if (handleRef.get() == null) {
@@ -307,7 +318,7 @@ public final class ExampleMod implements UniversalMod {
                                 if (sb != null) scoreboards = sb;
                             }
                             if (sb != null) {
-                                ru.pml.api.display.v2.ScoreboardState st = sb.state(pa);
+                                ScoreboardState st = sb.state(pa);
                                 st.set("player", Text.literal("Игрок: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
                                 st.set("platform", Text.literal("Платформа: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));
                                 st.set("last_give", Text.literal("Последняя выдача: ").color(TextColor.GRAY)
@@ -344,7 +355,7 @@ public final class ExampleMod implements UniversalMod {
         // Config demo: schema + defaults + migration + validation + hot-reload watch + diff hooks
         ctx.optionalService(ConfigFactory.class).ifPresent(cf -> {
             try {
-                ru.pml.api.config.v1.ConfigSchema schema = ru.pml.api.config.v1.ConfigSchema.builder()
+                ConfigSchema schema = ConfigSchema.builder()
                         .version(2)
                         .versionKey("config_version")
                         .entry("greeting", "Привет от PML")
@@ -353,10 +364,10 @@ public final class ExampleMod implements UniversalMod {
                         // migration example: v1 -> v2 ensures bossbar.enabled exists
                         .migration(1, 2, c -> c.setIfAbsent("bossbar.enabled", true))
                         .validator(c -> {
-                            java.util.List<String> errors = new java.util.ArrayList<String>();
+                            List<String> errors = new ArrayList<String>();
                             String gp = c.getString("greeting", "");
                             if (gp != null && gp.trim().length() > 64) errors.add("greeting: слишком длинная строка (макс 64)");
-                            return ru.pml.api.config.v1.ConfigValidation.of(errors);
+                            return ConfigValidation.of(errors);
                         })
                         .build();
                 ConfigFactory.Config cfg = cf.config("example", schema);
@@ -471,10 +482,10 @@ public final class ExampleMod implements UniversalMod {
 
     private Menu buildGuiPage(int page,
                               PlayerAudience pa,
-                              java.util.concurrent.atomic.AtomicInteger clicks,
-                              java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle> handleRef,
-                              java.util.function.IntConsumer openPage) {
-        ru.pml.api.gui.v1.MenuRules rules = ru.pml.api.gui.v1.MenuRules.builder()
+                              AtomicInteger clicks,
+                              AtomicReference<MenuHandle> handleRef,
+                              IntConsumer openPage) {
+        MenuRules rules = MenuRules.builder()
                 .allowPlayerInventoryClicks(false)
                 .allowShiftClick(false)
                 .allowItemMove(false)
@@ -525,7 +536,7 @@ public final class ExampleMod implements UniversalMod {
                     })
                     .build());
 
-            final java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<MenuClick>> counterClick = new java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<MenuClick>>();
+            final AtomicReference<Consumer<MenuClick>> counterClick = new AtomicReference<Consumer<MenuClick>>();
             counterClick.set(click -> {
                 MenuClick.ClickType t = click.type();
                 if (t == MenuClick.ClickType.SHIFT_LEFT) clicks.addAndGet(10);
@@ -533,7 +544,7 @@ public final class ExampleMod implements UniversalMod {
                 else if (t == MenuClick.ClickType.RIGHT) clicks.addAndGet(-1);
                 else clicks.addAndGet(1); // ЛКМ / прочее
                 int n = clicks.get();
-                ru.pml.api.gui.v1.MenuHandle h = handleRef.get();
+                MenuHandle h = handleRef.get();
                 if (h != null) {
                     h.setItem(14, MenuItem.builder(14)
                             .item("minecraft:emerald")

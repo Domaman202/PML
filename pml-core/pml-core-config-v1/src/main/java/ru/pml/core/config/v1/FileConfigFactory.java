@@ -101,9 +101,9 @@ public final class FileConfigFactory implements ConfigFactory {
         private final String name;
         private final Path file;
         private final Properties props = new Properties();
-        private final java.util.List<Runnable> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
-        private final java.util.List<java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent>> beforeReloadListeners = new java.util.concurrent.CopyOnWriteArrayList<java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent>>();
-        private final java.util.List<java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent>> afterReloadListeners = new java.util.concurrent.CopyOnWriteArrayList<java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent>>();
+        private final List<Runnable> reloadListeners = new CopyOnWriteArrayList<Runnable>();
+        private final List<Consumer<ConfigReloadEvent>> beforeReloadListeners = new CopyOnWriteArrayList<Consumer<ConfigReloadEvent>>();
+        private final List<Consumer<ConfigReloadEvent>> afterReloadListeners = new CopyOnWriteArrayList<Consumer<ConfigReloadEvent>>();
         private volatile java.util.concurrent.ScheduledFuture<?> watchTask;
         private volatile String lastKnownHash = null;
 
@@ -234,8 +234,8 @@ public final class FileConfigFactory implements ConfigFactory {
         public synchronized void reload() {
             java.util.Map<String, String> before = values();
             // before event
-            ru.pml.api.config.v1.ConfigReloadEvent beforeEvent = new ru.pml.api.config.v1.ConfigReloadEvent(name, before, before, true);
-            for (java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent> l : beforeReloadListeners) {
+            ConfigReloadEvent beforeEvent = new ConfigReloadEvent(name, before, before, true);
+            for (Consumer<ConfigReloadEvent> l : beforeReloadListeners) {
                 try { l.accept(beforeEvent); } catch (Throwable ignored) { }
             }
 
@@ -252,12 +252,12 @@ public final class FileConfigFactory implements ConfigFactory {
             lastKnownHash = bytes == null ? hashMissing() : hashBytes(bytes);
 
             java.util.Map<String, String> after = values();
-            ru.pml.api.config.v1.ConfigReloadEvent afterEvent = new ru.pml.api.config.v1.ConfigReloadEvent(name, before, after, false);
+            ConfigReloadEvent afterEvent = new ConfigReloadEvent(name, before, after, false);
 
             for (Runnable r : reloadListeners) {
                 try { r.run(); } catch (Throwable ignored) { }
             }
-            for (java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent> l : afterReloadListeners) {
+            for (Consumer<ConfigReloadEvent> l : afterReloadListeners) {
                 try { l.accept(afterEvent); } catch (Throwable ignored) { }
             }
             EventBus bus = eventBus;
@@ -278,14 +278,14 @@ public final class FileConfigFactory implements ConfigFactory {
         }
 
         @Override
-        public @NotNull AutoCloseable onBeforeReload(@NotNull java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent> listener) {
+        public @NotNull AutoCloseable onBeforeReload(@NotNull Consumer<ConfigReloadEvent> listener) {
             if (listener == null) throw new IllegalArgumentException("listener must not be null");
             beforeReloadListeners.add(listener);
             return () -> beforeReloadListeners.remove(listener);
         }
 
         @Override
-        public @NotNull AutoCloseable onAfterReload(@NotNull java.util.function.Consumer<ru.pml.api.config.v1.ConfigReloadEvent> listener) {
+        public @NotNull AutoCloseable onAfterReload(@NotNull Consumer<ConfigReloadEvent> listener) {
             if (listener == null) throw new IllegalArgumentException("listener must not be null");
             afterReloadListeners.add(listener);
             return () -> afterReloadListeners.remove(listener);

@@ -23,6 +23,8 @@ import ru.pml.api.gui.v1.Menu;
 import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
+import ru.pml.api.gui.v1.MenuHandle;
+import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
@@ -53,7 +55,7 @@ final class FabricMenuService implements MenuService {
     }
 
     @Override
-    public @NotNull Optional<ru.pml.api.gui.v1.MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
+    public @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final ServerPlayer p = playerHandle(player);
         final Menu m = menu;
         try {
@@ -65,7 +67,7 @@ final class FabricMenuService implements MenuService {
             sessions.put(p.getUUID(), new Session(m, container));
             MenuType<ChestMenu> type = menuType(m.rows());
             p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
-            return Optional.<ru.pml.api.gui.v1.MenuHandle>of(new ru.pml.api.gui.v1.MenuHandle() {
+            return Optional.<MenuHandle>of(new MenuHandle() {
                 @Override public @NotNull PlayerAudience player() { return player; }
                 @Override public void update() {
                     try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
@@ -146,18 +148,18 @@ final class FabricMenuService implements MenuService {
             @Override public String name() { return p.getGameProfile().name(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { try { p.closeContainer(); } catch (Throwable ignored) {} }
-            @Override public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+            @Override public @NotNull Optional<Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
                     String world = String.valueOf(level.dimension().identifier());
-                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
-                } catch (Throwable t) { return java.util.Optional.empty(); }
+                    return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
+                } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public @NotNull java.util.Optional<String> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
                     return java.util.Optional.of(String.valueOf(level.dimension().identifier()));
-                } catch (Throwable t) { return java.util.Optional.empty(); }
+                } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public boolean isOperator() {
                 try {
@@ -200,7 +202,7 @@ final class FabricMenuService implements MenuService {
         @Override
         public void clicked(int slot, int button, ContainerInput input, Player player) {
             MenuClick.ClickType ct = mapClick(input, button);
-            ru.pml.api.gui.v1.MenuRules rules = menu.rules();
+            MenuRules rules = menu.rules();
             boolean isTop = slot >= 0 && slot < menu.size();
             boolean shift = ct == MenuClick.ClickType.SHIFT_LEFT || ct == MenuClick.ClickType.SHIFT_RIGHT;
 

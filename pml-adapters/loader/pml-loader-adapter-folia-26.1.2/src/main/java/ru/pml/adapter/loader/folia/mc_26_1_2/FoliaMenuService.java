@@ -21,6 +21,8 @@ import ru.pml.api.gui.v1.Menu;
 import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
+import ru.pml.api.gui.v1.MenuHandle;
+import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
@@ -52,7 +54,7 @@ final class FoliaMenuService implements MenuService, Listener {
     }
 
     @Override
-    public @NotNull Optional<ru.pml.api.gui.v1.MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
+    public @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final Player p = playerHandle(player);
         final Menu m = menu;
         FoliaCompat.runOnPlayer(plugin, p, () -> {
@@ -64,7 +66,7 @@ final class FoliaMenuService implements MenuService, Listener {
             sessions.put(p.getUniqueId(), new MenuSession(m, inv));
             p.openInventory(inv);
         });
-        return Optional.<ru.pml.api.gui.v1.MenuHandle>of(new ru.pml.api.gui.v1.MenuHandle() {
+        return Optional.<MenuHandle>of(new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
                 FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} });
@@ -113,7 +115,7 @@ final class FoliaMenuService implements MenuService, Listener {
         int topSize = session.inventory.getSize();
         MenuClick.ClickType type = mapClick(event);
         boolean isTop = raw >= 0 && raw < topSize;
-        ru.pml.api.gui.v1.MenuRules rules = session.menu.rules();
+        MenuRules rules = session.menu.rules();
 
         // Правила переноса/shift-click.
         if (isTop) {
@@ -167,7 +169,7 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuSession session = sessions.get(p.getUniqueId());
         if (session == null) return;
         if (event.getView().getTopInventory() != session.inventory) return;
-        ru.pml.api.gui.v1.MenuRules rules = session.menu.rules();
+        MenuRules rules = session.menu.rules();
         for (int slot : event.getRawSlots()) {
             if (slot >= 0 && slot < session.inventory.getSize()) {
                 if (!rules.allowDrag() || !rules.allowItemMove()) {

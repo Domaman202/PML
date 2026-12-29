@@ -6,6 +6,7 @@ import ru.pml.api.command.v1.CommandContext;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.command.v1.SuggestionContext;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import ru.pml.loader.api.PlatformContext;
+import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.world.v1.WorldService;
@@ -241,7 +243,7 @@ public final class SimpleCommandService implements CommandService {
             int argIndex = resolveArgIndex(target.args(), remaining.size());
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
-                ru.pml.api.command.v1.SuggestionContext ctx = new SimpleSuggestionContext(sender, label, match.path, appendToken(remaining, prefix), remaining, prefix, argIndex, arg);
+                SuggestionContext ctx = new SimpleSuggestionContext(sender, label, match.path, appendToken(remaining, prefix), remaining, prefix, argIndex, arg);
                 List<String> sug = arg.suggest(ctx);
                 if ((sug == null || sug.isEmpty()) && arg.suggestions() == null) {
                     sug = defaultSuggestions(arg);
@@ -291,7 +293,7 @@ public final class SimpleCommandService implements CommandService {
                 ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
                 if (ss == null) return Collections.emptyList();
                 List<String> out = new ArrayList<String>();
-                for (ru.pml.api.server.v1.Audience a : ss.onlinePlayers()) out.add(a.name());
+                for (Audience a : ss.onlinePlayers()) out.add(a.name());
                 return out;
             }
             if (type == CommandArg.Type.WORLD) {
@@ -537,7 +539,7 @@ public final class SimpleCommandService implements CommandService {
         }
     }
 
-    private static final class SimpleSuggestionContext implements ru.pml.api.command.v1.SuggestionContext {
+    private static final class SimpleSuggestionContext implements SuggestionContext {
         private final SimpleCommandContext delegate;
         private final List<String> previousArgs;
         private final String prefix;
@@ -558,7 +560,7 @@ public final class SimpleCommandService implements CommandService {
         @Override public @NotNull List<String> previousArgs() { return previousArgs; }
         @Override public @NotNull CommandArg<?> arg() { return arg; }
 
-        @Override public @NotNull ru.pml.api.command.v1.CommandSender sender() { return delegate.sender(); }
+        @Override public @NotNull CommandSender sender() { return delegate.sender(); }
         @Override public @NotNull String label() { return delegate.label(); }
         @Override public @NotNull List<String> path() { return delegate.path(); }
         @Override public @NotNull List<String> args() { return delegate.args(); }

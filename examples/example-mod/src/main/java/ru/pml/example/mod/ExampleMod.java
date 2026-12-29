@@ -41,6 +41,7 @@ public final class ExampleMod implements UniversalMod {
     private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask>();
 
     private volatile PlatformContext ctx;
+    private volatile ru.pml.api.lifecycle.v1.ModScope runtimeScope;
 
     /**
      * Создаёт пример мода.
@@ -232,12 +233,18 @@ public final class ExampleMod implements UniversalMod {
     }
 
     private void registerRuntime(@NotNull PlatformContext ctx, @NotNull Logger log) {
+        // Runtime-scope: listeners/resources are cleaned on reload via ModScope.
+        if (runtimeScope != null) {
+            try { runtimeScope.close(); } catch (Throwable ignored) {}
+        }
+        final ru.pml.api.lifecycle.v1.ModScope scope = ru.pml.api.lifecycle.v1.ModScope.create(ctx);
+        this.runtimeScope = scope;
+
         // Пример подписки: события жизненного цикла и игровые события.
-        ru.pml.api.lifecycle.v1.EventBus bus = ctx.service(ru.pml.api.lifecycle.v1.EventBus.class);
-        bus.listen(LifecycleEvents.Reloaded.class, event -> {
+        scope.listen(LifecycleEvents.Reloaded.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] reload observed");
         });
-        bus.listen(ServerEvents.Started.class, event -> {
+        scope.listen(ServerEvents.Started.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] server started event received");
         });
         // Config demo: defaults + hot-reload watch
@@ -253,14 +260,14 @@ public final class ExampleMod implements UniversalMod {
                 log.warn("[ExampleMod] config demo failed: " + t);
             }
         });
-        bus.listen(ru.pml.api.lifecycle.v1.ConfigEvents.Reload.class, event -> {
+        scope.listen(ru.pml.api.lifecycle.v1.ConfigEvents.Reload.class, event -> {
             Logger.of(ctx).info("[ExampleMod] config reloaded: " + event.name() + " keys=" + event.values().size());
             if ("example".equals(event.name())) {
                 String v = event.values().get("greeting");
                 if (v != null && !v.trim().isEmpty()) helloGreeting = v.trim();
             }
         });
-        bus.listen(PlayerEvents.Quit.class, event -> {
+        scope.listen(PlayerEvents.Quit.class, event -> {
             java.util.UUID id = event.playerId();
             if (id != null) {
                 ru.pml.api.scheduler.v1.ScheduledTask t = tabTasks.remove(id);
@@ -268,7 +275,7 @@ public final class ExampleMod implements UniversalMod {
                 tabs.remove(id);
             }
         });
-        bus.listen(PlayerEvents.Join.class, event -> {
+        scope.listen(PlayerEvents.Join.class, event -> {
             Logger.of(ctx).info("[ExampleMod] player joined: " + event.playerName() + " (" + event.playerId() + ")");
             java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
             if (!serverOpt.isPresent()) return;
@@ -303,6 +310,7 @@ public final class ExampleMod implements UniversalMod {
                                     ? schTab.runForRepeating(nativePlayer, 20L, 20L, updateTab)
                                     : schTab.runGlobalRepeating(20L, 20L, updateTab);
                             tabTasks.put(pa.uniqueId(), task);
+                            scope.track(task);
                         });
                         display.setSidebar(pa, Sidebar.builder()
                                 .title(Text.literal("PML").color(TextColor.GREEN).bold())
@@ -317,7 +325,7 @@ public final class ExampleMod implements UniversalMod {
                             final BossBar animBar = bar;
                             ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(sch2 -> {
                                 if (helloBossBarTask != null) return;
-                                helloBossBarTask = sch2.runGlobalRepeating(0L, 10L, () -> {
+                                ru.pml.api.scheduler.v1.ScheduledTask bt = sch2.runGlobalRepeating(0L, 10L, () -> {
                                     int t = helloBossBarTick.getAndIncrement();
                                     // ping-pong progress
                                     int cycle = t % 40;
@@ -338,6 +346,8 @@ public final class ExampleMod implements UniversalMod {
                                             .append(Text.literal(" | ").color(TextColor.DARK_GRAY))
                                             .append(Text.literal(ctx.platform()).color(TextColor.GRAY)));
                                 });
+                                helloBossBarTask = bt;
+                                scope.track(bt);
                             });
                         }
                         bar.addViewer(pa);
@@ -372,11 +382,21 @@ public final class ExampleMod implements UniversalMod {
     public void onReload(@NotNull PlatformContext ctx) {
         this.ctx = ctx;
         Logger log = Logger.of(ctx);
-        log.info("[ExampleMod] reload: re-registering listeners");
+        log.info("[ExampleMod] reload (soft) - re-registering runtime listeners/config");
+        ru.pml.api.lifecycle.v1.ModScope oldScope = this.runtimeScope;
+        if (oldScope != null) {
+            try { oldScope.close(); } catch (Throwable ignored) {}
+            this.runtimeScope = null;
+        }
         registerRuntime(ctx, log);
     }
 
+    @Override
     public void onShutdown() {
-        // no-op
+        ru.pml.api.lifecycle.v1.ModScope oldScope = this.runtimeScope;
+        if (oldScope != null) {
+            try { oldScope.close(); } catch (Throwable ignored) {}
+            this.runtimeScope = null;
+        }
     }
 }

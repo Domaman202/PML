@@ -106,6 +106,79 @@ final class FabricInventoryService implements InventoryService {
                 out.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lines));
             }
         } catch (Throwable ignored) {}
+        // v2: glint
+        try {
+            if (stack.glint()) out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+        } catch (Throwable ignored) {}
+        // v2: custom model data (best-effort for current MC components API)
+        try {
+            if (stack.customModelData() != null) {
+                // 1.21+ CustomModelData may differ by mapping; keep safe no-op if unavailable.
+                out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
+                        new net.minecraft.world.item.component.CustomModelData(java.util.Collections.singletonList(Float.valueOf(stack.customModelData().floatValue())),
+                                java.util.Collections.<Boolean>emptyList(),
+                                java.util.Collections.<String>emptyList(),
+                                java.util.Collections.<Integer>emptyList()));
+            }
+        } catch (Throwable ignored) {}
+        // v2: enchants/components -> реальные платформенные компоненты + NBT (CUSTOM_DATA).
+        // Enchantments в MC 26.1.2 data-driven (без BuiltInRegistries.ENCHANTMENT): без registryAccess
+        // безопасно сохраняем enchantments в NBT-компонент и применяем glint; компоненты маппим в реальные DataComponents где возможно.
+        try {
+            if (!stack.enchants().isEmpty() && !stack.glint()) {
+                out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                String key = e.getKey().trim().toLowerCase(java.util.Locale.ROOT);
+                String val = e.getValue().trim();
+                try {
+                    if ("minecraft:damage".equals(key) || "damage".equals(key)) {
+                        out.set(net.minecraft.core.component.DataComponents.DAMAGE, Integer.valueOf(Integer.parseInt(val)));
+                    } else if ("minecraft:max_stack_size".equals(key) || "max_stack_size".equals(key)) {
+                        out.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, Integer.valueOf(Math.max(1, Integer.parseInt(val))));
+                    } else if ("minecraft:unbreakable".equals(key) || "unbreakable".equals(key)) {
+                        if ("true".equalsIgnoreCase(val) || "1".equals(val)) out.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+                    } else if ("minecraft:item_name".equals(key) || "item_name".equals(key)) {
+                        out.set(net.minecraft.core.component.DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.literal(val));
+                    } else if ("minecraft:rarity".equals(key) || "rarity".equals(key)) {
+                        for (net.minecraft.world.item.Rarity r : net.minecraft.world.item.Rarity.values()) {
+                            if (r.name().equalsIgnoreCase(val)) { out.set(net.minecraft.core.component.DataComponents.RARITY, r); break; }
+                        }
+                    } else if ("minecraft:enchantment_glint_override".equals(key) || "enchantment_glint_override".equals(key) || "glint".equals(key)) {
+                        out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.valueOf("true".equalsIgnoreCase(val) || "1".equals(val)));
+                    } else if ("minecraft:custom_model_data".equals(key) || "custom_model_data".equals(key)) {
+                        out.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
+                                new net.minecraft.world.item.component.CustomModelData(java.util.Collections.singletonList(Float.valueOf(Float.parseFloat(val))),
+                                        java.util.Collections.<Boolean>emptyList(),
+                                        java.util.Collections.<String>emptyList(),
+                                        java.util.Collections.<Integer>emptyList()));
+                    }
+                } catch (Throwable ignoredOne) {}
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (!stack.enchants().isEmpty() || !stack.components().isEmpty()) {
+                net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+                net.minecraft.nbt.CompoundTag ench = new net.minecraft.nbt.CompoundTag();
+                for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                    if (e.getKey() == null) continue;
+                    ench.putInt(e.getKey(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
+                }
+                if (!ench.isEmpty()) tag.put("pml_enchants", ench);
+                net.minecraft.nbt.CompoundTag comps = new net.minecraft.nbt.CompoundTag();
+                for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+                    if (e.getKey() == null || e.getValue() == null) continue;
+                    comps.putString(e.getKey(), e.getValue());
+                }
+                if (!comps.isEmpty()) tag.put("pml_components", comps);
+                if (!tag.isEmpty()) {
+                    out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+                }
+            }
+        } catch (Throwable ignored) {}
         return out;
     }
 

@@ -15,10 +15,17 @@ import java.util.Optional;
  * адаптерами платформы как дополнительные сервисы, пока не появится портируемый API контекста
  * мира/сущности.</p>
  *
- * <p>Семантика потоков зависит от платформы: на однопоточных платформах {@link #isMainThread()}
- * означает основной игровой поток; на Folia это означает поток глобального тика (единого
- * основного потока нет). Для работы, привязанной к региону, предпочитайте явные платформенные
- * мосты с учетом контекста.</p>
+ * <p>Контракт потоков:
+ * <ul>
+ *   <li><b>Fabric/однопоточный сервер</b>: {@code global/main} = основной серверный тик-поток.
+ *       {@link #isMainThread()} возвращает {@code true} только на этом потоке.</li>
+ *   <li><b>Folia</b>: единого main thread нет. {@code global} = поток глобального региона/tick
+ *       (global region scheduler). {@link #isMainThread()} на Folia означает "это поток глобального
+ *       региона", а не "любой безопасный игровой поток".</li>
+ *   <li><b>Region/entity context</b>: для кода, привязанного к миру/локации/сущности, используйте
+ *       {@link #runAt(String, double, double, Runnable)} / {@link #runAtEntity(Object, Runnable)} или
+ *       {@code WorldService.runAt(...)}.</li>
+ * </ul></p>
  */
 @Stable
 public interface Scheduler {
@@ -307,6 +314,55 @@ public interface Scheduler {
     default boolean isOwnedByCurrentRegion(@NotNull Object worldHandle, int blockX, int blockZ) {
         java.util.Objects.requireNonNull(worldHandle, "worldHandle");
         return isMainThread();
+    }
+
+
+    /**
+     * Выполняет задачу в контексте мира/координат (region-safe на Folia).
+     * По умолчанию fallback в global; адаптеры должны переопределять.
+     */
+    @AnyThread
+    default void runAt(@NotNull String worldName, int blockX, int blockZ, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(worldName, "worldName");
+        runGlobal(java.util.Objects.requireNonNull(task, "task"));
+    }
+
+    /** Выполняет задачу в контексте сущности (entity scheduler на Folia). */
+    @AnyThread
+    default void runAtEntity(@NotNull Object entityHandle, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(entityHandle, "entityHandle");
+        runFor(entityHandle, java.util.Objects.requireNonNull(task, "task"));
+    }
+
+    /** Контекст выполнения (переносимый). */
+    @Stable
+    final class TaskContext {
+        private final String world;
+        private final Integer x;
+        private final Integer z;
+        private final Object entity;
+
+        private TaskContext(String world, Integer x, Integer z, Object entity) {
+            this.world = world; this.x = x; this.z = z; this.entity = entity;
+        }
+        public static @NotNull TaskContext global() { return new TaskContext(null, null, null, null); }
+        public static @NotNull TaskContext world(@NotNull String world, int x, int z) { return new TaskContext(world, Integer.valueOf(x), Integer.valueOf(z), null); }
+        public static @NotNull TaskContext entity(@NotNull Object entity) { return new TaskContext(null, null, null, entity); }
+        public String world() { return world; }
+        public Integer x() { return x; }
+        public Integer z() { return z; }
+        public Object entity() { return entity; }
+        public boolean isGlobal() { return world == null && entity == null; }
+    }
+
+    /** Выполняет задачу в указанном контексте. */
+    @AnyThread
+    default void runIn(@NotNull TaskContext context, @NotNull Runnable task) {
+        java.util.Objects.requireNonNull(context, "context");
+        java.util.Objects.requireNonNull(task, "task");
+        if (context.entity() != null) { runAtEntity(context.entity(), task); return; }
+        if (context.world() != null && context.x() != null && context.z() != null) { runAt(context.world(), context.x().intValue(), context.z().intValue(), task); return; }
+        runGlobal(task);
     }
 
     /**

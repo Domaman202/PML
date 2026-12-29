@@ -90,6 +90,12 @@ public final class FabricSchedulerService implements Scheduler {
     }
 
     @Override
+    public void runAt(@NotNull String worldName, int blockX, int blockZ, @NotNull Runnable task) {
+        // Fabric server is single-threaded: region context == main thread.
+        runGlobal(task);
+    }
+
+    @Override
     public boolean isMainThread() {
         Thread t = serverThread;
         return t != null && Thread.currentThread() == t;

@@ -21,6 +21,7 @@ public final class Args {
     public static @NotNull CommandArg<String> player(@NotNull String name) { return CommandArg.player(name); }
     public static @NotNull CommandArg<String> world(@NotNull String name) { return CommandArg.world(name); }
     public static @NotNull CommandArg<String> resourceId(@NotNull String name) { return CommandArg.resourceId(name); }
+    public static @NotNull CommandArg<String> position(@NotNull String name) { return CommandArg.position(name); }
     public static @NotNull CommandArg<String> greedy(@NotNull String name) { return CommandArg.greedyString(name); }
     public static @NotNull CommandArg<String> choice(@NotNull String name, @NotNull List<String> choices) { return CommandArg.choice(name, choices); }
 }

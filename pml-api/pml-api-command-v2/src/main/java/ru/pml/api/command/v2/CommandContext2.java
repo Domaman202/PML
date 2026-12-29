@@ -65,4 +65,26 @@ public final class CommandContext2 implements CommandContext {
 
     public @NotNull Optional<ServerService> server() { return platform.optionalService(ServerService.class); }
     public @NotNull Optional<WorldService> world() { return platform.optionalService(WorldService.class); }
+
+    /** PermissionContext для отправителя (с миром/игроком, если доступно). */
+    public @NotNull ru.pml.api.permission.v1.PermissionContext permissionContext() {
+        ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender().nativeHandle() != null ? sender().nativeHandle() : sender())
+                .playerName(sender().name());
+        if (sender().uniqueId() != null) b.playerId(sender().uniqueId());
+        player().flatMap(PlayerAudience::worldName).ifPresent(b::world);
+        return b.build();
+    }
+
+    /** Проверка права через PermissionService с контекстом (мир/игрок). */
+    public boolean hasPermission(@NotNull String node, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
+        return platform.optionalService(ru.pml.api.permission.v1.PermissionService.class)
+                .map(ps -> ps.check(permissionContext(), node, def))
+                .orElseGet(() -> sender().hasPermission(node));
+    }
+
+    /** Результат проверки права (с причиной). */
+    public @NotNull Optional<ru.pml.api.permission.v1.PermissionDecision> permissionDecision(@NotNull String node, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
+        return platform.optionalService(ru.pml.api.permission.v1.PermissionService.class)
+                .map(ps -> ps.resolve(permissionContext(), node, def));
+    }
 }

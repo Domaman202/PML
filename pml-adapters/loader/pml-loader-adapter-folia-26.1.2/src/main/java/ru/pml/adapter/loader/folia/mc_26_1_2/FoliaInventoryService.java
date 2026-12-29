@@ -105,8 +105,39 @@ final class FoliaInventoryService implements InventoryService {
                     meta.setLore(lore);
                 }
             }
+            // v2: glint
+            try {
+                if (stack.glint()) meta.setEnchantmentGlintOverride(Boolean.TRUE);
+            } catch (Throwable ignored) {}
+            // v2: custom model data
+            try {
+                if (stack.customModelData() != null) meta.setCustomModelData(Integer.valueOf(stack.customModelData().intValue()));
+            } catch (Throwable ignored) {}
+            // v2: enchants (best-effort by NamespacedKey)
+            try {
+                for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                    if (e.getKey() == null) continue;
+                    org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.fromString(e.getKey()));
+                    if (ench != null) meta.addEnchant(ench, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()), true);
+                }
+            } catch (Throwable ignored) {}
             it.setItemMeta(meta);
         }
+        // v2: components fallback - если есть кастомные компоненты, сохраняем как PDC строки (best-effort).
+        try {
+            if (!stack.components().isEmpty()) {
+                ItemMeta m2 = it.getItemMeta();
+                if (m2 != null) {
+                    org.bukkit.persistence.PersistentDataContainer pdc = m2.getPersistentDataContainer();
+                    for (java.util.Map.Entry<String, String> e : stack.components().entrySet()) {
+                        if (e.getKey() == null || e.getValue() == null) continue;
+                        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(e.getKey().contains(":") ? e.getKey() : ("pml:" + e.getKey().toLowerCase(java.util.Locale.ROOT).replace(' ', '_')));
+                        if (key != null) pdc.set(key, org.bukkit.persistence.PersistentDataType.STRING, e.getValue());
+                    }
+                    it.setItemMeta(m2);
+                }
+            }
+        } catch (Throwable ignored) {}
         return it;
     }
 

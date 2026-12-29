@@ -6,11 +6,15 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.permission.v1.PermissionContext;
 import ru.pml.api.permission.v1.PermissionDecision;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.core.permission.v1.PermissionRegistry;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 final class FabricPermissionService implements PermissionService {
 
@@ -99,6 +103,17 @@ final class FabricPermissionService implements PermissionService {
     }
 
     @Override
+    public @NotNull java.util.Collection<String> groups(@NotNull Object subject) {
+        CommandSourceStack source = asCommandSource(subject);
+        if (source != null && source.getPlayer() != null) {
+            return registry.subjectGroups(source.getPlayer().getGameProfile().name());
+        }
+        Entity e = asEntity(subject);
+        if (e != null) return registry.subjectGroups(e.getName().getString());
+        return java.util.Collections.emptyList();
+    }
+
+    @Override
     public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         PermissionDecision d = resolve(subject, node, defaultValue);
         return (d.allowed() ? "allowed" : "denied") + " (" + d.source() + ", default=" + d.defaultValue() + ")";
@@ -106,29 +121,51 @@ final class FabricPermissionService implements PermissionService {
 
     @Override
     public @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
-        if (subject == null || node == null || node.trim().isEmpty() || defaultValue == null) {
+        return resolve(PermissionContext.of(subject), node, defaultValue);
+    }
+
+    @Override
+    public @NotNull PermissionDecision resolve(@NotNull PermissionContext context, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        if (context == null || node == null || node.trim().isEmpty() || defaultValue == null) {
             return new PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
         }
         String n = node.trim();
-        CommandSourceStack source = asCommandSource(subject);
+        CommandSourceStack source = asCommandSource(context.subject());
         if (source != null) {
             TriState tri = Permissions.getPermissionValue(source, n);
             if (tri != TriState.DEFAULT) {
-                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
+                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n);
             }
+            PermissionDecision group = resolveGroups(context, n, defaultValue);
+            if (group != null) return group;
             boolean allowed = checkSource(source, n, defaultValue);
-            return new PermissionDecision(allowed, "vanilla", defaultValue, n);
+            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n);
         }
-        Entity entity = asEntity(subject);
+        Entity entity = asEntity(context.subject());
         if (entity != null) {
             TriState tri = Permissions.getPermissionValue(entity, n);
             if (tri != TriState.DEFAULT) {
-                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api", defaultValue, n);
+                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n);
             }
+            PermissionDecision group = resolveGroups(context, n, defaultValue);
+            if (group != null) return group;
             boolean allowed = checkEntity(entity, n, defaultValue);
-            return new PermissionDecision(allowed, "vanilla", defaultValue, n);
+            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n);
         }
+        PermissionDecision group = resolveGroups(context, n, defaultValue);
+        if (group != null) return group;
         boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-        return new PermissionDecision(allowed, "default", defaultValue, n);
+        return new PermissionDecision(allowed, "default(no-subject)", defaultValue, n);
     }
+
+    private PermissionDecision resolveGroups(PermissionContext context, String node, PermissionDefault def) {
+        Set<String> groups = new LinkedHashSet<String>();
+        if (context.groups() != null) groups.addAll(context.groups());
+        if (context.playerName() != null && !context.playerName().trim().isEmpty()) groups.addAll(registry.subjectGroups(context.playerName()));
+        if (context.playerId() != null) groups.addAll(registry.subjectGroups(context.playerId().toString()));
+        if (groups.isEmpty()) return null;
+        return registry.resolveGroup(groups, node, def);
+    }
+
+    private static String safe(String s) { return s == null ? "" : s; }
 }

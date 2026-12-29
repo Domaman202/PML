@@ -69,4 +69,22 @@ public final class ConfigEvents {
         public @NotNull Map<String, String> changed() { return changed; }
         public boolean hasDiff() { return !added.isEmpty() || !removed.isEmpty() || !changed.isEmpty(); }
     }
+
+    /** Результат валидации конфига (после reload/apply schema). */
+    public static final class Validation extends Event {
+        private final String name;
+        private final String path;
+        private final java.util.List<String> errors;
+
+        public Validation(@NotNull String name, @NotNull String path, @NotNull java.util.List<String> errors) {
+            this.name = name == null ? "" : name;
+            this.path = path == null ? "" : path;
+            this.errors = errors == null ? java.util.Collections.<String>emptyList() : java.util.Collections.unmodifiableList(new java.util.ArrayList<String>(errors));
+        }
+
+        public @NotNull String name() { return name; }
+        public @NotNull String path() { return path; }
+        public @NotNull java.util.List<String> errors() { return errors; }
+        public boolean isOk() { return errors.isEmpty(); }
+    }
 }

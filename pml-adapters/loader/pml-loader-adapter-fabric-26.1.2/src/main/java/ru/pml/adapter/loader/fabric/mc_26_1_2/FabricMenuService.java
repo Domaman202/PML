@@ -67,7 +67,7 @@ final class FabricMenuService implements MenuService {
             sessions.put(p.getUUID(), new Session(m, container));
             MenuType<ChestMenu> type = menuType(m.rows());
             p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
-            return Optional.<MenuHandle>of(new MenuHandle() {
+            MenuHandle handle = new MenuHandle() {
                 @Override public @NotNull PlayerAudience player() { return player; }
                 @Override public void update() {
                     try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
@@ -84,7 +84,11 @@ final class FabricMenuService implements MenuService {
                 }
                 @Override public void close() { FabricMenuService.this.close(player); }
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) != null; }
-            });
+            };
+            if (m.onOpen() != null) {
+                try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+            }
+            return Optional.<MenuHandle>of(handle);
         } catch (Throwable t) {
             return Optional.empty();
         }
@@ -93,10 +97,13 @@ final class FabricMenuService implements MenuService {
     @Override
     public void close(@NotNull PlayerAudience player) {
         final ServerPlayer p = playerHandle(player);
-        sessions.remove(p.getUUID());
+        Session s = sessions.remove(p.getUUID());
         lastClicks.remove(p.getUUID());
         lastClickNs.remove(p.getUUID());
         try { p.closeContainer(); } catch (Throwable ignored) {}
+        if (s != null && s.menu != null && s.menu.onClose() != null) {
+            try { s.menu.onClose().accept(player); } catch (Throwable ignored) {}
+        }
     }
 
     private static MenuType<ChestMenu> menuType(int rows) {
@@ -207,6 +214,11 @@ final class FabricMenuService implements MenuService {
             boolean shift = ct == MenuClick.ClickType.SHIFT_LEFT || ct == MenuClick.ClickType.SHIFT_RIGHT;
 
             if (isTop) {
+                // Per-slot правила
+                if ((!rules.allowedSlots().isEmpty() && !rules.allowedSlots().contains(Integer.valueOf(slot))) || !rules.slotPolicy().allow(slot, ct)) {
+                    this.broadcastChanges();
+                    return;
+                }
                 // Дедупликация дублей/тройных кликов (один физический клик может прийти несколькими событиями).
                 String key = String.valueOf(slot);
                 long now = System.nanoTime();

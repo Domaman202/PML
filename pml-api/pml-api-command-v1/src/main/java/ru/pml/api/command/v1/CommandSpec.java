@@ -28,6 +28,7 @@ public final class CommandSpec {
     private final boolean hidden;
     private final boolean async;
     private final boolean playerOnly;
+    private final boolean consoleOnly;
 
     private CommandSpec(Builder b) {
         this.name = b.name;
@@ -52,6 +53,7 @@ public final class CommandSpec {
         this.hidden = b.hidden;
         this.async = b.async;
         this.playerOnly = b.playerOnly;
+        this.consoleOnly = b.consoleOnly;
     }
 
     public static @NotNull Builder builder(@NotNull String name) {
@@ -77,6 +79,9 @@ public final class CommandSpec {
 
     /** @return {@code true}, если команду может выполнять только игрок. */
     public boolean playerOnly() { return playerOnly; }
+
+    /** @return {@code true}, если команду может выполнять только консоль. */
+    public boolean consoleOnly() { return consoleOnly; }
 
     public @Nullable CommandSpec child(@NotNull String token) {
         if (token == null) return null;
@@ -121,6 +126,7 @@ public final class CommandSpec {
         private boolean hidden;
         private boolean async;
         private boolean playerOnly;
+        private boolean consoleOnly;
 
         private Builder(String name) {
             if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("name must not be empty");
@@ -186,6 +192,20 @@ public final class CommandSpec {
         /** Устанавливает требование "только игрок". */
         public @NotNull Builder playerOnly(boolean playerOnly) {
             this.playerOnly = playerOnly;
+            if (playerOnly) this.consoleOnly = false;
+            return this;
+        }
+
+        /** Команду может выполнять только консоль. */
+        public @NotNull Builder consoleOnly() {
+            this.consoleOnly = true;
+            this.playerOnly = false;
+            return this;
+        }
+
+        public @NotNull Builder consoleOnly(boolean consoleOnly) {
+            this.consoleOnly = consoleOnly;
+            if (consoleOnly) this.playerOnly = false;
             return this;
         }
 

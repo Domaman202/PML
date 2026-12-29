@@ -66,7 +66,7 @@ final class FoliaMenuService implements MenuService, Listener {
             sessions.put(p.getUniqueId(), new MenuSession(m, inv));
             p.openInventory(inv);
         });
-        return Optional.<MenuHandle>of(new MenuHandle() {
+        MenuHandle handle = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
                 FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} });
@@ -91,7 +91,11 @@ final class FoliaMenuService implements MenuService, Listener {
             }
             @Override public void close() { FoliaMenuService.this.close(player); }
             @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
-        });
+        };
+        if (m.onOpen() != null) {
+            try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+        }
+        return Optional.<MenuHandle>of(handle);
     }
 
     @Override
@@ -135,6 +139,10 @@ final class FoliaMenuService implements MenuService, Listener {
         if (isTop && !rules.allowItemMove()) event.setCancelled(true);
 
         if (!isTop) return;
+        // Per-slot правила
+        if ((!rules.allowedSlots().isEmpty() && !rules.allowedSlots().contains(Integer.valueOf(raw))) || !rules.slotPolicy().allow(raw, type)) {
+            return;
+        }
         // Дедупликация дублей/тройных кликов (в т.ч. double-click события).
         String key = String.valueOf(raw);
         long now = System.nanoTime();
@@ -189,6 +197,9 @@ final class FoliaMenuService implements MenuService, Listener {
             sessions.remove(p.getUniqueId());
             lastClicks.remove(p.getUniqueId());
             lastClickNs.remove(p.getUniqueId());
+            if (session.menu != null && session.menu.onClose() != null) {
+                try { session.menu.onClose().accept(wrapPlayer(p)); } catch (Throwable ignored) {}
+            }
         }
     }
 

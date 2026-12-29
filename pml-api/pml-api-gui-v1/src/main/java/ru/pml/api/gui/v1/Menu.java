@@ -21,6 +21,8 @@ public final class Menu {
     private final Map<Integer, MenuItem> items;
     private final MenuRules rules;
     private final Consumer<MenuClick> globalClick;
+    private final Consumer<MenuHandle> onOpen;
+    private final Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
 
     private Menu(Builder b) {
         this.title = b.title == null ? Text.empty() : b.title;
@@ -28,6 +30,8 @@ public final class Menu {
         this.items = Collections.unmodifiableMap(new LinkedHashMap<Integer, MenuItem>(b.items));
         this.rules = b.rules == null ? MenuRules.denyAll() : b.rules;
         this.globalClick = b.globalClick;
+        this.onOpen = b.onOpen;
+        this.onClose = b.onClose;
     }
 
     public static @NotNull Builder builder() { return new Builder(); }
@@ -39,6 +43,8 @@ public final class Menu {
     public @NotNull MenuRules rules() { return rules; }
     /** Глобальный обработчик кликов (вызывается для кликов по меню). */
     public @Nullable Consumer<MenuClick> globalClick() { return globalClick; }
+    public @Nullable Consumer<MenuHandle> onOpen() { return onOpen; }
+    public @Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose() { return onClose; }
 
     public static final class Builder {
         private Text title = Text.empty();
@@ -46,6 +52,8 @@ public final class Menu {
         private final Map<Integer, MenuItem> items = new LinkedHashMap<Integer, MenuItem>();
         private MenuRules rules = MenuRules.denyAll();
         private Consumer<MenuClick> globalClick;
+        private Consumer<MenuHandle> onOpen;
+        private Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
 
         public @NotNull Builder title(@NotNull Text title) {
             this.title = Objects.requireNonNull(title, "title");
@@ -75,6 +83,9 @@ public final class Menu {
             this.globalClick = globalClick;
             return this;
         }
+
+        public @NotNull Builder onOpen(@Nullable Consumer<MenuHandle> onOpen) { this.onOpen = onOpen; return this; }
+        public @NotNull Builder onClose(@Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose) { this.onClose = onClose; return this; }
 
         public @NotNull Menu build() { return new Menu(this); }
     }

@@ -15,6 +15,7 @@ import ru.pml.api.config.v1.ConfigSchema;
 import ru.pml.api.config.v1.ConfigValidation;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
+import ru.pml.api.gui.v1.PaginatedMenu;
 import ru.pml.api.inventory.v2.InventoryService;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +35,7 @@ import ru.pml.api.lifecycle.v1.ModScope;
 import ru.pml.api.scheduler.v1.ScheduledTask;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.config.v1.ConfigFactory;
+import ru.pml.api.config.v1.ConfigBinder;
 import java.util.Optional;
 import java.util.UUID;
 import ru.pml.api.display.v1.Sidebar;
@@ -279,7 +281,9 @@ public final class ExampleMod implements UniversalMod {
                             "minecraft:iron_ingot",
                             "minecraft:oak_log"
                     ));
-            final CommandArg<Integer> AMOUNT_ARG = Args.integer("amount").optional().description("Количество");
+            final CommandArg<Integer> AMOUNT_ARG = Args.integer("amount")
+                    .optional()
+                    .description("Количество (от 1)");
 
             CommandSpec give = CommandSpec.builder("give")
                     .description("Выдать себе предмет (демо Inventory/Command API v2)")
@@ -295,7 +299,7 @@ public final class ExampleMod implements UniversalMod {
                         PlayerAudience pa = pOpt.get();
                         // (1) typed token access
                         final String item = c.get(ITEM_ARG, "minecraft:stone");
-                        final int amount = c.get(AMOUNT_ARG, 1);
+                        final int amount = Math.max(1, c.get(AMOUNT_ARG, 1));
                         Runnable apply = () -> {
                             ItemStack stack = ItemStack.builder(item)
                                     .amount(amount)
@@ -349,6 +353,11 @@ public final class ExampleMod implements UniversalMod {
         scope.listen(LifecycleEvents.Reloaded.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] reload observed");
         });
+        // Scheduler v2 demo: переносимый контекст выполнения
+        ctx.optionalService(Scheduler.class).ifPresent(s -> {
+            Scheduler.TaskContext tc = Scheduler.TaskContext.global();
+            s.runIn(tc, () -> log.info("[ExampleMod] Scheduler TaskContext.global выполнен; globalThread=" + s.isGlobalThread()));
+        });
         scope.listen(ServerEvents.Started.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] server started event received");
         });
@@ -384,6 +393,9 @@ public final class ExampleMod implements UniversalMod {
 
                 try { cfg.watch(); } catch (Throwable ignored) {}
                 log.info("[ExampleMod] config watch active: " + cfg.name() + " watching=" + cfg.isWatching());
+                // v2.1 typed/object binding demo
+                java.util.Map<String, String> bossbar = ConfigBinder.bind(cfg, "bossbar", m -> m);
+                log.info("[ExampleMod] config bind section bossbar: " + bossbar);
             } catch (Throwable t) {
                 log.warn("[ExampleMod] config demo failed: " + t);
             }
@@ -490,6 +502,8 @@ public final class ExampleMod implements UniversalMod {
                 .allowShiftClick(false)
                 .allowItemMove(false)
                 .allowDrag(false)
+                .allowSlot(10).allowSlot(12).allowSlot(14).allowSlot(16).allowSlot(22) // per-slot правила
+                .slotPolicy((slot, type) -> slot != 13) // демо per-slot policy
                 .build();
 
         if (page <= 0) {
@@ -497,6 +511,8 @@ public final class ExampleMod implements UniversalMod {
                     .title(Text.literal("PML Пример").color(TextColor.AQUA).bold())
                     .rows(3)
                     .rules(rules)
+                    .onOpen(h -> pa.sendMessage(Text.literal("[ExampleMod] GUI открыт (onOpen)").color(TextColor.DARK_GRAY)))
+                    .onClose(p -> p.sendMessage(Text.literal("[ExampleMod] GUI закрыт (onClose)").color(TextColor.DARK_GRAY)))
                     .onClick(click -> { /* глобальный обработчик слота (демо) */ });
 
             b.item(MenuItem.builder(10)
@@ -580,33 +596,22 @@ public final class ExampleMod implements UniversalMod {
             return b.build();
         }
 
-        return Menu.builder()
-                .title(Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold())
-                .rows(3)
-                .rules(rules)
-                .onClick(click -> { /* глобальный обработчик слота (демо) */ })
-                .item(MenuItem.builder(13)
-                        .item("minecraft:book")
-                        .name(Text.literal("Инфо").color(TextColor.YELLOW))
-                        .addLore(Text.literal("MenuRules запрещают перенос предметов").color(TextColor.GRAY))
+        // Демонстрация готового компонента PaginatedMenu
+        PaginatedMenu<String> pm = new PaginatedMenu<String>(
+                Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold(),
+                3,
+                s -> MenuItem.builder(13).item("minecraft:book").name(Text.literal(s).color(TextColor.YELLOW))
+                        .addLore(Text.literal("PaginatedMenu компонент").color(TextColor.GRAY))
                         .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
-                        .build())
-                .item(MenuItem.builder(18)
-                        .item("minecraft:paper")
-                        .name(Text.literal("Пагинация API").color(TextColor.GREEN))
-                        .addLore(Text.literal("MenuPagination доступен для списков").color(TextColor.GRAY))
-                        .build())
-                .item(MenuItem.builder(10)
-                        .item("minecraft:arrow")
-                        .name(Text.literal("Пред. страница").color(TextColor.AQUA))
-                        .onClick(click -> openPage.accept(0))
-                        .build())
-                .item(MenuItem.builder(22)
-                        .item("minecraft:barrier")
-                        .name(Text.literal("Закрыть").color(TextColor.RED))
-                        .onClick(MenuClick::close)
-                        .build())
-                .build();
+                        .build()
+        ).entries(java.util.Arrays.asList("Инфо"));
+        Menu built = pm.page(0).build(1);
+        // Добавим кнопку назад/закрыть поверх (простая демонстрация компонента)
+        Menu.Builder b2 = Menu.builder().title(built.title()).rows(built.rows()).rules(rules);
+        for (java.util.Map.Entry<Integer, MenuItem> e : built.items().entrySet()) b2.item(e.getValue());
+        b2.item(MenuItem.builder(10).item("minecraft:arrow").name(Text.literal("Пред. страница").color(TextColor.AQUA)).onClick(click -> openPage.accept(0)).build());
+        b2.item(MenuItem.builder(22).item("minecraft:barrier").name(Text.literal("Закрыть").color(TextColor.RED)).onClick(MenuClick::close).build());
+        return b2.build();
     }
 
     private void showUiForPlayer(@NotNull PlatformContext ctx, @NotNull PlayerAudience pa, Object nativePlayer) {

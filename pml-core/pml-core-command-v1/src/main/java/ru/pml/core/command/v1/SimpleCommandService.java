@@ -7,6 +7,9 @@ import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.command.v1.SuggestionContext;
+import ru.pml.api.permission.v1.PermissionContext;
+import ru.pml.api.permission.v1.PermissionDefault;
+import ru.pml.api.permission.v1.PermissionService;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -112,6 +115,10 @@ public final class SimpleCommandService implements CommandService {
             sender.sendMessage("§cЭту команду может использовать только игрок.");
             return true;
         }
+        if (root.consoleOnly() && !sender.isConsole()) {
+            sender.sendMessage("§cЭту команду может выполнять только консоль.");
+            return true;
+        }
         if (!hasPermission(sender, root.permission())) {
             sender.sendMessage("§cНет прав: " + root.permission());
             return true;
@@ -167,6 +174,10 @@ public final class SimpleCommandService implements CommandService {
             sender.sendMessage("§cЭту команду может использовать только игрок.");
             return true;
         }
+        if (target.consoleOnly() && !sender.isConsole()) {
+            sender.sendMessage("§cЭту команду может выполнять только консоль.");
+            return true;
+        }
         if (!hasPermission(sender, target.permission())) {
             sender.sendMessage("§cНет прав: " + target.permission());
             return true;
@@ -178,6 +189,24 @@ public final class SimpleCommandService implements CommandService {
             sender.sendMessage("§7Использование: §f" + usage(target, label, match.path));
             sendHelpHint(sender, label, match.path, target);
             return true;
+        }
+        // Per-arg requirements (playerOnly/consoleOnly/permission)
+        for (int i = 0; i < target.args().size(); i++) {
+            CommandArg arg = target.args().get(i);
+            if (arg == null) continue;
+            if (!parsed.parsedByIndex.containsKey(i)) continue; // optional arg not provided
+            if (arg.isPlayerOnly() && !sender.isPlayer()) {
+                sender.sendMessage("§cАргумент '" + arg.name() + "' доступен только игроку.");
+                return true;
+            }
+            if (arg.isConsoleOnly() && !sender.isConsole()) {
+                sender.sendMessage("§cАргумент '" + arg.name() + "' доступен только консоли.");
+                return true;
+            }
+            if (arg.permission() != null && !hasPermission(sender, arg.permission(), arg.permissionDefault())) {
+                sender.sendMessage("§cНет прав для аргумента '" + arg.name() + "': " + arg.permission());
+                return true;
+            }
         }
 
         CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail, parsed.parsedByName, parsed.parsedByIndex);
@@ -243,10 +272,13 @@ public final class SimpleCommandService implements CommandService {
             int argIndex = resolveArgIndex(target.args(), remaining.size());
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
+                if ((arg.isPlayerOnly() && !sender.isPlayer()) || (arg.isConsoleOnly() && !sender.isConsole()) || (arg.permission() != null && !hasPermission(sender, arg.permission(), arg.permissionDefault()))) {
+                    return Collections.emptyList();
+                }
                 SuggestionContext ctx = new SimpleSuggestionContext(sender, label, match.path, appendToken(remaining, prefix), remaining, prefix, argIndex, arg);
                 List<String> sug = arg.suggest(ctx);
                 if ((sug == null || sug.isEmpty()) && arg.suggestions() == null) {
-                    sug = defaultSuggestions(arg);
+                    sug = defaultSuggestions(arg, sender);
                 }
                 if (sug == null || sug.isEmpty()) {
                     // Show arg name hint when user hasn't started typing a value.
@@ -284,9 +316,47 @@ public final class SimpleCommandService implements CommandService {
         return tokenIndex;
     }
 
-    private @NotNull List<String> defaultSuggestions(@NotNull CommandArg arg) {
+    private @NotNull List<String> defaultSuggestions(@NotNull CommandArg arg, @NotNull CommandSender sender) {
         CommandArg.Type type = arg.type();
         PlatformContext ctx = this.platformContext;
+        if (type == CommandArg.Type.POSITION) {
+            // Brigadier-style/contextual coordinate hints (Folia/Fabric parity через PML suggest path).
+            List<String> out = new ArrayList<String>();
+            out.add("~");
+            out.add("~ ~ ~");
+            out.add("0");
+            try {
+                if (ctx != null && sender.uniqueId() != null) {
+                    ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
+                    if (ss != null) {
+                        java.util.Optional<? extends Audience> p = ss.player(sender.uniqueId());
+                        if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
+                            java.util.Optional<ru.pml.api.server.v1.Position> pos = ((PlayerAudience) p.get()).position();
+                            if (pos.isPresent()) {
+                                ru.pml.api.server.v1.Position pp = pos.get();
+                                out.add(String.valueOf((int) Math.floor(pp.x())));
+                                out.add(String.valueOf((int) Math.floor(pp.x())) + " " + String.valueOf((int) Math.floor(pp.y())) + " " + String.valueOf((int) Math.floor(pp.z())));
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return out;
+        }
+        if (type == CommandArg.Type.RESOURCE_ID) {
+            // Contextual resource-id hints; native Brigadier id suggestions are used on Fabric when no custom provider.
+            List<String> out = new ArrayList<String>();
+            out.add("minecraft:");
+            out.add("minecraft:stone");
+            out.add("minecraft:diamond");
+            out.add("minecraft:apple");
+            out.add("minecraft:iron_ingot");
+            out.add("minecraft:oak_log");
+            return out;
+        }
+        if (type == CommandArg.Type.BOOL) {
+            return java.util.Arrays.asList("true", "false");
+        }
         if (ctx == null) return Collections.emptyList();
         try {
             if (type == CommandArg.Type.PLAYER) {
@@ -325,9 +395,40 @@ public final class SimpleCommandService implements CommandService {
         }
     }
 
-    private static boolean hasPermission(CommandSender sender, String permission) {
+    private boolean hasPermission(CommandSender sender, String permission) {
+        return hasPermission(sender, permission, PermissionDefault.OP);
+    }
+
+    private boolean hasPermission(CommandSender sender, String permission, PermissionDefault def) {
         if (permission == null || permission.trim().isEmpty()) return true;
+        PlatformContext ctx = this.platformContext;
+        if (ctx != null) {
+            PermissionService ps = ctx.optionalService(PermissionService.class).orElse(null);
+            if (ps != null) {
+                PermissionContext pctx = buildPermissionContext(sender);
+                return ps.check(pctx, permission, def == null ? PermissionDefault.OP : def);
+            }
+        }
         return sender.hasPermission(permission);
+    }
+
+    private @NotNull PermissionContext buildPermissionContext(CommandSender sender) {
+        PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+                .playerName(sender.name());
+        if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
+        PlatformContext ctx = this.platformContext;
+        if (ctx != null && sender.uniqueId() != null) {
+            try {
+                ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
+                if (ss != null) {
+                    java.util.Optional<? extends Audience> p = ss.player(sender.uniqueId());
+                    if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
+                        ((PlayerAudience) p.get()).worldName().ifPresent(b::world);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        return b.build();
     }
 
     private static boolean isHelpToken(String token) {

@@ -249,6 +249,8 @@ final class FabricCommandBridge {
         switch (arg.type()) {
             case INT:
                 return RequiredArgumentBuilder.<Object, Integer>argument(name, IntegerArgumentType.integer());
+            case LONG:
+                return RequiredArgumentBuilder.<Object, Long>argument(name, com.mojang.brigadier.arguments.LongArgumentType.longArg());
             case DOUBLE:
                 return RequiredArgumentBuilder.<Object, Double>argument(name, DoubleArgumentType.doubleArg());
             case BOOL:
@@ -258,13 +260,15 @@ final class FabricCommandBridge {
             case RESOURCE_ID:
                 // Native Brigadier arg for identifiers; accepts namespace:path.
                 return RequiredArgumentBuilder.<Object, net.minecraft.resources.Identifier>argument(name, IdentifierArgument.id());
+            case POSITION:
+                // Контекстные координатные подсказки даёт PML suggest(); токен word для совместимости с PML dispatch.
+                return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.word());
             case WORD:
             case STRING:
             case PLAYER:
             case WORLD:
             case CHOICE:
             case UUID:
-            case LONG:
             default:
                 if (arg.isGreedy() || isLast || forceGreedyTail) {
                     return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.greedyString());

@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 /**
  * Метаданные позиционного аргумента команды: имя, тип, парсинг и подсказки.
@@ -40,6 +41,8 @@ public final class CommandArg<T> {
         WORLD("мир"),
         /** Идентификатор ресурса (например minecraft:diamond). */
         RESOURCE_ID("id"),
+        /** Позиция (x y z или ~ ~ ~ как единый/первый токен-подсказка). */
+        POSITION("позиция"),
         /** Жадная строка: забирает все оставшиеся токены. */
         GREEDY_STRING("строка...");
 
@@ -95,8 +98,22 @@ public final class CommandArg<T> {
     private final Type type;
     private final SuggestionProvider suggestions;
     private final List<String> choices;
+    private final Function<T, String> validator;
+    private final String permission;
+    private final ru.pml.api.permission.v1.PermissionDefault permissionDefault;
+    private final boolean playerOnly;
+    private final boolean consoleOnly;
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices) {
+        this(name, description, required, greedy, type, suggestions, choices, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false);
+    }
+
+    private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices, Function<T, String> validator) {
+        this(name, description, required, greedy, type, suggestions, choices, validator, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false);
+    }
+
+    private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices,
+                       Function<T, String> validator, String permission, ru.pml.api.permission.v1.PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly) {
         this.name = name;
         this.description = description;
         this.required = required;
@@ -108,6 +125,11 @@ public final class CommandArg<T> {
         } else {
             this.choices = Collections.unmodifiableList(new ArrayList<String>(choices));
         }
+        this.validator = validator;
+        this.permission = (permission == null || permission.trim().isEmpty()) ? null : permission.trim();
+        this.permissionDefault = permissionDefault == null ? ru.pml.api.permission.v1.PermissionDefault.OP : permissionDefault;
+        this.playerOnly = playerOnly;
+        this.consoleOnly = consoleOnly;
     }
 
     /** Создаёт обязательный аргумент-слово. */
@@ -200,19 +222,24 @@ public final class CommandArg<T> {
         return new CommandArg<String>(name, "", true, false, Type.RESOURCE_ID, null, null);
     }
 
+    /** Создаёт аргумент позиции (один токен; для контекстных подсказок координат). */
+    public static @NotNull CommandArg<String> position(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.POSITION, null, null);
+    }
+
     /** Устанавливает описание аргумента. */
     public @NotNull CommandArg<T> description(@NotNull String description) {
-        return new CommandArg<T>(name, description == null ? "" : description, required, greedy, type, suggestions, choices);
+        return new CommandArg<T>(name, description == null ? "" : description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
     }
 
     /** Делает аргумент необязательным. */
     public @NotNull CommandArg<T> optional() {
-        return new CommandArg<T>(name, description, false, greedy, type, suggestions, choices);
+        return new CommandArg<T>(name, description, false, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
     }
 
     /** Делает аргумент обязательным. */
     public @NotNull CommandArg<T> required() {
-        return new CommandArg<T>(name, description, true, greedy, type, suggestions, choices);
+        return new CommandArg<T>(name, description, true, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
     }
 
     /**
@@ -223,13 +250,42 @@ public final class CommandArg<T> {
         Type nextType = this.type;
         if (greedy) nextType = Type.GREEDY_STRING;
         else if (nextType == Type.GREEDY_STRING) nextType = Type.STRING;
-        return new CommandArg<T>(name, description, required, greedy, nextType, suggestions, choices);
+        return new CommandArg<T>(name, description, required, greedy, nextType, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
     }
 
     /** Устанавливает провайдер подсказок. */
     public @NotNull CommandArg<T> suggests(@Nullable SuggestionProvider suggestions) {
-        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices);
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
     }
+
+    /** Кастомный валидатор: вернуть null если ок, иначе текст ошибки. */
+    public @NotNull CommandArg<T> validate(@Nullable Function<T, String> validator) {
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+    }
+
+    /** Требование права для использования/подсказки этого аргумента. */
+    public @NotNull CommandArg<T> permission(@Nullable String permission) {
+        return permission(permission, ru.pml.api.permission.v1.PermissionDefault.OP);
+    }
+
+    public @NotNull CommandArg<T> permission(@Nullable String permission, @NotNull ru.pml.api.permission.v1.PermissionDefault def) {
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, def, playerOnly, consoleOnly);
+    }
+
+    /** Аргумент доступен только игроку. */
+    public @NotNull CommandArg<T> playerOnly() {
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, true, false);
+    }
+
+    /** Аргумент доступен только консоли. */
+    public @NotNull CommandArg<T> consoleOnly() {
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, false, true);
+    }
+
+    public @Nullable String permission() { return permission; }
+    public @NotNull ru.pml.api.permission.v1.PermissionDefault permissionDefault() { return permissionDefault; }
+    public boolean isPlayerOnly() { return playerOnly; }
+    public boolean isConsoleOnly() { return consoleOnly; }
 
     /** @return имя аргумента */
     public @NotNull String name() { return name; }
@@ -273,6 +329,21 @@ public final class CommandArg<T> {
      * @return результат парсинга
      */
     public @NotNull ParseResult parse(@Nullable String raw) {
+        ParseResult r = parseRaw(raw);
+        if (r.isSuccess() && validator != null) {
+            try {
+                @SuppressWarnings("unchecked")
+                String err = validator.apply((T) r.value());
+                if (err != null && !err.trim().isEmpty()) return ParseResult.error(err);
+            } catch (Throwable t) {
+                String msg = t.getMessage();
+                return ParseResult.error(msg == null || msg.trim().isEmpty() ? "значение не прошло проверку" : msg);
+            }
+        }
+        return r;
+    }
+
+    private @NotNull ParseResult parseRaw(@Nullable String raw) {
         String value = raw == null ? "" : raw;
         switch (type) {
             case INT:
@@ -330,6 +401,11 @@ public final class CommandArg<T> {
             case RESOURCE_ID: {
                 String v = value.trim();
                 if (v.isEmpty()) return ParseResult.error("ожидался идентификатор ресурса (namespace:path)");
+                return ParseResult.ok(v);
+            }
+            case POSITION: {
+                String v = value.trim();
+                if (v.isEmpty()) return ParseResult.error("ожидалась позиция/координата");
                 return ParseResult.ok(v);
             }
             case GREEDY_STRING:

@@ -177,6 +177,19 @@ public final class FoliaSchedulerService implements Scheduler {
     }
 
     @Override
+    public void runAt(@NotNull String worldName, int blockX, int blockZ, @NotNull Runnable task) {
+        Runnable safe = safe(task);
+        org.bukkit.World w = org.bukkit.Bukkit.getWorld(worldName);
+        if (w == null) {
+            for (org.bukkit.World ww : org.bukkit.Bukkit.getWorlds()) {
+                if (ww != null && (ww.getName().equalsIgnoreCase(worldName) || String.valueOf(ww.getKey()).equalsIgnoreCase(worldName))) { w = ww; break; }
+            }
+        }
+        if (w != null) { runAt((Object) w, blockX, blockZ, safe); return; }
+        runGlobal(safe);
+    }
+
+    @Override
     public void runAt(@NotNull Object worldHandle, int blockX, int blockZ, @NotNull Runnable task) {
         Runnable safe = safe(task);
         World w = resolveWorld(worldHandle);

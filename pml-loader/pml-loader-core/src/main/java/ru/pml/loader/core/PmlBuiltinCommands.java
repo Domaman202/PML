@@ -397,8 +397,12 @@ public final class PmlBuiltinCommands {
                             if (!nn.contains(f)) continue;
                         }
                         String desc = n.description() == null || n.description().isEmpty() ? "" : " §8- §7" + n.description();
-                        PermissionDecision d = ps.resolve(ctx.sender(), n.node(), n.defaultValue());
-                        String res = (d.allowed() ? "§aallowed" : "§cdenied") + "§7/" + d.source() + "/default=" + d.defaultValue();
+                        ru.pml.api.permission.v1.PermissionContext pctx = ru.pml.api.permission.v1.PermissionContext.builder(ctx.sender().nativeHandle() != null ? ctx.sender().nativeHandle() : ctx.sender())
+                                .playerName(ctx.senderName())
+                                .playerId(ctx.sender().uniqueId())
+                                .build();
+                        PermissionDecision d = ps.resolve(pctx, n.node(), n.defaultValue());
+                        String res = (d.allowed() ? "§aразрешено" : "§cзапрещено") + "§7, причина=§f" + d.reason() + "§7, default=§f" + d.defaultValue();
                         ctx.reply(" §8• §d" + n.node() + " §8(" + res + "§8)" + desc);
                         shown++;
                     }

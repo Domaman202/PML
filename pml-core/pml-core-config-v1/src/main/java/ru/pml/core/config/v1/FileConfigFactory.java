@@ -5,6 +5,10 @@ import org.jetbrains.annotations.Nullable;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.config.v1.ConfigReloadEvent;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,6 +67,23 @@ public final class FileConfigFactory implements ConfigFactory {
         return new FileConfig(name);
     }
 
+    @Override
+    public @NotNull Config config(@NotNull String name, @Nullable ru.pml.api.config.v1.ConfigSchema schema) {
+        FileConfig cfg = new FileConfig(name);
+        if (schema != null) {
+            cfg.setSchema(schema);
+            ru.pml.api.config.v1.ConfigValidation v = schema.apply(cfg);
+            if (v != null && !v.isOk()) {
+                System.out.println("[PML][WARN][Config] " + cfg.name() + " validation: " + v.errors());
+            }
+            if (eventBus != null && v != null) {
+                try { eventBus.post(new ru.pml.api.lifecycle.v1.ConfigEvents.Validation(cfg.name(), cfg.path(), v.errors())); } catch (Throwable ignored) {}
+            }
+            cfg.save();
+        }
+        return cfg;
+    }
+
     /** {@inheritDoc} */
     @Override
     public @NotNull Set<String> names() {
@@ -106,26 +127,37 @@ public final class FileConfigFactory implements ConfigFactory {
         private final List<Consumer<ConfigReloadEvent>> afterReloadListeners = new CopyOnWriteArrayList<Consumer<ConfigReloadEvent>>();
         private volatile java.util.concurrent.ScheduledFuture<?> watchTask;
         private volatile String lastKnownHash = null;
+        private volatile ru.pml.api.config.v1.ConfigSchema schema;
 
         FileConfig(String name) {
             String n = safeName(name);
             this.name = n;
-            this.file = dir.resolve(n + ".properties").normalize();
+            this.file = resolveConfigFile(n);
             Path base = dir.normalize();
             if (!this.file.startsWith(base)) {
                 throw new IllegalArgumentException("Config escapes config dir: " + name);
             }
             if (Files.exists(file)) {
                 try {
-                    byte[] bytes = readBytes(file);
-                    loadFromBytes(bytes);
-                    lastKnownHash = hashBytes(bytes);
+                    loadFromFile();
+                    lastKnownHash = hashBytes(readBytes(file));
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
             } else {
                 lastKnownHash = hashMissing();
             }
+        }
+
+        private Path resolveConfigFile(String n) {
+            Path props = dir.resolve(n + ".properties").normalize();
+            if (Files.exists(props)) return props;
+            String[] exts = new String[] {".yml", ".yaml", ".json", ".toml"};
+            for (String ext : exts) {
+                Path p = dir.resolve(n + ext).normalize();
+                if (Files.exists(p)) return p;
+            }
+            return props;
         }
 
         private String safeKey(String key) {
@@ -220,8 +252,12 @@ public final class FileConfigFactory implements ConfigFactory {
         public synchronized void save() {
             try {
                 Files.createDirectories(dir);
-                try (OutputStream out = Files.newOutputStream(file)) {
-                    props.store(out, "Pihta Mod Loader: " + file.getFileName());
+                if ("properties".equals(ConfigFormats.detectFormat(file))) {
+                    try (OutputStream out = Files.newOutputStream(file)) {
+                        props.store(out, "Pihta Mod Loader: " + file.getFileName());
+                    }
+                } else {
+                    ConfigFormats.write(file, values());
                 }
                 // Avoid self-triggering watcher due to our own save.
                 lastKnownHash = hashBytes(readBytes(file));
@@ -243,11 +279,29 @@ public final class FileConfigFactory implements ConfigFactory {
             byte[] bytes = null;
             if (Files.exists(file)) {
                 try {
+                    loadFromFile();
                     bytes = readBytes(file);
-                    loadFromBytes(bytes);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
+            }
+            // Автоприменение схемы/миграций и отчёт валидации (reload/watch)
+            ru.pml.api.config.v1.ConfigValidation validation = null;
+            if (schema != null) {
+                try {
+                    validation = schema.apply(this);
+                    if (validation != null && !validation.isOk()) {
+                        System.out.println("[PML][WARN][Config] " + name + " validation: " + validation.errors());
+                    }
+                } catch (Throwable t) {
+                    System.out.println("[PML][WARN][Config] " + name + " schema apply failed: " + t);
+                }
+            }
+            // Publish validation report as event (log already emitted above)
+            if (eventBus != null && validation != null) {
+                try {
+                    eventBus.post(new ru.pml.api.lifecycle.v1.ConfigEvents.Validation(name, file.toString(), validation.errors()));
+                } catch (Throwable ignored) {}
             }
             lastKnownHash = bytes == null ? hashMissing() : hashBytes(bytes);
 
@@ -396,6 +450,22 @@ public final class FileConfigFactory implements ConfigFactory {
                 props.setProperty(k, p.getProperty(k));
             }
         }
+
+        private synchronized void loadFromFile() throws IOException {
+            if (!Files.exists(file)) return;
+            String fmt = ConfigFormats.detectFormat(file);
+            if ("properties".equals(fmt)) {
+                byte[] bytes = readBytes(file);
+                loadFromBytes(bytes);
+                return;
+            }
+            java.util.Map<String, String> m = ConfigFormats.read(file);
+            for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) props.setProperty(e.getKey(), String.valueOf(e.getValue()));
+            }
+        }
+
+        void setSchema(ru.pml.api.config.v1.ConfigSchema schema) { this.schema = schema; }
 
         private String hashMissing() {
             return "<missing>";

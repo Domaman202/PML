@@ -1,7 +1,10 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -19,14 +22,19 @@ import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Folia/Paper реализация {@link MenuService} на базе Bukkit inventory.
+ */
 final class FoliaMenuService implements MenuService, Listener {
     private final Plugin plugin;
     private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<UUID, MenuSession>();
@@ -125,7 +133,7 @@ final class FoliaMenuService implements MenuService, Listener {
             }
             if (!item.lore().isEmpty()) {
                 try {
-                    List<net.kyori.adventure.text.Component> lore = new ArrayList<net.kyori.adventure.text.Component>();
+                    List<Component> lore = new ArrayList<Component>();
                     for (Text line : item.lore()) lore.add(FoliaTexts.toAdventure(line == null ? Text.empty() : line));
                     meta.lore(lore);
                 } catch (Throwable t) {
@@ -167,23 +175,23 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public String name() { return p.getName(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }
-            @Override public @NotNull java.util.Optional<ru.pml.api.server.v1.Position> position() {
+            @Override public @NotNull Optional<Position> position() {
                 try {
-                    org.bukkit.Location l = p.getLocation();
-                    if (l == null || l.getWorld() == null) return java.util.Optional.empty();
-                    return java.util.Optional.of(new ru.pml.api.server.v1.Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
-                } catch (Throwable t) { return java.util.Optional.empty(); }
+                    Location l = p.getLocation();
+                    if (l == null || l.getWorld() == null) return Optional.empty();
+                    return Optional.of(new Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                } catch (Throwable t) { return Optional.empty(); }
             }
-            @Override public @NotNull java.util.Optional<String> worldName() {
-                try { return java.util.Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
-                catch (Throwable t) { return java.util.Optional.empty(); }
+            @Override public @NotNull Optional<String> worldName() {
+                try { return Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+                catch (Throwable t) { return Optional.empty(); }
             }
-            @Override public boolean teleport(@NotNull ru.pml.api.server.v1.Position position) {
+            @Override public boolean teleport(@NotNull Position position) {
                 try {
                     if (position == null) return false;
-                    org.bukkit.World w = Bukkit.getWorld(position.world());
+                    World w = Bukkit.getWorld(position.world());
                     if (w == null) return false;
-                    org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+                    Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
                     try { p.teleportAsync(loc); return true; } catch (Throwable noAsync) { p.teleport(loc); return true; }
                 } catch (Throwable t) { return false; }
             }

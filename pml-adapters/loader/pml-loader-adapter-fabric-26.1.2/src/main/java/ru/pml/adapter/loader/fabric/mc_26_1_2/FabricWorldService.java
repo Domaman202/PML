@@ -1,8 +1,9 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelData;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.PlayerAudience;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+/** Реализация {@link ru.pml.api.world.v1.WorldService} для Fabric. */
 final class FabricWorldService implements WorldService {
     private final Supplier<MinecraftServer> server;
     private final Scheduler scheduler;
@@ -54,24 +56,13 @@ final class FabricWorldService implements WorldService {
     public @NotNull Optional<Position> spawn(@NotNull String world) {
         ServerLevel level = findLevel(world).orElse(null);
         if (level == null) return Optional.empty();
-        // Use world spawn; fallback to 0,64,0
         try {
-            Object posObj = level.getClass().getMethod("getSharedSpawnPos").invoke(level);
-            if (posObj instanceof net.minecraft.core.BlockPos) {
-                net.minecraft.core.BlockPos pos = (net.minecraft.core.BlockPos) posObj;
-                return Optional.of(new Position(String.valueOf(level.dimension().identifier()), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f));
-            }
-        } catch (Throwable ignored) {}
-        try {
-            // Newer mappings fallback: level.getRespawnData().pos()
-            Object respawn = level.getClass().getMethod("getRespawnData").invoke(level);
-            Object posObj = respawn.getClass().getMethod("pos").invoke(respawn);
-            if (posObj instanceof net.minecraft.core.BlockPos) {
-                net.minecraft.core.BlockPos pos = (net.minecraft.core.BlockPos) posObj;
-                return Optional.of(new Position(String.valueOf(level.dimension().identifier()), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f));
-            }
-        } catch (Throwable ignored) {}
-        return Optional.of(new Position(String.valueOf(level.dimension().identifier()), 0.5, 64.0, 0.5, 0f, 0f));
+            LevelData.RespawnData respawn = level.getRespawnData();
+            BlockPos pos = respawn.pos();
+            return Optional.of(new Position(String.valueOf(level.dimension().identifier()), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, respawn.yaw(), respawn.pitch()));
+        } catch (Throwable t) {
+            return Optional.of(new Position(String.valueOf(level.dimension().identifier()), 0.5, 64.0, 0.5, 0f, 0f));
+        }
     }
 
     @Override

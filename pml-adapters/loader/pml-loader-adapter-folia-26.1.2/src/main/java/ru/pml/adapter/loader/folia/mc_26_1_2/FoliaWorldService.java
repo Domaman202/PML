@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+/** Реализация {@link ru.pml.api.world.v1.WorldService} для Folia/Paper. */
 final class FoliaWorldService implements WorldService {
     private final Scheduler scheduler;
 

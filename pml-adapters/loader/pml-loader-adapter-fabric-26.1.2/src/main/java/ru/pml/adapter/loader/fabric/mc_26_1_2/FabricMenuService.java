@@ -1,28 +1,40 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.component.ItemLore;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.gui.v1.Menu;
 import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Fabric реализация {@link MenuService} на базе серверного {@link ChestMenu}.
+ */
 final class FabricMenuService implements MenuService {
     private final Map<UUID, Menu> sessions = new ConcurrentHashMap<UUID, Menu>();
 
@@ -75,13 +87,13 @@ final class FabricMenuService implements MenuService {
         if (stack.isEmpty()) stack = new ItemStack(Items.PAPER);
         stack.setCount(Math.max(1, Math.min(64, item.amount())));
         try {
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, FabricTexts.toMinecraft(item.name()));
+            stack.set(DataComponents.CUSTOM_NAME, FabricTexts.toMinecraft(item.name()));
         } catch (Throwable ignored) {}
         try {
             if (!item.lore().isEmpty()) {
-                java.util.List<Component> lines = new java.util.ArrayList<Component>();
+                List<Component> lines = new ArrayList<Component>();
                 for (Text line : item.lore()) lines.add(FabricTexts.toMinecraft(line == null ? Text.empty() : line));
-                stack.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lines));
+                stack.set(DataComponents.LORE, new ItemLore(lines));
             }
         } catch (Throwable ignored) {}
         return stack;
@@ -130,14 +142,14 @@ final class FabricMenuService implements MenuService {
         private final Menu menu;
         private final ServerPlayer viewer;
 
-        PmlChestMenu(MenuType<?> type, int syncId, net.minecraft.world.entity.player.Inventory playerInv, SimpleContainer container, int rows, Menu menu, ServerPlayer viewer) {
+        PmlChestMenu(MenuType<?> type, int syncId, Inventory playerInv, SimpleContainer container, int rows, Menu menu, ServerPlayer viewer) {
             super(type, syncId, playerInv, container, rows);
             this.menu = menu;
             this.viewer = viewer;
         }
 
         @Override
-        public void clicked(int slot, int button, ContainerInput input, net.minecraft.world.entity.player.Player player) {
+        public void clicked(int slot, int button, ContainerInput input, Player player) {
             if (slot >= 0 && slot < menu.size()) {
                 MenuItem item = menu.items().get(Integer.valueOf(slot));
                 if (item != null && item.onClick() != null) {
@@ -164,13 +176,13 @@ final class FabricMenuService implements MenuService {
         }
 
         @Override
-        public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int index) {
+        public ItemStack quickMoveStack(Player player, int index) {
             // Prevent item extraction/moves from menu.
             return ItemStack.EMPTY;
         }
 
         @Override
-        public void removed(net.minecraft.world.entity.player.Player player) {
+        public void removed(Player player) {
             super.removed(player);
             sessions.remove(viewer.getUUID());
         }

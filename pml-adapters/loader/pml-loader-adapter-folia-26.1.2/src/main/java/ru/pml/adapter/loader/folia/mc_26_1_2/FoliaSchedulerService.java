@@ -30,38 +30,20 @@ public final class FoliaSchedulerService implements Scheduler {
 
     public FoliaSchedulerService(@NotNull Plugin plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        SchedulerBackend selected = null;
-        boolean foliaDetected = false;
-        if (detectFolia()) {
-            try {
-                selected = (SchedulerBackend) Class.forName(
-                        "ru.pml.adapter.loader.folia.mc_26_1_2.FoliaRegionSchedulerBackend")
-                        .getDeclaredConstructor(Plugin.class)
-                        .newInstance(plugin);
-                foliaDetected = true;
-            } catch (Throwable t) {
-                LOG.warn("Folia scheduler backend unavailable, falling back to Bukkit scheduler: " + t);
-            }
-        }
-        if (selected == null) {
+        SchedulerBackend selected;
+        boolean foliaDetected;
+        try {
+            selected = new FoliaRegionSchedulerBackend(plugin);
+            foliaDetected = true;
+        } catch (Throwable t) {
+            LOG.warn("Folia scheduler backend unavailable, falling back to Bukkit scheduler: " + t);
             selected = new BukkitSchedulerBackend(plugin);
+            foliaDetected = false;
         }
         this.backend = selected;
         this.folia = foliaDetected;
         LOG.info("[PML] Scheduler backend: " + (folia ? "Folia region schedulers" : "Bukkit scheduler fallback"));
         this.tickCounter = runGlobalRepeating(1L, 1L, tick::incrementAndGet);
-    }
-
-    private static boolean detectFolia() {
-        try {
-            Class.forName("io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler");
-            Bukkit.class.getMethod("getGlobalRegionScheduler");
-            Bukkit.class.getMethod("getRegionScheduler");
-            Bukkit.class.getMethod("getAsyncScheduler");
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
     }
 
     @Override

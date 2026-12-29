@@ -95,6 +95,8 @@ public final class FoliaPmlLoaderAdapter {
         FoliaSchedulerService schedulerService = new FoliaSchedulerService(plugin);
         EventBus eventBus = new SimpleEventBus();
         PermissionService permissionService = new FoliaPermissionService();
+        this.permissionService = permissionService;
+        try { permissionService.loadState(); } catch (Throwable ignored) {}
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         SimpleCommandService simpleCommandService = new SimpleCommandService();
@@ -132,6 +134,7 @@ public final class FoliaPmlLoaderAdapter {
                 .nativeHandle(plugin)
                 .build();
         this.context = ctx;
+        simpleCommandService.setPlatformContext(ctx);
 
         log.info("[PML] Folia loader adapter bootstrap (platform=folia, mc=26.1.2, side=SERVER)");
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
@@ -252,6 +255,7 @@ public final class FoliaPmlLoaderAdapter {
 
 
     public void onDisable() {
+        try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
         FoliaNetworkService ns = this.networkService;
         if (ns != null) {
             try { ns.shutdown(); } catch (Throwable ignored) {}

@@ -25,19 +25,7 @@ final class FabricPermissionService implements PermissionService {
         if (subject == null) throw new IllegalArgumentException("subject must not be null");
         if (node == null || node.trim().isEmpty()) throw new IllegalArgumentException("node must not be empty");
         if (defaultValue == null) throw new IllegalArgumentException("defaultValue must not be null");
-
-        CommandSourceStack source = asCommandSource(subject);
-        if (source != null) {
-            return checkSource(source, node.trim(), defaultValue);
-        }
-
-        Entity entity = asEntity(subject);
-        if (entity != null) {
-            return checkEntity(entity, node.trim(), defaultValue);
-        }
-
-        // Unknown subject: static fallback only.
-        return defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
+        return resolve(PermissionContext.of(subject), node, defaultValue).allowed();
     }
 
     private static boolean checkSource(CommandSourceStack source, String node, PermissionDefault def) {
@@ -114,6 +102,34 @@ final class FabricPermissionService implements PermissionService {
     }
 
     @Override
+    public @NotNull java.util.Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
+
+    @Override
+    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
+
+    @Override
+    public void assignGroup(@NotNull String subjectKey, @NotNull String group) { registry.addSubjectGroup(subjectKey, group); saveState(); }
+
+    @Override
+    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
+
+    @Override
+    public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
+
+    @Override
+    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return registry.assignments(); }
+
+    @Override
+    public void saveState() {
+        try { registry.saveTo(java.nio.file.Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void loadState() {
+        try { registry.loadFrom(java.nio.file.Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+    }
+
+    @Override
     public @NotNull String resolveInfo(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         PermissionDecision d = resolve(subject, node, defaultValue);
         return (d.allowed() ? "allowed" : "denied") + " (" + d.source() + ", default=" + d.defaultValue() + ")";
@@ -130,32 +146,54 @@ final class FabricPermissionService implements PermissionService {
             return new PermissionDecision(false, "invalid", defaultValue == null ? PermissionDefault.FALSE : defaultValue, node == null ? "unknown" : node);
         }
         String n = node.trim();
+        java.util.List<String> trace = new java.util.ArrayList<String>();
+        trace.add("node="+n);
+        trace.add("world="+safe(context.world()));
         CommandSourceStack source = asCommandSource(context.subject());
         if (source != null) {
             TriState tri = Permissions.getPermissionValue(source, n);
-            if (tri != TriState.DEFAULT) {
-                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n);
-            }
             PermissionDecision group = resolveGroups(context, n, defaultValue);
-            if (group != null) return group;
+            if (tri == TriState.TRUE) {
+                trace.add("fabric-permissions-api="+tri);
+                return new PermissionDecision(true, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
+            if (group != null) {
+                trace.add("fabric-permissions-api="+tri);
+                return withTrace(group, trace); // PML group overrides default/explicit-deny
+            }
+            if (tri != TriState.DEFAULT) {
+                trace.add("fabric-permissions-api="+tri);
+                return new PermissionDecision(false, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
             boolean allowed = checkSource(source, n, defaultValue);
-            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n);
+            trace.add("vanilla="+allowed);
+            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n, trace);
         }
         Entity entity = asEntity(context.subject());
         if (entity != null) {
             TriState tri = Permissions.getPermissionValue(entity, n);
-            if (tri != TriState.DEFAULT) {
-                return new PermissionDecision(tri == TriState.TRUE, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n);
-            }
             PermissionDecision group = resolveGroups(context, n, defaultValue);
-            if (group != null) return group;
+            if (tri == TriState.TRUE) {
+                trace.add("fabric-permissions-api="+tri);
+                return new PermissionDecision(true, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
+            if (group != null) {
+                trace.add("fabric-permissions-api="+tri);
+                return withTrace(group, trace);
+            }
+            if (tri != TriState.DEFAULT) {
+                trace.add("fabric-permissions-api="+tri);
+                return new PermissionDecision(false, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
             boolean allowed = checkEntity(entity, n, defaultValue);
-            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n);
+            trace.add("vanilla="+allowed);
+            return new PermissionDecision(allowed, "vanilla(world=" + safe(context.world()) + ")", defaultValue, n, trace);
         }
         PermissionDecision group = resolveGroups(context, n, defaultValue);
-        if (group != null) return group;
+        if (group != null) return withTrace(group, trace);
         boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-        return new PermissionDecision(allowed, "default(no-subject)", defaultValue, n);
+        trace.add("default="+defaultValue);
+        return new PermissionDecision(allowed, "default(no-subject)", defaultValue, n, trace);
     }
 
     private PermissionDecision resolveGroups(PermissionContext context, String node, PermissionDefault def) {
@@ -167,5 +205,12 @@ final class FabricPermissionService implements PermissionService {
         return registry.resolveGroup(groups, node, def);
     }
 
+
+    private static PermissionDecision withTrace(PermissionDecision d, java.util.List<String> base) {
+        if (d == null) return null;
+        java.util.List<String> t = new java.util.ArrayList<String>(base);
+        t.addAll(d.trace());
+        return new PermissionDecision(d.allowed(), d.source(), d.defaultValue(), d.node(), t);
+    }
     private static String safe(String s) { return s == null ? "" : s; }
 }

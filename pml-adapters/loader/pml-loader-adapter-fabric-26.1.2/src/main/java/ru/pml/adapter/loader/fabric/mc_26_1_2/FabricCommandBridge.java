@@ -68,22 +68,24 @@ final class FabricCommandBridge {
 
     private LiteralArgumentBuilder<Object> buildLiteral(String literal, String canonicalRoot, CommandSpec spec) {
         LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(literal);
-        node.requires(src -> canUse(src, spec.permission()));
+        final String effectivePerm = spec.permission();
+        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = spec.permissionDefault();
+        node.requires(src -> canUse(src, effectivePerm, effectiveDef));
 
         // Execute this node directly (e.g. "/pml", "/pml list")
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
         // Typed args for leaf nodes (shows arg names/types in Brigadier).
         if (spec.children().isEmpty()) {
-            attachArgs(node, spec, canonicalRoot);
+            attachArgs(node, spec, canonicalRoot, effectivePerm, effectiveDef);
         }
 
         // Native literal children for discoverability/autocomplete.
         for (CommandSpec child : spec.children()) {
-            node.then(buildChildLiteral(child, canonicalRoot));
+            node.then(buildChildLiteral(child, canonicalRoot, effectivePerm, effectiveDef));
             for (String alias : child.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {
-                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot, effectivePerm, effectiveDef));
                 }
             }
         }
@@ -106,21 +108,23 @@ final class FabricCommandBridge {
         return b.build();
     }
 
-    private LiteralArgumentBuilder<Object> buildChildLiteral(CommandSpec spec, String canonicalRoot) {
+    private LiteralArgumentBuilder<Object> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, ru.pml.api.permission.v1.PermissionDefault parentDef) {
         LiteralArgumentBuilder<Object> node = LiteralArgumentBuilder.<Object>literal(spec.name());
-        node.requires(src -> canUse(src, spec.permission()));
+        final String effectivePerm = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permission() : parentPerm;
+        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
+        node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
         // Typed args for leaf nodes (shows arg names/types in Brigadier).
         if (spec.children().isEmpty()) {
-            attachArgs(node, spec, canonicalRoot);
+            attachArgs(node, spec, canonicalRoot, effectivePerm, effectiveDef);
         }
 
         for (CommandSpec child : spec.children()) {
-            node.then(buildChildLiteral(child, canonicalRoot));
+            node.then(buildChildLiteral(child, canonicalRoot, effectivePerm, effectiveDef));
             for (String alias : child.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {
-                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot, effectivePerm, effectiveDef));
                 }
             }
         }
@@ -162,10 +166,22 @@ final class FabricCommandBridge {
         return splitArgsForCompletion(afterRoot);
     }
 
-    private boolean canUse(Object source, String permission) {
+    private boolean canUse(Object source, String permission, ru.pml.api.permission.v1.PermissionDefault def) {
         try {
             CommandSender sender = new FabricCommandSender(source, permissions);
-            return permission == null || permission.trim().isEmpty() || sender.hasPermission(permission);
+            if (permission == null || permission.trim().isEmpty()) return true;
+            // Context-aware permission check (player/world)
+            ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+                    .playerName(sender.name());
+            if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
+            try {
+                if (source instanceof net.minecraft.commands.CommandSourceStack) {
+                    net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
+                    if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
+                }
+            } catch (Throwable ignored) {}
+            ru.pml.api.permission.v1.PermissionDefault effectiveDef = def == null ? ru.pml.api.permission.v1.PermissionDefault.OP : def;
+            return permissions.check(b.build(), permission, effectiveDef);
         } catch (Throwable t) {
             return false;
         }
@@ -201,13 +217,13 @@ final class FabricCommandBridge {
         }
     }
 
-    private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot) {
+    private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot, String effectivePerm, ru.pml.api.permission.v1.PermissionDefault effectiveDef) {
         List<ru.pml.api.command.v1.CommandArg> args = spec.args();
         if (args == null || args.isEmpty()) return;
-        attachArgsChain(node, spec, canonicalRoot, args, 0);
+        attachArgsChain(node, spec, canonicalRoot, args, 0, effectivePerm, effectiveDef);
     }
 
-    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<ru.pml.api.command.v1.CommandArg> args, int index) {
+    private void attachArgsChain(ArgumentBuilder<Object, ?> parent, CommandSpec spec, String canonicalRoot, List<ru.pml.api.command.v1.CommandArg> args, int index, String effectivePerm, ru.pml.api.permission.v1.PermissionDefault effectiveDef) {
         if (index >= args.size()) return;
         ru.pml.api.command.v1.CommandArg a = args.get(index);
         boolean isLast = (index == args.size() - 1);
@@ -215,7 +231,10 @@ final class FabricCommandBridge {
         // Collapse non-last word-like args into a greedy tail so raw input parsing (PML) works.
         boolean forceGreedyTail = !isLast && isWordLike(a);
         RequiredArgumentBuilder<Object, ?> argNode = buildArgNode(a, isLast, forceGreedyTail);
-        argNode.requires(src -> canUse(src, spec.permission()));
+        // Use arg-level permission if specified, otherwise inherit the command's effective permission.
+        final String argPerm = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permission() : effectivePerm;
+        final ru.pml.api.permission.v1.PermissionDefault argDef = (a.permission() != null && !a.permission().trim().isEmpty()) ? a.permissionDefault() : effectiveDef;
+        argNode.requires(src -> canUse(src, argPerm, argDef));
         // For RESOURCE_ID without custom provider let Brigadier/Minecraft provide native suggestions.
         boolean usePmlSuggestions = !(a.type() == ru.pml.api.command.v1.CommandArg.Type.RESOURCE_ID && a.suggestions() == null);
         if (usePmlSuggestions) {
@@ -224,7 +243,7 @@ final class FabricCommandBridge {
         // Allow executing here (PML validates required args); this also supports optional tail args.
         argNode.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
         if (!forceGreedyTail) {
-            attachArgsChain(argNode, spec, canonicalRoot, args, index + 1);
+            attachArgsChain(argNode, spec, canonicalRoot, args, index + 1, effectivePerm, effectiveDef);
         }
         parent.then(argNode);
     }
@@ -263,6 +282,10 @@ final class FabricCommandBridge {
             case POSITION:
                 // Контекстные координатные подсказки даёт PML suggest(); токен word для совместимости с PML dispatch.
                 return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.word());
+            case BLOCK_POS:
+                return RequiredArgumentBuilder.<Object, net.minecraft.commands.arguments.coordinates.Coordinates>argument(name, net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos());
+            case VEC3:
+                return RequiredArgumentBuilder.<Object, net.minecraft.commands.arguments.coordinates.Coordinates>argument(name, net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3());
             case WORD:
             case STRING:
             case PLAYER:

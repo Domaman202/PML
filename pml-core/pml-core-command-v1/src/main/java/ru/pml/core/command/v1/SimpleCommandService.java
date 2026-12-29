@@ -119,16 +119,30 @@ public final class SimpleCommandService implements CommandService {
             sender.sendMessage("§cЭту команду может выполнять только консоль.");
             return true;
         }
-        if (!hasPermission(sender, root.permission())) {
-            sender.sendMessage("§cНет прав: " + root.permission());
-            return true;
-        }
 
         Match match = resolve(root, safeArgs);
         CommandSpec target = match.command;
         List<String> tail = match.remaining;
         // debug dispatch trace (disabled by default)
         // Logger.stdout().debug("dispatch label=" + label + " args=" + safeArgs + " target=" + (target == null ? "null" : target.name()) + " handler=" + (target == null ? "null" : target.handler()) + " tail=" + tail + " children=" + target.children().size());
+
+        // Проверяем права по всему пути (root -> ... -> target) до help/dispatch.
+        {
+            CommandSpec cursor = root;
+            if (!hasPermission(sender, cursor)) {
+                sender.sendMessage("§cНет прав: " + cursor.permission());
+                return true;
+            }
+            for (String seg : match.path) {
+                CommandSpec next = cursor.child(seg);
+                if (next == null) break;
+                cursor = next;
+                if (!hasPermission(sender, cursor)) {
+                    sender.sendMessage("§cНет прав: " + cursor.permission());
+                    return true;
+                }
+            }
+        }
 
         // Built-in help
         if (!tail.isEmpty() && isHelpToken(tail.get(0))) {
@@ -176,10 +190,6 @@ public final class SimpleCommandService implements CommandService {
         }
         if (target.consoleOnly() && !sender.isConsole()) {
             sender.sendMessage("§cЭту команду может выполнять только консоль.");
-            return true;
-        }
-        if (!hasPermission(sender, target.permission())) {
-            sender.sendMessage("§cНет прав: " + target.permission());
             return true;
         }
 
@@ -255,11 +265,34 @@ public final class SimpleCommandService implements CommandService {
 
         Set<String> out = new LinkedHashSet<String>();
 
+        // Effective permission for current target (inherit from parents)
+        String targetPerm = root.permission();
+        PermissionDefault targetPermDefault = root.permissionDefault();
+        {
+            CommandSpec cursor = root;
+            if (cursor.permission() != null && !cursor.permission().trim().isEmpty()) {
+                targetPerm = cursor.permission();
+                targetPermDefault = cursor.permissionDefault();
+            }
+            for (String seg : match.path) {
+                CommandSpec next = cursor.child(seg);
+                if (next == null) break;
+                cursor = next;
+                if (cursor.permission() != null && !cursor.permission().trim().isEmpty()) {
+                    targetPerm = cursor.permission();
+                    targetPermDefault = cursor.permissionDefault();
+                }
+            }
+        }
+        if (!hasPermission(sender, targetPerm, targetPermDefault)) return Collections.emptyList();
+
         // Suggest child subcommands at current position (when no positional args consumed yet)
         if (remaining.isEmpty()) {
             for (CommandSpec child : target.children()) {
                 if (child.hidden()) continue;
-                if (!hasPermission(sender, child.permission())) continue;
+                String childPerm = (child.permission() != null && !child.permission().trim().isEmpty()) ? child.permission() : targetPerm;
+                PermissionDefault childPermDefault = (child.permission() != null && !child.permission().trim().isEmpty()) ? child.permissionDefault() : targetPermDefault;
+                if (!hasPermission(sender, childPerm, childPermDefault)) continue;
                 addIfStarts(out, child.name(), prefix);
                 for (String a : child.aliases()) addIfStarts(out, a, prefix);
             }
@@ -268,7 +301,7 @@ public final class SimpleCommandService implements CommandService {
         }
 
         // Suggest args for the target command if user is in its arg area (or it has no children matching)
-        if (target.handler() != null && hasPermission(sender, target.permission())) {
+        if (target.handler() != null && hasPermission(sender, target)) {
             int argIndex = resolveArgIndex(target.args(), remaining.size());
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
@@ -380,7 +413,7 @@ public final class SimpleCommandService implements CommandService {
         synchronized (lock) {
             for (CommandSpec cmd : roots) {
                 if (cmd.hidden()) continue;
-                if (!hasPermission(sender, cmd.permission())) continue;
+                if (!hasPermission(sender, cmd)) continue;
                 addIfStarts(out, cmd.name(), prefix);
                 for (String a : cmd.aliases()) addIfStarts(out, a, prefix);
             }
@@ -397,6 +430,11 @@ public final class SimpleCommandService implements CommandService {
 
     private boolean hasPermission(CommandSender sender, String permission) {
         return hasPermission(sender, permission, PermissionDefault.OP);
+    }
+
+    private boolean hasPermission(CommandSender sender, CommandSpec spec) {
+        if (spec == null) return true;
+        return hasPermission(sender, spec.permission(), spec.permissionDefault());
     }
 
     private boolean hasPermission(CommandSender sender, String permission, PermissionDefault def) {
@@ -585,7 +623,7 @@ public final class SimpleCommandService implements CommandService {
             sender.sendMessage("§7Подкоманды:");
             for (CommandSpec child : cmd.children()) {
                 if (child.hidden()) continue;
-                if (!hasPermission(sender, child.permission())) continue;
+                if (!hasPermission(sender, child)) continue;
                 String desc = child.description() == null || child.description().trim().isEmpty() ? "" : " §7- §f" + child.description();
                 sender.sendMessage("  §e" + child.name() + formatAliases(child.aliases()) + desc);
             }

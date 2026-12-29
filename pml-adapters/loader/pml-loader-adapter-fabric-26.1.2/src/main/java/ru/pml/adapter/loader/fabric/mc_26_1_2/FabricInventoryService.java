@@ -49,7 +49,7 @@ final class FabricInventoryService implements InventoryService {
         @Override
         public void set(int slot, ru.pml.api.inventory.v2.ItemStack stack) {
             if (slot < 0 || slot >= size()) return;
-            player.getInventory().setItem(slot, toMc(stack));
+            player.getInventory().setItem(slot, toMc(stack, player.level().registryAccess()));
             player.containerMenu.broadcastChanges();
         }
 
@@ -60,7 +60,7 @@ final class FabricInventoryService implements InventoryService {
             boolean anyInserted = false;
             while (remaining > 0) {
                 int chunk = Math.min(remaining, maxStackSize(stack));
-                ItemStack mc = toMc(stack, chunk);
+                ItemStack mc = toMc(stack, chunk, player.level().registryAccess());
                 if (mc.isEmpty()) break;
                 int before = mc.getCount();
                 player.getInventory().add(mc);
@@ -82,10 +82,18 @@ final class FabricInventoryService implements InventoryService {
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack) {
-        return toMc(stack, stack == null ? 1 : stack.amount());
+        return toMc(stack, stack == null ? 1 : stack.amount(), null);
     }
 
     static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, int amount) {
+        return toMc(stack, amount, null);
+    }
+
+    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
+        return toMc(stack, stack == null ? 1 : stack.amount(), registryAccess);
+    }
+
+    static ItemStack toMc(ru.pml.api.inventory.v2.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
@@ -121,12 +129,35 @@ final class FabricInventoryService implements InventoryService {
                                 java.util.Collections.<Integer>emptyList()));
             }
         } catch (Throwable ignored) {}
-        // v2: enchants/components -> реальные платформенные компоненты + NBT (CUSTOM_DATA).
-        // Enchantments в MC 26.1.2 data-driven (без BuiltInRegistries.ENCHANTMENT): без registryAccess
-        // безопасно сохраняем enchantments в NBT-компонент и применяем glint; компоненты маппим в реальные DataComponents где возможно.
+        // v2: enchants -> нативный компонент ENCHANTMENTS через registryAccess (MC 26.1.2 data-driven).
         try {
-            if (!stack.enchants().isEmpty() && !stack.glint()) {
-                out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+            if (!stack.enchants().isEmpty()) {
+                boolean applied = false;
+                if (registryAccess != null) {
+                    try {
+                        var reg = registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                        net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
+                                new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+                        for (java.util.Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                            if (e.getKey() == null || e.getKey().trim().isEmpty()) continue;
+                            Identifier eid = Identifier.tryParse(e.getKey().trim());
+                            if (eid == null) eid = Identifier.tryParse("minecraft:" + e.getKey().trim().toLowerCase(java.util.Locale.ROOT));
+                            if (eid == null) continue;
+                            java.util.Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
+                                    reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
+                            if (holder.isPresent()) {
+                                mutable.set(holder.get(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
+                                applied = true;
+                            }
+                        }
+                        if (applied) {
+                            out.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, mutable.toImmutable());
+                        }
+                    } catch (Throwable ignoredRegistry) {}
+                }
+                if (!applied && !stack.glint()) {
+                    out.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+                }
             }
         } catch (Throwable ignored) {}
         try {

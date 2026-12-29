@@ -22,18 +22,7 @@ final class FoliaPermissionService implements PermissionService {
         if (subject == null) throw new IllegalArgumentException("subject must not be null");
         if (node == null || node.trim().isEmpty()) throw new IllegalArgumentException("node must not be empty");
         if (defaultValue == null) throw new IllegalArgumentException("defaultValue must not be null");
-
-        CommandSender sender = asBukkitSender(subject);
-        if (sender == null) {
-            return defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-        }
-
-        String n = node.trim();
-        Permission registered = sender.getServer().getPluginManager().getPermission(n);
-        if (registered != null || sender.isPermissionSet(n)) {
-            return sender.hasPermission(n);
-        }
-        return applyDefault(sender, defaultValue);
+        return resolve(PermissionContext.of(subject), node, defaultValue).allowed();
     }
 
     private static boolean applyDefault(CommandSender sender, PermissionDefault def) {
@@ -98,6 +87,34 @@ final class FoliaPermissionService implements PermissionService {
     }
 
     @Override
+    public @NotNull java.util.Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
+
+    @Override
+    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
+
+    @Override
+    public void assignGroup(@NotNull String subjectKey, @NotNull String group) { registry.addSubjectGroup(subjectKey, group); saveState(); }
+
+    @Override
+    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
+
+    @Override
+    public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
+
+    @Override
+    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return registry.assignments(); }
+
+    @Override
+    public void saveState() {
+        try { registry.saveTo(java.nio.file.Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void loadState() {
+        try { registry.loadFrom(java.nio.file.Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+    }
+
+    @Override
     public @NotNull PermissionDecision resolve(@NotNull Object subject, @NotNull String node, @NotNull PermissionDefault defaultValue) {
         return resolve(PermissionContext.of(subject), node, defaultValue);
     }
@@ -109,23 +126,34 @@ final class FoliaPermissionService implements PermissionService {
         }
         String n = node.trim();
         CommandSender sender = asBukkitSender(context.subject());
+        java.util.List<String> trace = new java.util.ArrayList<String>();
+        trace.add("node="+n);
+        trace.add("world="+safe(context.world()));
         if (sender == null) {
             PermissionDecision group = resolveGroups(context, n, defaultValue);
-            if (group != null) return group;
+            if (group != null) return withTrace(group, trace);
             boolean allowed = defaultValue == PermissionDefault.TRUE || defaultValue == PermissionDefault.NOT_OP;
-            return new PermissionDecision(allowed, "default(no-subject)", defaultValue, n);
+            trace.add("default="+defaultValue);
+            return new PermissionDecision(allowed, "default(no-subject)", defaultValue, n, trace);
         }
 
         Permission registered = sender.getServer().getPluginManager().getPermission(n);
-        if (registered != null || sender.isPermissionSet(n)) {
-            return new PermissionDecision(sender.hasPermission(n), "bukkit-explicit", defaultValue, n);
+        boolean hasExplicit = registered != null || sender.isPermissionSet(n);
+        PermissionDecision group = resolveGroups(context, n, defaultValue);
+        if (hasExplicit) {
+            boolean allowed = sender.hasPermission(n);
+            trace.add("bukkit-explicit="+allowed);
+            if (allowed) return new PermissionDecision(true, "bukkit-explicit", defaultValue, n, trace);
+            // explicit deny does NOT override PML group grant
+            if (group != null) { trace.add("override=bukkit-deny-but-group"); return withTrace(group, trace); }
+            return new PermissionDecision(false, "bukkit-explicit", defaultValue, n, trace);
         }
 
-        PermissionDecision group = resolveGroups(context, n, defaultValue);
-        if (group != null) return group;
+        if (group != null) return withTrace(group, trace);
 
         boolean allowed = applyDefault(sender, defaultValue);
-        return new PermissionDecision(allowed, "bukkit-default(world=" + safe(context.world()) + ")", defaultValue, n);
+        trace.add("bukkit-default="+allowed);
+        return new PermissionDecision(allowed, "bukkit-default(world=" + safe(context.world()) + ")", defaultValue, n, trace);
     }
 
     private PermissionDecision resolveGroups(PermissionContext context, String node, PermissionDefault def) {
@@ -137,6 +165,13 @@ final class FoliaPermissionService implements PermissionService {
         return registry.resolveGroup(groups, node, def);
     }
 
+
+    private static PermissionDecision withTrace(PermissionDecision d, java.util.List<String> base) {
+        if (d == null) return null;
+        java.util.List<String> t = new java.util.ArrayList<String>(base);
+        t.addAll(d.trace());
+        return new PermissionDecision(d.allowed(), d.source(), d.defaultValue(), d.node(), t);
+    }
     private static String safe(String s) { return s == null ? "" : s; }
 
     @Override

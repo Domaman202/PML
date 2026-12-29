@@ -41,8 +41,22 @@ public final class CommandArg<T> {
         WORLD("мир"),
         /** Идентификатор ресурса (например minecraft:diamond). */
         RESOURCE_ID("id"),
-        /** Позиция (x y z или ~ ~ ~ как единый/первый токен-подсказка). */
+        /** Позиция (один токен). */
         POSITION("позиция"),
+        /** Позиция блока (x y z, поддерживает ~ относительные координаты). */
+        BLOCK_POS("позиция блока"),
+        /** Позиция (x y z, поддерживает ~ относительные координаты). */
+        VEC3("позиция xyz"),
+        /** Длительность (например 30s, 5m, 2h, 1d, 20t). */
+        DURATION("длительность"),
+        /** Целое в диапазоне. */
+        INT_RANGE("диапазон"),
+        /** Дробное в диапазоне. */
+        DOUBLE_RANGE("диапазон"),
+        /** Игрок: онлайн/оффлайн имя или UUID. */
+        OFFLINE_PLAYER("игрок/uuid"),
+        /** Enum-значение. */
+        ENUM("enum"),
         /** Жадная строка: забирает все оставшиеся токены. */
         GREEDY_STRING("строка...");
 
@@ -63,9 +77,9 @@ public final class CommandArg<T> {
      */
     public static final class ParseResult {
         private final Object value;
-        private final String error;
+        private final CommandError error;
 
-        private ParseResult(Object value, String error) {
+        private ParseResult(Object value, CommandError error) {
             this.value = value;
             this.error = error;
         }
@@ -75,7 +89,11 @@ public final class CommandArg<T> {
         }
 
         public static @NotNull ParseResult error(@NotNull String error) {
-            return new ParseResult(null, error);
+            return new ParseResult(null, CommandError.of("command.arg.invalid", error));
+        }
+
+        public static @NotNull ParseResult error(@NotNull String code, @NotNull String error) {
+            return new ParseResult(null, CommandError.of(code, error));
         }
 
         public boolean isSuccess() {
@@ -87,8 +105,10 @@ public final class CommandArg<T> {
         }
 
         public @Nullable String error() {
-            return error;
+            return error == null ? null : error.message();
         }
+
+        public @Nullable CommandError errorObject() { return error; }
     }
 
     private final String name;
@@ -103,17 +123,27 @@ public final class CommandArg<T> {
     private final ru.pml.api.permission.v1.PermissionDefault permissionDefault;
     private final boolean playerOnly;
     private final boolean consoleOnly;
+    private final int arity; // how many input tokens this arg consumes
+    private final Double min;
+    private final Double max;
+    private final List<String> enumValues;
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices) {
-        this(name, description, required, greedy, type, suggestions, choices, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false);
+        this(name, description, required, greedy, type, suggestions, choices, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, -1, null, null, null);
     }
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices, Function<T, String> validator) {
-        this(name, description, required, greedy, type, suggestions, choices, validator, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false);
+        this(name, description, required, greedy, type, suggestions, choices, validator, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, -1, null, null, null);
     }
 
     private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices,
                        Function<T, String> validator, String permission, ru.pml.api.permission.v1.PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly) {
+        this(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, -1, null, null, null);
+    }
+
+    private CommandArg(String name, String description, boolean required, boolean greedy, Type type, SuggestionProvider suggestions, List<String> choices,
+                       Function<T, String> validator, String permission, ru.pml.api.permission.v1.PermissionDefault permissionDefault, boolean playerOnly, boolean consoleOnly,
+                       int arity, Double min, Double max, List<String> enumValues) {
         this.name = name;
         this.description = description;
         this.required = required;
@@ -130,6 +160,11 @@ public final class CommandArg<T> {
         this.permissionDefault = permissionDefault == null ? ru.pml.api.permission.v1.PermissionDefault.OP : permissionDefault;
         this.playerOnly = playerOnly;
         this.consoleOnly = consoleOnly;
+        this.arity = arity;
+        this.min = min;
+        this.max = max;
+        if (enumValues == null || enumValues.isEmpty()) this.enumValues = Collections.emptyList();
+        else this.enumValues = Collections.unmodifiableList(new ArrayList<String>(enumValues));
     }
 
     /** Создаёт обязательный аргумент-слово. */
@@ -227,19 +262,58 @@ public final class CommandArg<T> {
         return new CommandArg<String>(name, "", true, false, Type.POSITION, null, null);
     }
 
+    /** Позиция блока x y z (3 токена), поддерживает ~ относительные координаты. */
+    public static @NotNull CommandArg<Position3> blockPos(@NotNull String name) {
+        return new CommandArg<Position3>(name, "", true, false, Type.BLOCK_POS, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 3, null, null, null);
+    }
+
+    /** Позиция x y z (3 токена), поддерживает ~ относительные координаты. */
+    public static @NotNull CommandArg<Position3> vec3(@NotNull String name) {
+        return new CommandArg<Position3>(name, "", true, false, Type.VEC3, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 3, null, null, null);
+    }
+
+    /** Длительность: 20t/5s/2m/1h/1d. Возвращает DurationValue. */
+    public static @NotNull CommandArg<DurationValue> duration(@NotNull String name) {
+        return new CommandArg<DurationValue>(name, "", true, false, Type.DURATION, null, null);
+    }
+
+    /** Целое в диапазоне [min,max]. */
+    public static @NotNull CommandArg<Integer> intRange(@NotNull String name, int min, int max) {
+        return new CommandArg<Integer>(name, "", true, false, Type.INT_RANGE, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
+    }
+
+    /** Дробное в диапазоне [min,max]. */
+    public static @NotNull CommandArg<Double> doubleRange(@NotNull String name, double min, double max) {
+        return new CommandArg<Double>(name, "", true, false, Type.DOUBLE_RANGE, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, Double.valueOf(min), Double.valueOf(max), null);
+    }
+
+    /** Оффлайн-игрок: имя или UUID. */
+    public static @NotNull CommandArg<OfflinePlayerRef> offlinePlayer(@NotNull String name) {
+        return new CommandArg<OfflinePlayerRef>(name, "", true, false, Type.OFFLINE_PLAYER, null, null);
+    }
+
+    /** Enum аргумент. */
+    public static @NotNull CommandArg<String> enumArg(@NotNull String name, @NotNull Class<? extends Enum<?>> enumClass) {
+        List<String> vals = new ArrayList<String>();
+        for (Object c : enumClass.getEnumConstants()) {
+            if (c instanceof Enum<?>) vals.add(((Enum<?>) c).name().toLowerCase(Locale.ROOT));
+        }
+        return new CommandArg<String>(name, "", true, false, Type.ENUM, null, null, null, null, ru.pml.api.permission.v1.PermissionDefault.OP, false, false, 1, null, null, vals);
+    }
+
     /** Устанавливает описание аргумента. */
     public @NotNull CommandArg<T> description(@NotNull String description) {
-        return new CommandArg<T>(name, description == null ? "" : description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description == null ? "" : description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /** Делает аргумент необязательным. */
     public @NotNull CommandArg<T> optional() {
-        return new CommandArg<T>(name, description, false, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description, false, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /** Делает аргумент обязательным. */
     public @NotNull CommandArg<T> required() {
-        return new CommandArg<T>(name, description, true, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description, true, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /**
@@ -250,17 +324,17 @@ public final class CommandArg<T> {
         Type nextType = this.type;
         if (greedy) nextType = Type.GREEDY_STRING;
         else if (nextType == Type.GREEDY_STRING) nextType = Type.STRING;
-        return new CommandArg<T>(name, description, required, greedy, nextType, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description, required, greedy, nextType, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /** Устанавливает провайдер подсказок. */
     public @NotNull CommandArg<T> suggests(@Nullable SuggestionProvider suggestions) {
-        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /** Кастомный валидатор: вернуть null если ок, иначе текст ошибки. */
     public @NotNull CommandArg<T> validate(@Nullable Function<T, String> validator) {
-        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly);
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices, validator, permission, permissionDefault, playerOnly, consoleOnly, arity, min, max, enumValues);
     }
 
     /** Требование права для использования/подсказки этого аргумента. */
@@ -286,6 +360,15 @@ public final class CommandArg<T> {
     public @NotNull ru.pml.api.permission.v1.PermissionDefault permissionDefault() { return permissionDefault; }
     public boolean isPlayerOnly() { return playerOnly; }
     public boolean isConsoleOnly() { return consoleOnly; }
+    /** Кол-во токенов, потребляемых аргументом (<=0 = авто по типу). */
+    public int arity() {
+        if (arity > 0) return arity;
+        if (type == Type.BLOCK_POS || type == Type.VEC3) return 3;
+        return 1;
+    }
+    public @Nullable Double min() { return min; }
+    public @Nullable Double max() { return max; }
+    public @NotNull List<String> enumValues() { return enumValues; }
 
     /** @return имя аргумента */
     public @NotNull String name() { return name; }
@@ -408,12 +491,93 @@ public final class CommandArg<T> {
                 if (v.isEmpty()) return ParseResult.error("ожидалась позиция/координата");
                 return ParseResult.ok(v);
             }
+            case BLOCK_POS:
+            case VEC3: {
+                String v = value.trim();
+                String[] parts = v.split("\\s+");
+                if (parts.length != 3) return ParseResult.error("ожидалась позиция: x y z (можно ~)");
+                try {
+                    boolean rx = parts[0].startsWith("~");
+                    boolean ry = parts[1].startsWith("~");
+                    boolean rz = parts[2].startsWith("~");
+                    double x = parseCoord(parts[0]);
+                    double y = parseCoord(parts[1]);
+                    double z = parseCoord(parts[2]);
+                    return ParseResult.ok(new Position3(x, y, z, rx, ry, rz));
+                } catch (Exception e) {
+                    return ParseResult.error("неверная позиция: x y z (числа или ~)");
+                }
+            }
+            case DURATION: {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                if (v.isEmpty()) return ParseResult.error("ожидалась длительность (например 30s, 5m, 20t)");
+                try {
+                    long mult = 1L; // ticks
+                    String num = v;
+                    if (v.endsWith("ms")) { mult = 0L; num = v.substring(0, v.length()-2); long ms = Long.parseLong(num.trim()); return ParseResult.ok(new DurationValue(Math.max(0L, ms/50L), value.trim())); }
+                    else if (v.endsWith("t")) { mult = 1L; num = v.substring(0, v.length()-1); }
+                    else if (v.endsWith("s")) { mult = 20L; num = v.substring(0, v.length()-1); }
+                    else if (v.endsWith("m")) { mult = 20L*60L; num = v.substring(0, v.length()-1); }
+                    else if (v.endsWith("h")) { mult = 20L*60L*60L; num = v.substring(0, v.length()-1); }
+                    else if (v.endsWith("d")) { mult = 20L*60L*60L*24L; num = v.substring(0, v.length()-1); }
+                    long n = Long.parseLong(num.trim());
+                    return ParseResult.ok(new DurationValue(Math.max(0L, n * mult), value.trim()));
+                } catch (Exception e) {
+                    return ParseResult.error("неверная длительность (пример: 20t, 30s, 5m, 1h, 2d)");
+                }
+            }
+            case INT_RANGE: {
+                try {
+                    int n = Integer.parseInt(value.trim());
+                    if (min != null && n < min.intValue()) return ParseResult.error("число должно быть >= " + min.intValue());
+                    if (max != null && n > max.intValue()) return ParseResult.error("число должно быть <= " + max.intValue());
+                    return ParseResult.ok(Integer.valueOf(n));
+                } catch (NumberFormatException e) {
+                    return ParseResult.error("ожидалось целое число в диапазоне");
+                }
+            }
+            case DOUBLE_RANGE: {
+                try {
+                    double n = Double.parseDouble(value.trim());
+                    if (min != null && n < min.doubleValue()) return ParseResult.error("число должно быть >= " + min);
+                    if (max != null && n > max.doubleValue()) return ParseResult.error("число должно быть <= " + max);
+                    return ParseResult.ok(Double.valueOf(n));
+                } catch (NumberFormatException e) {
+                    return ParseResult.error("ожидалось число в диапазоне");
+                }
+            }
+            case OFFLINE_PLAYER: {
+                String v = value.trim();
+                if (v.isEmpty()) return ParseResult.error("ожидался ник или UUID игрока");
+                try {
+                    java.util.UUID uuid = java.util.UUID.fromString(v);
+                    return ParseResult.ok(new OfflinePlayerRef(null, uuid));
+                } catch (IllegalArgumentException ignored) {
+                    return ParseResult.ok(new OfflinePlayerRef(v, null));
+                }
+            }
+            case ENUM: {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                for (String ev : enumValues) {
+                    if (ev != null && ev.equalsIgnoreCase(v)) return ParseResult.ok(ev);
+                }
+                if (enumValues.isEmpty()) return ParseResult.ok(v);
+                return ParseResult.error("ожидалось одно из: " + joinChoices(enumValues));
+            }
             case GREEDY_STRING:
             case STRING:
             case WORD:
             default:
                 return ParseResult.ok(value);
         }
+    }
+
+    private static double parseCoord(String token) {
+        String t = token == null ? "" : token.trim();
+        if (t.equals("~")) return 0.0;
+        if (t.startsWith("~")) t = t.substring(1);
+        if (t.isEmpty()) return 0.0;
+        return Double.parseDouble(t);
     }
 
     /**

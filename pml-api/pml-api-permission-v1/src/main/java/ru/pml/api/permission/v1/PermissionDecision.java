@@ -1,7 +1,11 @@
 package ru.pml.api.permission.v1;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -13,6 +17,7 @@ public final class PermissionDecision {
     private final String source;
     private final PermissionDefault defaultValue;
     private final String node;
+    private final List<String> trace;
 
     /**
      * Создаёт структурированный результат проверки права.
@@ -26,6 +31,14 @@ public final class PermissionDecision {
                               @NotNull String source,
                               @NotNull PermissionDefault defaultValue,
                               @NotNull String node) {
+        this(allowed, source, defaultValue, node, null);
+    }
+
+    public PermissionDecision(boolean allowed,
+                              @NotNull String source,
+                              @NotNull PermissionDefault defaultValue,
+                              @NotNull String node,
+                              @Nullable List<String> trace) {
         this.allowed = allowed;
         this.source = Objects.requireNonNull(source, "source");
         this.defaultValue = Objects.requireNonNull(defaultValue, "defaultValue");
@@ -34,6 +47,8 @@ public final class PermissionDecision {
             throw new IllegalArgumentException("node must not be empty");
         }
         this.node = normalizedNode;
+        if (trace == null || trace.isEmpty()) this.trace = Collections.emptyList();
+        else this.trace = Collections.unmodifiableList(new ArrayList<String>(trace));
     }
 
     /** @return итоговое решение (разрешено/запрещено) */
@@ -60,6 +75,9 @@ public final class PermissionDecision {
     public @NotNull String node() {
         return node;
     }
+
+    /** Трассировка/цепочка решения для отладки. */
+    public @NotNull List<String> trace() { return trace; }
 
     @Override
     public boolean equals(Object o) {

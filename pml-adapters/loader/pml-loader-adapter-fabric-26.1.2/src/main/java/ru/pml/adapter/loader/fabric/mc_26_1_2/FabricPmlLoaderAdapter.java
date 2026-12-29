@@ -65,6 +65,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable PlatformContext context;
     private volatile @Nullable ModLoader modLoader;
     private volatile @Nullable FabricSchedulerService schedulerService;
+    private volatile @Nullable PermissionService permissionService;
     private volatile @Nullable CommandService commandService;
     private volatile @Nullable ClientCommandService clientCommandService;
     private volatile @Nullable net.minecraft.server.MinecraftServer mcServer;
@@ -115,6 +116,8 @@ public final class FabricPmlLoaderAdapter {
         EventBus eventBus = new SimpleEventBus();
         FabricSchedulerService schedulerService = new FabricSchedulerService();
         PermissionService permissionService = new FabricPermissionService();
+        this.permissionService = permissionService;
+        try { permissionService.loadState(); } catch (Throwable ignored) {}
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         SimpleCommandService simpleCommandService = new SimpleCommandService();
@@ -157,6 +160,7 @@ public final class FabricPmlLoaderAdapter {
         }
         PlatformContext ctx = ctxBuilder.build();
         this.context = ctx;
+        simpleCommandService.setPlatformContext(ctx);
 
         Logger log = Logger.of(ctx);
         registerBuiltinMixinConfigEarly(log);
@@ -367,6 +371,7 @@ public final class FabricPmlLoaderAdapter {
         }
         Logger log = Logger.of(ctx);
         try {
+            try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
             // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
             log.info("[PML] Shutting down mods...");
             loader.shutdown();

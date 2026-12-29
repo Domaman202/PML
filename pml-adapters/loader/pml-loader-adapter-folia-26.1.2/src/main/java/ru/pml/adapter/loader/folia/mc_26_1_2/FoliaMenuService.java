@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
@@ -63,10 +64,15 @@ final class FoliaMenuService implements MenuService, Listener {
                 if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
                 inv.setItem(item.slot(), toStack(item));
             }
+            if (m.filler() != null) {
+                for (int i = 0; i < inv.getSize(); i++) {
+                    if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
+                }
+            }
             sessions.put(p.getUniqueId(), new MenuSession(m, inv));
             p.openInventory(inv);
         });
-        MenuHandle handle = new MenuHandle() {
+        MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
                 FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} });
@@ -92,6 +98,27 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public void close() { FoliaMenuService.this.close(player); }
             @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
         };
+        ru.pml.api.gui.v2.SimplePagedMenuHandle handle = new ru.pml.api.gui.v2.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+            final Runnable[] ref = new Runnable[1];
+            ref[0] = () -> {
+                if (!running.get() || !base.isOpen()) return;
+                try { task.run(); } catch (Throwable ignored) {}
+                try {
+                    Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
+                        if (running.get() && base.isOpen()) ref[0].run();
+                    }, Math.max(1L, periodTicks));
+                } catch (Throwable t) {
+                    // fallback: no-op (non-Folia runtime)
+                }
+            };
+            try {
+                Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
+                    if (running.get() && base.isOpen()) ref[0].run();
+                }, Math.max(1L, periodTicks));
+            } catch (Throwable ignored) {}
+            return () -> running.set(false);
+        });
         if (m.onOpen() != null) {
             try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
         }
@@ -122,16 +149,24 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuRules rules = session.menu.rules();
 
         // Правила переноса/shift-click.
+        // Точная политика drag/shift/number-key/collect.
+        InventoryAction action = event.getAction();
+        if (action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD) {
+            if (isTop || !rules.allowPlayerInventoryClicks() || !rules.allowItemMove() || !rules.allowShiftClick()) event.setCancelled(true);
+        }
+        if (action == InventoryAction.COLLECT_TO_CURSOR && (!rules.allowItemMove() || !rules.allowPlayerInventoryClicks())) {
+            event.setCancelled(true);
+        }
         if (isTop) {
             if (!rules.allowItemMove()) event.setCancelled(true);
-            if (isShift(type) && !rules.allowShiftClick()) event.setCancelled(true);
+            if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) event.setCancelled(true);
         } else {
             // Клик по инвентарю игрока при открытом меню.
             if (!rules.allowPlayerInventoryClicks()) {
-                // Разрешаем только если это не перемещение в GUI; shift-click может переместить в GUI.
-                if (isShift(type)) event.setCancelled(true);
-            }
-            if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) {
+                if (isShift(type) || action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.COLLECT_TO_CURSOR) {
+                    event.setCancelled(true);
+                }
+            } else if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) {
                 event.setCancelled(true);
             }
         }

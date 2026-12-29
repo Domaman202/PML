@@ -64,10 +64,15 @@ final class FabricMenuService implements MenuService {
                 if (item.slot() < 0 || item.slot() >= m.size()) continue;
                 container.setItem(item.slot(), toStack(item));
             }
+            if (m.filler() != null) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler()));
+                }
+            }
             sessions.put(p.getUUID(), new Session(m, container));
             MenuType<ChestMenu> type = menuType(m.rows());
             p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
-            MenuHandle handle = new MenuHandle() {
+            MenuHandle base = new MenuHandle() {
                 @Override public @NotNull PlayerAudience player() { return player; }
                 @Override public void update() {
                     try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
@@ -85,6 +90,19 @@ final class FabricMenuService implements MenuService {
                 @Override public void close() { FabricMenuService.this.close(player); }
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) != null; }
             };
+            ru.pml.api.gui.v2.SimplePagedMenuHandle handle = new ru.pml.api.gui.v2.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+                final java.util.concurrent.ScheduledExecutorService exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+                final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+                final Runnable tick = () -> {
+                    if (!running.get() || !base.isOpen()) { running.set(false); exec.shutdownNow(); return; }
+                    try {
+                        net.minecraft.server.MinecraftServer srv = ((net.minecraft.server.level.ServerLevel) p.level()).getServer();
+                        if (srv != null) srv.execute(() -> { if (running.get() && base.isOpen()) { try { task.run(); } catch (Throwable ignored) {} } });
+                    } catch (Throwable ignored) {}
+                };
+                exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
+                return () -> { running.set(false); exec.shutdownNow(); };
+            });
             if (m.onOpen() != null) {
                 try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
             }

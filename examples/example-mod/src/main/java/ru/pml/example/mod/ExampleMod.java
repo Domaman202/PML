@@ -329,8 +329,16 @@ public final class ExampleMod implements UniversalMod {
                                         .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
                             }
                         };
-                        // Apply game-state mutation on scheduler thread when available.
-                        if (!ctx.optionalService(Scheduler.class).map(s -> { s.runGlobal(apply); return true; }).orElse(false)) {
+                        // Apply game-state mutation on scheduler thread when available (Folia-safe: player region thread).
+                        Scheduler sch = ctx.optionalService(Scheduler.class).orElse(null);
+                        if (sch != null) {
+                            Object nativeHandle = pa.handle();
+                            if (nativeHandle != null) {
+                                sch.runFor(nativeHandle, apply);
+                            } else {
+                                sch.runGlobal(apply);
+                            }
+                        } else {
                             apply.run();
                         }
                     })

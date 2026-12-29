@@ -45,6 +45,13 @@ public final class PermissionRegistry {
         }
     }
 
+    public void removeGroup(@NotNull String name) {
+        if (name == null || name.trim().isEmpty()) return;
+        synchronized (lock) {
+            groups.remove(norm(name));
+        }
+    }
+
     public @NotNull Collection<PermissionGroup> groups() {
         synchronized (lock) {
             return Collections.unmodifiableList(new ArrayList<PermissionGroup>(groups.values()));
@@ -71,6 +78,17 @@ public final class PermissionRegistry {
         }
     }
 
+    /** subjectKey -> groups (копия для отладки/команд). */
+    public @NotNull java.util.Map<String, java.util.Set<String>> assignments() {
+        synchronized (lock) {
+            java.util.Map<String, java.util.Set<String>> out = new java.util.LinkedHashMap<String, java.util.Set<String>>();
+            for (java.util.Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
+                out.put(e.getKey(), Collections.unmodifiableSet(new LinkedHashSet<String>(e.getValue())));
+            }
+            return java.util.Collections.unmodifiableMap(out);
+        }
+    }
+
     /**
      * Разрешает право по группам/наследованию. Возвращает null, если явного решения нет.
      */
@@ -92,7 +110,12 @@ public final class PermissionRegistry {
                 if (group == null) continue;
                 Boolean v = matchNode(group.permissions(), n);
                 if (v != null) {
-                    return new PermissionDecision(v.booleanValue(), "group:" + group.name(), def, n);
+                    java.util.List<String> trace = new java.util.ArrayList<String>();
+                    trace.add("group=" + group.name());
+                    trace.add("node=" + n);
+                    trace.add("matched=" + v);
+                    trace.add("chain=" + visited);
+                    return new PermissionDecision(v.booleanValue(), "group:" + group.name(), def, n, trace);
                 }
                 for (String p : group.parents()) {
                     String np = norm(p);
@@ -131,6 +154,76 @@ public final class PermissionRegistry {
             }
         }
         return bestVal;
+    }
+
+    public void unassignSubjectGroup(@NotNull String subjectKey, @NotNull String group) {
+        String k = norm(subjectKey);
+        String g = norm(group);
+        synchronized (lock) {
+            Set<String> set = subjectGroups.get(k);
+            if (set != null) { set.remove(g); if (set.isEmpty()) subjectGroups.remove(k); }
+        }
+    }
+
+    /** Простая персистентность: groups.<name>.parents / groups.<name>.perm.<node>=true|false ; assign.<subject>=g1,g2 */
+    public synchronized void saveTo(@NotNull java.nio.file.Path file) throws java.io.IOException {
+        java.util.Properties p = new java.util.Properties();
+        synchronized (lock) {
+            for (PermissionGroup g : groups.values()) {
+                p.setProperty("group." + g.name() + ".parents", String.join(",", g.parents()));
+                for (java.util.Map.Entry<String, Boolean> e : g.permissions().entrySet()) {
+                    p.setProperty("group." + g.name() + ".perm." + e.getKey(), String.valueOf(Boolean.TRUE.equals(e.getValue())));
+                }
+            }
+            for (java.util.Map.Entry<String, Set<String>> e : subjectGroups.entrySet()) {
+                p.setProperty("assign." + e.getKey(), String.join(",", e.getValue()));
+            }
+        }
+        java.nio.file.Files.createDirectories(file.getParent());
+        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(file)) { p.store(out, "PML permissions"); }
+    }
+
+    public synchronized void loadFrom(@NotNull java.nio.file.Path file) throws java.io.IOException {
+        if (!java.nio.file.Files.exists(file)) return;
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) { p.load(in); }
+        synchronized (lock) {
+            // groups
+            java.util.Map<String, PermissionGroup.Builder> builders = new LinkedHashMap<String, PermissionGroup.Builder>();
+            for (String k : p.stringPropertyNames()) {
+                if (k.startsWith("group.") && k.endsWith(".parents")) {
+                    String name = k.substring("group.".length(), k.length() - ".parents".length());
+                    PermissionGroup.Builder b = builders.get(norm(name));
+                    if (b == null) { b = PermissionGroup.builder(name); builders.put(norm(name), b); }
+                    for (String part : p.getProperty(k, "").split(",")) { String t = part.trim(); if (!t.isEmpty()) b.parent(t); }
+                }
+            }
+            for (String k : p.stringPropertyNames()) {
+                if (k.startsWith("group.") && k.contains(".perm.")) {
+                    String mid = k.substring("group.".length());
+                    int idx = mid.indexOf(".perm.");
+                    String name = mid.substring(0, idx);
+                    String node = mid.substring(idx + ".perm.".length());
+                    PermissionGroup.Builder b = builders.get(norm(name));
+                    if (b == null) { b = PermissionGroup.builder(name); builders.put(norm(name), b); }
+                    boolean allow = Boolean.parseBoolean(p.getProperty(k, "false"));
+                    if (allow) b.allow(node); else b.deny(node);
+                }
+            }
+            for (PermissionGroup.Builder b : builders.values()) {
+                PermissionGroup g = b.build();
+                groups.put(norm(g.name()), g);
+            }
+            // assignments
+            for (String k : p.stringPropertyNames()) {
+                if (k.startsWith("assign.")) {
+                    String subject = k.substring("assign.".length());
+                    Set<String> set = subjectGroups.get(norm(subject));
+                    if (set == null) { set = new LinkedHashSet<String>(); subjectGroups.put(norm(subject), set); }
+                    for (String part : p.getProperty(k, "").split(",")) { String t = part.trim(); if (!t.isEmpty()) set.add(norm(t)); }
+                }
+            }
+        }
     }
 
     private static String norm(String s) { return s == null ? "" : s.trim().toLowerCase(); }

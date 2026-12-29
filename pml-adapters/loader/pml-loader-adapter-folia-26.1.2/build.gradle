@@ -34,6 +34,7 @@ dependencies {
     implementation project(':pml-api:pml-api-server-v1')
     implementation project(':pml-api:pml-api-world-v1')
     implementation project(':pml-api:pml-api-gui-v1')
+    implementation project(':pml-api:pml-api-gui-v2')
     implementation project(':pml-api:pml-api-inventory-v2')
     implementation project(':pml-api:pml-api-command-v2')
     implementation project(':pml-api:pml-api-display-v2')
@@ -68,6 +69,7 @@ jar {
 }
 
 shadowJar {
+    dependsOn(':pml-loader:pml-loader-agent:shadowJar')
     archiveClassifier.set('')
     // Mixin: keep only our standalone service implementations (avoid LaunchWrapper/ModLauncher entries from deps).
     exclude 'META-INF/services/org.spongepowered.asm.service.IMixinService'

@@ -112,4 +112,33 @@ public interface PermissionService {
     default @NotNull Collection<String> groups(@NotNull Object subject) {
         return Collections.emptyList();
     }
+
+    /** Все группы. */
+    @AnyThread
+    default @NotNull Collection<PermissionGroup> groups() { return Collections.emptyList(); }
+
+    /** Создать/обновить группу. */
+    @AnyThread
+    default void defineGroup(@NotNull PermissionGroup group) { /* optional */ }
+
+    /** Назначить группу субъекту (по имени/uuid ключу). */
+    @AnyThread
+    default void assignGroup(@NotNull String subjectKey, @NotNull String group) { /* optional */ }
+
+    /** Убрать группу у субъекта. */
+    @AnyThread
+    default void unassignGroup(@NotNull String subjectKey, @NotNull String group) { /* optional */ }
+    /** Удалить группу (v2.1). */
+    default void removeGroup(@NotNull String name) { /* optional */ }
+
+    /** Назначения subject -> groups (v2.1, для отладки/команд). */
+    default @NotNull java.util.Map<String, java.util.Set<String>> assignments() { return java.util.Collections.emptyMap(); }
+
+    /** Сохранить состояние групп/назначений (если поддерживается). */
+    @AnyThread
+    default void saveState() { /* optional */ }
+
+    /** Загрузить состояние групп/назначений (если поддерживается). */
+    @AnyThread
+    default void loadState() { /* optional */ }
 }

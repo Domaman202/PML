@@ -56,13 +56,15 @@ final class FabricClientCommandBridge {
 
     private LiteralArgumentBuilder<FabricClientCommandSource> buildLiteral(String literal, String canonicalRoot, CommandSpec spec) {
         LiteralArgumentBuilder<FabricClientCommandSource> node = LiteralArgumentBuilder.<FabricClientCommandSource>literal(literal);
-        node.requires(src -> canUse(src, spec.permission()));
+        final String effectivePerm = spec.permission();
+        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = spec.permissionDefault();
+        node.requires(src -> canUse(src, effectivePerm, effectiveDef));
 
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
         if (spec.children().isEmpty()) {
             node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
-                    .requires(src -> canUse(src, spec.permission()))
+                    .requires(src -> canUse(src, effectivePerm, effectiveDef))
                     .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
                     .executes(ctx -> {
                         String raw = StringArgumentType.getString(ctx, "args");
@@ -72,10 +74,10 @@ final class FabricClientCommandBridge {
         }
 
         for (CommandSpec child : spec.children()) {
-            node.then(buildChildLiteral(child, canonicalRoot));
+            node.then(buildChildLiteral(child, canonicalRoot, effectivePerm, effectiveDef));
             for (String alias : child.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {
-                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot, effectivePerm, effectiveDef));
                 }
             }
         }
@@ -86,7 +88,7 @@ final class FabricClientCommandBridge {
     private static CommandSpec aliasChild(String alias, CommandSpec child) {
         CommandSpec.Builder b = CommandSpec.builder(alias)
                 .description(child.description())
-                .permission(child.permission())
+                .permission(child.permission(), child.permissionDefault())
                 .hidden(child.hidden());
         for (CommandSpec gc : child.children()) b.then(gc);
         try {
@@ -96,14 +98,16 @@ final class FabricClientCommandBridge {
         return b.build();
     }
 
-    private LiteralArgumentBuilder<FabricClientCommandSource> buildChildLiteral(CommandSpec spec, String canonicalRoot) {
+    private LiteralArgumentBuilder<FabricClientCommandSource> buildChildLiteral(CommandSpec spec, String canonicalRoot, String parentPerm, ru.pml.api.permission.v1.PermissionDefault parentDef) {
         LiteralArgumentBuilder<FabricClientCommandSource> node = LiteralArgumentBuilder.<FabricClientCommandSource>literal(spec.name());
-        node.requires(src -> canUse(src, spec.permission()));
+        final String effectivePerm = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permission() : parentPerm;
+        final ru.pml.api.permission.v1.PermissionDefault effectiveDef = (spec.permission() != null && !spec.permission().trim().isEmpty()) ? spec.permissionDefault() : parentDef;
+        node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
         if (spec.children().isEmpty()) {
             node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
-                    .requires(src -> canUse(src, spec.permission()))
+                    .requires(src -> canUse(src, effectivePerm, effectiveDef))
                     .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
                     .executes(ctx -> {
                         String raw = StringArgumentType.getString(ctx, "args");
@@ -113,10 +117,10 @@ final class FabricClientCommandBridge {
         }
 
         for (CommandSpec child : spec.children()) {
-            node.then(buildChildLiteral(child, canonicalRoot));
+            node.then(buildChildLiteral(child, canonicalRoot, effectivePerm, effectiveDef));
             for (String alias : child.aliases()) {
                 if (alias != null && !alias.trim().isEmpty()) {
-                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot));
+                    node.then(buildChildLiteral(aliasChild(alias, child), canonicalRoot, effectivePerm, effectiveDef));
                 }
             }
         }
@@ -154,12 +158,22 @@ final class FabricClientCommandBridge {
         return FabricCommandBridge.splitArgsForCompletion(afterRoot);
     }
 
-    private boolean canUse(FabricClientCommandSource source, String permission) {
+    private boolean canUse(FabricClientCommandSource source, String permission, ru.pml.api.permission.v1.PermissionDefault def) {
         try {
             CommandSender sender = new FabricCommandSender(source, permissions);
-            return permission == null || permission.trim().isEmpty() || sender.hasPermission(permission);
+            if (permission == null || permission.trim().isEmpty()) return true;
+            ru.pml.api.permission.v1.PermissionContext.Builder b = ru.pml.api.permission.v1.PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+                    .playerName(sender.name());
+            if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
+            ru.pml.api.permission.v1.PermissionDefault effectiveDef = def == null ? ru.pml.api.permission.v1.PermissionDefault.OP : def;
+            if (permissions != null) {
+                return permissions.check(b.build(), permission, effectiveDef);
+            }
+            // No permission service: respect declared default.
+            return effectiveDef == ru.pml.api.permission.v1.PermissionDefault.TRUE
+                    || effectiveDef == ru.pml.api.permission.v1.PermissionDefault.NOT_OP;
         } catch (Throwable t) {
-            return true;
+            return false;
         }
     }
 

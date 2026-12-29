@@ -23,6 +23,7 @@ public final class Menu {
     private final Consumer<MenuClick> globalClick;
     private final Consumer<MenuHandle> onOpen;
     private final Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
+    private final MenuItem filler;
 
     private Menu(Builder b) {
         this.title = b.title == null ? Text.empty() : b.title;
@@ -32,6 +33,7 @@ public final class Menu {
         this.globalClick = b.globalClick;
         this.onOpen = b.onOpen;
         this.onClose = b.onClose;
+        this.filler = b.filler;
     }
 
     public static @NotNull Builder builder() { return new Builder(); }
@@ -45,6 +47,8 @@ public final class Menu {
     public @Nullable Consumer<MenuClick> globalClick() { return globalClick; }
     public @Nullable Consumer<MenuHandle> onOpen() { return onOpen; }
     public @Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose() { return onClose; }
+    /** Заполнитель readonly-слотов (опционально). */
+    public @Nullable MenuItem filler() { return filler; }
 
     public static final class Builder {
         private Text title = Text.empty();
@@ -54,6 +58,7 @@ public final class Menu {
         private Consumer<MenuClick> globalClick;
         private Consumer<MenuHandle> onOpen;
         private Consumer<ru.pml.api.server.v1.PlayerAudience> onClose;
+        private MenuItem filler;
 
         public @NotNull Builder title(@NotNull Text title) {
             this.title = Objects.requireNonNull(title, "title");
@@ -86,6 +91,8 @@ public final class Menu {
 
         public @NotNull Builder onOpen(@Nullable Consumer<MenuHandle> onOpen) { this.onOpen = onOpen; return this; }
         public @NotNull Builder onClose(@Nullable Consumer<ru.pml.api.server.v1.PlayerAudience> onClose) { this.onClose = onClose; return this; }
+        /** Установить readonly filler для пустых слотов. */
+        public @NotNull Builder filler(@Nullable MenuItem filler) { this.filler = filler; return this; }
 
         public @NotNull Menu build() { return new Menu(this); }
     }

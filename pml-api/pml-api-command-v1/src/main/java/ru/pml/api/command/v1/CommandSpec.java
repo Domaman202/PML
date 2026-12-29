@@ -26,6 +26,7 @@ public final class CommandSpec {
     private final Map<String, CommandSpec> children;
     private final List<CommandSpec> childList;
     private final boolean hidden;
+    private final boolean async;
 
     private CommandSpec(Builder b) {
         this.name = b.name;
@@ -48,6 +49,7 @@ public final class CommandSpec {
         this.children = Collections.unmodifiableMap(map);
         this.childList = Collections.unmodifiableList(list);
         this.hidden = b.hidden;
+        this.async = b.async;
     }
 
     public static @NotNull Builder builder(@NotNull String name) {
@@ -68,6 +70,8 @@ public final class CommandSpec {
     public @NotNull List<CommandArg> args() { return args; }
     public @NotNull List<CommandSpec> children() { return childList; }
     public boolean hidden() { return hidden; }
+    /** @return {@code true}, если обработчик нужно выполнять асинхронно. */
+    public boolean async() { return async; }
 
     public @Nullable CommandSpec child(@NotNull String token) {
         if (token == null) return null;
@@ -110,6 +114,7 @@ public final class CommandSpec {
         private final List<CommandArg> args = new ArrayList<CommandArg>();
         private final List<CommandSpec> children = new ArrayList<CommandSpec>();
         private boolean hidden;
+        private boolean async;
 
         private Builder(String name) {
             if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("name must not be empty");
@@ -151,6 +156,19 @@ public final class CommandSpec {
         /** Alias for handler(). */
         public @NotNull Builder executes(@Nullable CommandHandler handler) {
             return handler(handler);
+        }
+
+        /** Выполнять обработчик асинхронно (off-thread). */
+        public @NotNull Builder executesAsync(@Nullable CommandHandler handler) {
+            this.handler = handler;
+            this.async = true;
+            return this;
+        }
+
+        /** Помечает команду как асинхронную. */
+        public @NotNull Builder async(boolean async) {
+            this.async = async;
+            return this;
         }
 
         public @NotNull Builder arg(@NotNull CommandArg arg) {

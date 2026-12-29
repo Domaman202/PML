@@ -104,6 +104,22 @@ public interface CommandContext {
         return parsed().get(name);
     }
 
+    /**
+     * Типизированное получение аргумента по token-объекту (API v2 стиль).
+     */
+    default <T> @Nullable T get(@NotNull CommandArg<T> arg) {
+        if (arg == null) return null;
+        return arg.get(this);
+    }
+
+    /**
+     * Типизированное получение аргумента по token-объекту с fallback.
+     */
+    default <T> @NotNull T get(@NotNull CommandArg<T> arg, @NotNull T fallback) {
+        if (arg == null) return fallback;
+        return arg.getOrDefault(this, fallback);
+    }
+
     /** @return распарсенное значение по индексу или {@code null} (если контекст не хранит позиционные значения) */
     default @Nullable Object get(int index) {
         return arg(index);

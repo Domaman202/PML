@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * Метаданные позиционного аргумента команды: имя, тип, парсинг и подсказки.
  */
-public final class CommandArg {
+public final class CommandArg<T> {
 
     /**
      * Тип аргумента команды.
@@ -38,6 +38,8 @@ public final class CommandArg {
         PLAYER("игрок"),
         /** Мир/измерение. */
         WORLD("мир"),
+        /** Идентификатор ресурса (например minecraft:diamond). */
+        RESOURCE_ID("id"),
         /** Жадная строка: забирает все оставшиеся токены. */
         GREEDY_STRING("строка...");
 
@@ -109,119 +111,124 @@ public final class CommandArg {
     }
 
     /** Создаёт обязательный аргумент-слово. */
-    public static @NotNull CommandArg of(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.WORD, null, null);
+    public static @NotNull CommandArg<String> of(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.WORD, null, null);
     }
 
     /** Создаёт необязательный аргумент-слово. */
-    public static @NotNull CommandArg optional(@NotNull String name) {
-        return new CommandArg(name, "", false, false, Type.WORD, null, null);
+    public static @NotNull CommandArg<String> optional(@NotNull String name) {
+        return new CommandArg<String>(name, "", false, false, Type.WORD, null, null);
     }
 
     /** Создаёт обязательный жадный строковый аргумент (все оставшиеся токены). */
-    public static @NotNull CommandArg greedy(@NotNull String name) {
-        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null, null);
+    public static @NotNull CommandArg<String> greedy(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, true, Type.GREEDY_STRING, null, null);
     }
 
     /** Создаёт обязательный аргумент-слово. */
-    public static @NotNull CommandArg word(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.WORD, null, null);
+    public static @NotNull CommandArg<String> word(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.WORD, null, null);
     }
 
     /** Создаёт обязательный строковый аргумент (одно слово; алиас {@link #word(String)}). */
-    public static @NotNull CommandArg string(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.STRING, null, null);
+    public static @NotNull CommandArg<String> string(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.STRING, null, null);
     }
 
     /** Создаёт обязательный целочисленный аргумент ({@code int}). */
-    public static @NotNull CommandArg integer(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.INT, null, null);
+    public static @NotNull CommandArg<Integer> integer(@NotNull String name) {
+        return new CommandArg<Integer>(name, "", true, false, Type.INT, null, null);
     }
 
     /** Создаёт обязательный целочисленный аргумент ({@code long}). */
-    public static @NotNull CommandArg longArg(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.LONG, null, null);
+    public static @NotNull CommandArg<Long> longArg(@NotNull String name) {
+        return new CommandArg<Long>(name, "", true, false, Type.LONG, null, null);
     }
 
     /** Создаёт обязательный аргумент с плавающей точкой ({@code double}). */
-    public static @NotNull CommandArg doubleArg(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.DOUBLE, null, null);
+    public static @NotNull CommandArg<Double> doubleArg(@NotNull String name) {
+        return new CommandArg<Double>(name, "", true, false, Type.DOUBLE, null, null);
     }
 
     /** Создаёт обязательный аргумент с плавающей точкой ({@code double}). */
-    public static @NotNull CommandArg decimal(@NotNull String name) {
+    public static @NotNull CommandArg<Double> decimal(@NotNull String name) {
         return doubleArg(name);
     }
 
     /** Создаёт обязательный логический аргумент ({@code true/false}). */
-    public static @NotNull CommandArg bool(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.BOOL, null, null);
+    public static @NotNull CommandArg<Boolean> bool(@NotNull String name) {
+        return new CommandArg<Boolean>(name, "", true, false, Type.BOOL, null, null);
     }
 
     /** Создаёт обязательный UUID-аргумент. */
-    public static @NotNull CommandArg uuid(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.UUID, null, null);
+    public static @NotNull CommandArg<java.util.UUID> uuid(@NotNull String name) {
+        return new CommandArg<java.util.UUID>(name, "", true, false, Type.UUID, null, null);
     }
 
     /** Создаёт аргумент игрока (онлайн). */
-    public static @NotNull CommandArg player(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.PLAYER, null, null);
+    public static @NotNull CommandArg<String> player(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.PLAYER, null, null);
     }
 
     /** Создаёт аргумент мира. */
-    public static @NotNull CommandArg world(@NotNull String name) {
-        return new CommandArg(name, "", true, false, Type.WORLD, null, null);
+    public static @NotNull CommandArg<String> world(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.WORLD, null, null);
     }
 
     /**
      * Создаёт обязательный аргумент с фиксированным набором допустимых значений.
      * Значение проверяется без учёта регистра; при успешном парсинге возвращается канонический вариант из списка.
      */
-    public static @NotNull CommandArg choice(@NotNull String name, @NotNull List<String> choices) {
-        return new CommandArg(name, "", true, false, Type.CHOICE, null, choices);
+    public static @NotNull CommandArg<String> choice(@NotNull String name, @NotNull List<String> choices) {
+        return new CommandArg<String>(name, "", true, false, Type.CHOICE, null, choices);
     }
 
     /**
      * Создаёт обязательный аргумент с фиксированным набором допустимых значений.
      */
-    public static @NotNull CommandArg choice(@NotNull String name, String... choices) {
+    public static @NotNull CommandArg<String> choice(@NotNull String name, String... choices) {
         return choice(name, choices == null ? Collections.<String>emptyList() : Arrays.asList(choices));
     }
 
     /** Создаёт обязательный жадный строковый аргумент (все оставшиеся токены). */
-    public static @NotNull CommandArg greedyString(@NotNull String name) {
-        return new CommandArg(name, "", true, true, Type.GREEDY_STRING, null, null);
+    public static @NotNull CommandArg<String> greedyString(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, true, Type.GREEDY_STRING, null, null);
+    }
+
+    /** Создаёт обязательный аргумент идентификатора ресурса (namespace:path). */
+    public static @NotNull CommandArg<String> resourceId(@NotNull String name) {
+        return new CommandArg<String>(name, "", true, false, Type.RESOURCE_ID, null, null);
     }
 
     /** Устанавливает описание аргумента. */
-    public @NotNull CommandArg description(@NotNull String description) {
-        return new CommandArg(name, description == null ? "" : description, required, greedy, type, suggestions, choices);
+    public @NotNull CommandArg<T> description(@NotNull String description) {
+        return new CommandArg<T>(name, description == null ? "" : description, required, greedy, type, suggestions, choices);
     }
 
     /** Делает аргумент необязательным. */
-    public @NotNull CommandArg optional() {
-        return new CommandArg(name, description, false, greedy, type, suggestions, choices);
+    public @NotNull CommandArg<T> optional() {
+        return new CommandArg<T>(name, description, false, greedy, type, suggestions, choices);
     }
 
     /** Делает аргумент обязательным. */
-    public @NotNull CommandArg required() {
-        return new CommandArg(name, description, true, greedy, type, suggestions, choices);
+    public @NotNull CommandArg<T> required() {
+        return new CommandArg<T>(name, description, true, greedy, type, suggestions, choices);
     }
 
     /**
      * Переключает режим greedy. Для обратной совместимости: при {@code true}
      * тип становится {@link Type#GREEDY_STRING}, при {@code false} greedy-тип сохраняется только если он был задан явно.
      */
-    public @NotNull CommandArg greedy(boolean greedy) {
+    public @NotNull CommandArg<T> greedy(boolean greedy) {
         Type nextType = this.type;
         if (greedy) nextType = Type.GREEDY_STRING;
         else if (nextType == Type.GREEDY_STRING) nextType = Type.STRING;
-        return new CommandArg(name, description, required, greedy, nextType, suggestions, choices);
+        return new CommandArg<T>(name, description, required, greedy, nextType, suggestions, choices);
     }
 
     /** Устанавливает провайдер подсказок. */
-    public @NotNull CommandArg suggests(@Nullable SuggestionProvider suggestions) {
-        return new CommandArg(name, description, required, greedy, type, suggestions, choices);
+    public @NotNull CommandArg<T> suggests(@Nullable SuggestionProvider suggestions) {
+        return new CommandArg<T>(name, description, required, greedy, type, suggestions, choices);
     }
 
     /** @return имя аргумента */
@@ -238,6 +245,26 @@ public final class CommandArg {
     public @Nullable SuggestionProvider suggestions() { return suggestions; }
     /** @return допустимые варианты для {@link Type#CHOICE} (может быть пустым) */
     public @NotNull List<String> choices() { return choices; }
+
+    /**
+     * Типизированное чтение значения из контекста по имени этого аргумента.
+     */
+    @SuppressWarnings("unchecked")
+    public @Nullable T get(@NotNull CommandContext context) {
+        Object v = context.get(name);
+        if (v == null) return null;
+        try { return (T) v; } catch (Throwable ignored) { return null; }
+    }
+
+    /**
+     * Типизированное чтение значения из контекста с fallback.
+     */
+    @SuppressWarnings("unchecked")
+    public @NotNull T getOrDefault(@NotNull CommandContext context, @NotNull T fallback) {
+        Object v = context.get(name);
+        if (v == null) return fallback;
+        try { return (T) v; } catch (Throwable ignored) { return fallback; }
+    }
 
     /**
      * Парсит строковое значение аргумента согласно его типу.
@@ -298,6 +325,11 @@ public final class CommandArg {
             case WORLD: {
                 String v = value.trim();
                 if (v.isEmpty()) return ParseResult.error("ожидалось значение (" + type.displayName() + ")");
+                return ParseResult.ok(v);
+            }
+            case RESOURCE_ID: {
+                String v = value.trim();
+                if (v.isEmpty()) return ParseResult.error("ожидался идентификатор ресурса (namespace:path)");
                 return ParseResult.ok(v);
             }
             case GREEDY_STRING:

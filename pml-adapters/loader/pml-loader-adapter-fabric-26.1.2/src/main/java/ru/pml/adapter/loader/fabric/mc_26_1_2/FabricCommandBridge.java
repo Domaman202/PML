@@ -12,6 +12,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
@@ -215,7 +216,11 @@ final class FabricCommandBridge {
         boolean forceGreedyTail = !isLast && isWordLike(a);
         RequiredArgumentBuilder<Object, ?> argNode = buildArgNode(a, isLast, forceGreedyTail);
         argNode.requires(src -> canUse(src, spec.permission()));
-        argNode.suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder));
+        // For RESOURCE_ID without custom provider let Brigadier/Minecraft provide native suggestions.
+        boolean usePmlSuggestions = !(a.type() == ru.pml.api.command.v1.CommandArg.Type.RESOURCE_ID && a.suggestions() == null);
+        if (usePmlSuggestions) {
+            argNode.suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder));
+        }
         // Allow executing here (PML validates required args); this also supports optional tail args.
         argNode.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
         if (!forceGreedyTail) {
@@ -250,6 +255,9 @@ final class FabricCommandBridge {
                 return RequiredArgumentBuilder.<Object, Boolean>argument(name, BoolArgumentType.bool());
             case GREEDY_STRING:
                 return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.greedyString());
+            case RESOURCE_ID:
+                // Native Brigadier arg for identifiers; accepts namespace:path.
+                return RequiredArgumentBuilder.<Object, net.minecraft.resources.Identifier>argument(name, IdentifierArgument.id());
             case WORD:
             case STRING:
             case PLAYER:

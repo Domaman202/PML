@@ -15,6 +15,7 @@ import ru.pml.api.inventory.v2.InventoryService;
 import ru.pml.api.inventory.v2.ItemStack;
 import ru.pml.api.command.v2.Args;
 import ru.pml.api.command.v2.CommandContext2;
+import ru.pml.api.command.v2.Suggestions;
 import ru.pml.api.display.v1.LiveTabList;
 import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
@@ -55,7 +56,7 @@ public final class ExampleMod implements UniversalMod {
     private volatile BossBar helloBossBar;
     private volatile ScheduledTask helloBossBarTask;
     private final java.util.concurrent.atomic.AtomicInteger helloBossBarTick = new java.util.concurrent.atomic.AtomicInteger();
-    private volatile String helloGreeting = "Hello from PML";
+    private volatile String helloGreeting = "Привет от PML";
     private volatile String opPassword = "";
     private final java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<UUID, LiveTabList>();
     private final java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<UUID, ScheduledTask>();
@@ -71,9 +72,9 @@ public final class ExampleMod implements UniversalMod {
     }
 
     private static @NotNull String prettyWorld(@NotNull String world) {
-        if ("world".equals(world) || "minecraft:overworld".equals(world)) return "Overworld";
-        if ("world_nether".equals(world) || "minecraft:the_nether".equals(world)) return "Nether";
-        if ("world_the_end".equals(world) || "minecraft:the_end".equals(world)) return "The End";
+        if ("world".equals(world) || "minecraft:overworld".equals(world)) return "Верхний мир";
+        if ("world_nether".equals(world) || "minecraft:the_nether".equals(world)) return "Незер";
+        if ("world_the_end".equals(world) || "minecraft:the_end".equals(world)) return "Край";
         return world;
     }
 
@@ -99,24 +100,24 @@ public final class ExampleMod implements UniversalMod {
 
         // Пример регистрации permission-ноды и команды.
         ctx.optionalService(PermissionService.class).ifPresent(perms -> {
-            perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Use /pml hello example command"));
-            perms.register(PermissionNode.of("pml.example.give", PermissionDefault.OP, "Use /pml give example command"));
+            perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Использование команды /pml hello (пример)"));
+            perms.register(PermissionNode.of("pml.example.give", PermissionDefault.OP, "Использование команды /pml give (пример)"));
         });
 
         ctx.optionalService(CommandService.class).ifPresent(commands -> {
             CommandSpec hello = CommandSpec.builder("hello")
-                    .description("Example PML mod subcommand")
+                    .description("Пример подкоманды PML-мода")
                     .permission("pml.example.hello")
                     .arg(CommandArg.word("name")
                             .optional()
-                            .description("Name to greet")
+                            .description("Имя для приветствия")
                             .suggests(c -> java.util.Arrays.asList("world", c.sender().name())))
-                    .arg(CommandArg.choice("mode", java.util.Arrays.asList("plain", "fancy")).optional().description("Greeting style"))
+                    .arg(CommandArg.choice("mode", java.util.Arrays.asList("plain", "fancy")).optional().description("Стиль приветствия"))
                     .executes(c -> {
                         String cdKey = "hello:" + c.sender().name();
                         long rem = helloCooldowns.remainingMillis(cdKey);
                         if (rem > 0) {
-                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Cooldown " + rem + "ms").color(TextColor.WHITE)));
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Кулдаун " + rem + "мс").color(TextColor.WHITE)));
                             return;
                         }
                         helloCooldowns.set(cdKey, 1000);
@@ -126,17 +127,17 @@ public final class ExampleMod implements UniversalMod {
                                 || perms.check(subject, "pml.example.hello", PermissionDefault.TRUE);
                         if (!allowed) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
-                                    .append(Text.literal("No permission: ").color(TextColor.WHITE))
+                                    .append(Text.literal("Нет прав: ").color(TextColor.WHITE))
                                     .append(Text.literal("pml.example.hello").color(TextColor.YELLOW)));
                             return;
                         }
                         String name = c.getString("name", c.sender().name());
                         String mode = c.getString("mode", "fancy");
                         Text msg = "plain".equalsIgnoreCase(mode)
-                                ? Text.literal("Hello, " + name + "! (uuid=" + c.sender().uniqueId() + ")")
+                                ? Text.literal("Привет, " + name + "! (uuid=" + c.sender().uniqueId() + ")")
                                 : Text.literal("ExampleMod").color(TextColor.GREEN).bold()
                                     .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                    .append(Text.literal("Hello, ").color(TextColor.WHITE))
+                                    .append(Text.literal("Привет, ").color(TextColor.WHITE))
                                     .append(Text.literal(name).color(TextColor.AQUA))
                                     .append(Text.literal("!").color(TextColor.WHITE));
                         c.reply(msg);
@@ -148,23 +149,23 @@ public final class ExampleMod implements UniversalMod {
                         ctx.optionalService(ServerService.class).ifPresent(server -> {
                             server.broadcast(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                     .append(Text.literal(name).color(TextColor.AQUA))
-                                    .append(Text.literal(" was greeted (online=" + server.onlineCount() + ")").color(TextColor.GRAY)));
+                                    .append(Text.literal(" поприветствован (онлайн=" + server.onlineCount() + ")").color(TextColor.GRAY)));
                             server.player(c.sender().name()).ifPresent(p -> {
                                 if (p instanceof PlayerAudience) {
                                     PlayerAudience pa = (PlayerAudience) p;
                                     ctx.optionalService(DisplayService.class).ifPresent(display -> {
                                         try {
-                                            display.openActionBar(pa, Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
+                                            display.openActionBar(pa, Text.literal("PML привет от " + c.senderName()).color(TextColor.AQUA));
                                             ru.pml.api.display.v1.LiveSidebar sb = display.openSidebar(pa, Sidebar.builder()
                                                     .title(Text.literal("PML").color(TextColor.GREEN).bold())
-                                                    .line(Text.literal("Hello: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
+                                                    .line(Text.literal("Привет: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
                                                     .build());
-                                            sb.addLine(Text.literal("Mode: ").color(TextColor.GRAY).append(Text.literal(mode).color(TextColor.WHITE)));
+                                            sb.addLine(Text.literal("Режим: ").color(TextColor.GRAY).append(Text.literal(mode).color(TextColor.WHITE)));
                                             sb.setTitle(Text.literal("PML").color(TextColor.AQUA).bold());
                                         } catch (Throwable ignored) {}
                                     });
                                     if (!ctx.optionalService(DisplayService.class).isPresent()) {
-                                        pa.sendActionBar(Text.literal("PML hello from " + c.senderName()).color(TextColor.AQUA));
+                                        pa.sendActionBar(Text.literal("PML привет от " + c.senderName()).color(TextColor.AQUA));
                                     }
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
@@ -180,21 +181,21 @@ public final class ExampleMod implements UniversalMod {
                     .build();
 
             if (commands.registerSubcommand("pml", hello)) {
-                log.info("[ExampleMod] Registered /pml hello subcommand");
+                log.info("[ExampleMod] Зарегистрирована подкоманда /pml hello");
             } else {
-                log.warn("[ExampleMod] Could not register /pml hello (root command missing)");
+                log.warn("[ExampleMod] Не удалось зарегистрировать /pml hello (нет корневой команды)");
             }
 
             CommandSpec gui = CommandSpec.builder("gui")
-                    .description("Open example PML GUI")
+                    .description("Открыть пример PML GUI")
                     .permission("pml.example.hello")
                     .executes(c -> {
                         ctx.optionalService(WorldService.class).ifPresent(ws -> {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
-                                    .append(Text.literal("worlds=" + ws.worlds()).color(TextColor.GRAY)));
+                                    .append(Text.literal("миры=" + ws.worlds()).color(TextColor.GRAY)));
                             ws.defaultWorld().ifPresent(dw -> ws.spawn(dw).ifPresent(spawn ->
                                     c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
-                                            .append(Text.literal("spawn=" + spawn).color(TextColor.GRAY)))));
+                                            .append(Text.literal("спавн=" + spawn).color(TextColor.GRAY)))));
                         });
                         ctx.optionalService(ServerService.class).ifPresent(server -> {
                             server.player(c.sender().name()).ifPresent(p -> {
@@ -206,13 +207,13 @@ public final class ExampleMod implements UniversalMod {
                                             .rows(3)
                                             .item(MenuItem.builder(11)
                                                     .item("minecraft:diamond")
-                                                    .name(Text.literal("Hello").color(TextColor.GREEN))
-                                                    .addLore(Text.literal("Click me").color(TextColor.GRAY))
+                                                    .name(Text.literal("Привет").color(TextColor.GREEN))
+                                                    .addLore(Text.literal("Нажми меня").color(TextColor.GRAY))
                                                     .onClick(click -> {
                                                         click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                                                 .append(Text.literal("GUI").color(TextColor.AQUA).bold())
                                                                 .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                                                .append(Text.literal("Hello from menu, ").color(TextColor.GRAY))
+                                                                .append(Text.literal("Привет из меню, ").color(TextColor.GRAY))
                                                                 .append(Text.literal(click.player().name()).color(TextColor.GREEN))
                                                                 .append(Text.literal("!").color(TextColor.GRAY)));
                                                         click.close();
@@ -220,12 +221,12 @@ public final class ExampleMod implements UniversalMod {
                                                     .build())
                                             .item(MenuItem.builder(15)
                                                     .item("minecraft:compass")
-                                                    .name(Text.literal("My position").color(TextColor.YELLOW))
-                                                    .addLore(Text.literal("Shows your position").color(TextColor.GRAY))
+                                                    .name(Text.literal("Моя позиция").color(TextColor.YELLOW))
+                                                    .addLore(Text.literal("Показывает твою позицию").color(TextColor.GRAY))
                                                     .onClick(click -> {
                                                         click.player().position().ifPresent(pos -> click.player().sendMessage(
                                                                 Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
-                                                                        .append(Text.literal("Position").color(TextColor.AQUA).bold())
+                                                                        .append(Text.literal("Позиция").color(TextColor.AQUA).bold())
                                                                         .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
                                                                         .append(Text.literal(prettyWorld(pos.world())).color(TextColor.GOLD))
                                                                         .append(Text.literal(" x=").color(TextColor.GRAY))
@@ -236,85 +237,107 @@ public final class ExampleMod implements UniversalMod {
                                                                         .append(Text.literal(String.format("%.1f", pos.z())).color(TextColor.WHITE))));
                                                         if (!click.player().position().isPresent()) {
                                                             click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.RED)
-                                                                    .append(Text.literal("Position unavailable").color(TextColor.GRAY)));
+                                                                    .append(Text.literal("Позиция недоступна").color(TextColor.GRAY)));
                                                         }
                                                     })
                                                     .build())
                                             .build();
                                     boolean ok = menus.open(pa, menu);
-                                    if (!ok) c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Failed to open GUI").color(TextColor.WHITE)));
+                                    if (!ok) c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Не удалось открыть GUI").color(TextColor.WHITE)));
                                 });
                             });
                         });
                     })
                     .build();
             if (commands.registerSubcommand("pml", gui)) {
-                log.info("[ExampleMod] Registered /pml gui subcommand");
+                log.info("[ExampleMod] Зарегистрирована подкоманда /pml gui");
             }
 
             CommandSpec op = CommandSpec.builder("op")
-                    .description("Grant OP with password from example config")
-                    .arg(CommandArg.word("password").description("OP password"))
+                    .description("Выдать OP по паролю из конфига примера")
+                    .arg(CommandArg.word("password").description("Пароль OP"))
                     .executes(c -> {
                         String pass = c.getString("password", "");
                         String expected = opPassword;
                         if (expected == null || expected.trim().isEmpty() || "change-me".equals(expected)) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
-                                    .append(Text.literal("OP password is not configured (set op_password in config/example.yml)").color(TextColor.GRAY)));
+                                    .append(Text.literal("Пароль OP не настроен (задай op_password в config/example.yml)").color(TextColor.GRAY)));
                             return;
                         }
                         if (!expected.equals(pass)) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
-                                    .append(Text.literal("Wrong password").color(TextColor.WHITE)));
+                                    .append(Text.literal("Неверный пароль").color(TextColor.WHITE)));
                             return;
                         }
                         Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
                         if (!serverOpt.isPresent()) {
-                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Server service unavailable").color(TextColor.GRAY)));
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Сервис сервера недоступен").color(TextColor.GRAY)));
                             return;
                         }
                         Optional<ru.pml.api.server.v1.Audience> target = serverOpt.get().player(c.sender().name());
                         if (!target.isPresent() || !(target.get() instanceof PlayerAudience)) {
-                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Only a player can use this command").color(TextColor.GRAY)));
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Эту команду может использовать только игрок").color(TextColor.GRAY)));
                             return;
                         }
                         PlayerAudience pa = (PlayerAudience) target.get();
                         pa.setOperator(true);
                         c.reply(Text.literal("[ExampleMod] ").color(TextColor.GREEN)
-                                .append(Text.literal("OP granted").color(TextColor.WHITE)));
+                                .append(Text.literal("OP выдан").color(TextColor.WHITE)));
                     })
                     .build();
             if (commands.registerSubcommand("pml", op)) {
-                log.info("[ExampleMod] Registered /pml op subcommand");
+                log.info("[ExampleMod] Зарегистрирована подкоманда /pml op");
             }
 
+            // (1) token-based typed args
+            final CommandArg<String> ITEM_ARG = Args.resourceId("item")
+                    .description("ID предмета, например minecraft:diamond")
+                    // (3) smarter suggestions helper
+                    .suggests(Suggestions.fixed(
+                            "minecraft:diamond",
+                            "minecraft:stone",
+                            "minecraft:apple",
+                            "minecraft:golden_apple",
+                            "minecraft:iron_ingot",
+                            "minecraft:oak_log"
+                    ));
+            final CommandArg<Integer> AMOUNT_ARG = Args.integer("amount").optional().description("Количество");
+
             CommandSpec give = CommandSpec.builder("give")
-                    .description("Give item to yourself (Inventory API v2 demo)")
+                    .description("Выдать себе предмет (демо Inventory/Command API v2)")
                     .permission("pml.example.give")
-                    .arg(Args.word("item").description("Item id, e.g. minecraft:diamond"))
-                    .arg(Args.integer("amount").optional().description("Amount"))
-                    .executes(raw -> {
+                    .arg(ITEM_ARG)
+                    .arg(AMOUNT_ARG)
+                    // (5) async command execution (demo): parse async, then apply on scheduler/main thread.
+                    .executesAsync(raw -> {
                         CommandContext2 c = CommandContext2.of(ctx, raw);
                         Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
                         if (!pOpt.isPresent()) return;
                         PlayerAudience pa = pOpt.get();
-                        String item = c.getString("item", "minecraft:stone");
-                        int amount = c.getInt("amount", 1);
-                        boolean ok = ctx.optionalService(InventoryService.class)
-                                .map(inv -> inv.give(pa, ItemStack.of(item, amount)))
-                                .orElse(false);
-                        c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
-                                .append(Text.literal(ok ? "Given " : "Failed to give ").color(ok ? TextColor.GREEN : TextColor.RED))
-                                .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
-                        PlayerScoreboards sb = scoreboards;
-                        if (sb != null) {
-                            sb.state(pa).set("last_give", Text.literal("Last give: ").color(TextColor.GRAY)
+                        // (1) typed token access
+                        final String item = c.get(ITEM_ARG, "minecraft:stone");
+                        final int amount = c.get(AMOUNT_ARG, 1);
+                        Runnable apply = () -> {
+                            boolean ok = ctx.optionalService(InventoryService.class)
+                                    .map(inv -> inv.give(pa, ItemStack.of(item, amount)))
+                                    .orElse(false);
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                    .append(Text.literal(ok ? "Выдано " : "Не удалось выдать ").color(ok ? TextColor.GREEN : TextColor.RED))
                                     .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
+                            PlayerScoreboards sb = scoreboards;
+                            if (sb != null) {
+                                sb.state(pa).set("last_give", Text.literal("Последняя выдача: ").color(TextColor.GRAY)
+                                        .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
+                            }
+                        };
+                        // Apply game-state mutation on scheduler thread when available.
+                        if (!ctx.optionalService(Scheduler.class).map(s -> { s.runGlobal(apply); return true; }).orElse(false)) {
+                            apply.run();
                         }
                     })
                     .build();
             if (commands.registerSubcommand("pml", give)) {
-                log.info("[ExampleMod] Registered /pml give subcommand");
+                log.info("[ExampleMod] Зарегистрирована подкоманда /pml give");
             }
         });
     }
@@ -465,8 +488,8 @@ public final class ExampleMod implements UniversalMod {
                 });
 
                 ScoreboardState sb = scoreboards.state(pa);
-                sb.set("player", Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
-                sb.set("platform", Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));
+                sb.set("player", Text.literal("Игрок: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
+                sb.set("platform", Text.literal("Платформа: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));
 
                 BossBar bar = helloBossBar;
                 if (bar == null) {

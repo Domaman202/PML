@@ -171,6 +171,17 @@ public final class SimpleCommandService implements CommandService {
         }
 
         CommandContext ctx = new SimpleCommandContext(sender, label, match.path, tail, parsed.parsedByName, parsed.parsedByIndex);
+        if (target.async()) {
+            final CommandSpec asyncTarget = target;
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    asyncTarget.handler().execute(ctx);
+                } catch (Throwable t) {
+                    try { sender.sendMessage("§cОшибка выполнения команды: §f" + safeMessage(t)); } catch (Throwable ignored) {}
+                }
+            });
+            return true;
+        }
         try {
             target.handler().execute(ctx);
         } catch (Exception e) {

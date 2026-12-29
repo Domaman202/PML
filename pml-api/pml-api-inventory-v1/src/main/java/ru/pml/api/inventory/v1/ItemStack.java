@@ -27,7 +27,6 @@ public final class ItemStack {
     private final List<Text> lore;
     private final Map<String, Integer> enchants;
     private final Integer damage;
-    private final Integer legacyData;
     private final boolean unbreakable;
 
     private ItemStack(Builder b) {
@@ -37,7 +36,6 @@ public final class ItemStack {
         this.lore = Collections.unmodifiableList(new ArrayList<Text>(b.lore));
         this.enchants = Collections.unmodifiableMap(new LinkedHashMap<String, Integer>(b.enchants));
         this.damage = b.damage;
-        this.legacyData = b.legacyData;
         this.unbreakable = b.unbreakable;
     }
 
@@ -45,11 +43,8 @@ public final class ItemStack {
     public static @NotNull Builder builder(@NotNull String id) { return new Builder(Identifier.of(id)); }
     public static @NotNull ItemStack of(@NotNull Identifier id) { return builder(id).build(); }
     public static @NotNull ItemStack of(@NotNull String id) { return builder(id).build(); }
-    public static @NotNull ItemStack of(@NotNull String id, int count) { return builder(id).count(count).build(); }
     public static @NotNull ItemStack of(@NotNull Identifier id, int count) { return builder(id).count(count).build(); }
-    public static @NotNull ItemStack of(@NotNull String id, int count, int legacyData) {
-        return builder(id).count(count).legacyData(Integer.valueOf(legacyData)).build();
-    }
+    public static @NotNull ItemStack of(@NotNull String id, int count) { return builder(id).count(count).build(); }
 
     /** Namespaced item id (например minecraft:stone). */
     public @NotNull Identifier id() { return id; }
@@ -61,19 +56,16 @@ public final class ItemStack {
     public @NotNull Map<String, Integer> enchants() { return enchants; }
     /** Повреждение/прочность (durability damage), если применимо. */
     public @Nullable Integer damage() { return damage; }
-    /** Legacy metadata/data value (1.7.10/1.12.2 варианты предметов), если применимо. */
-    public @Nullable Integer legacyData() { return legacyData; }
     public boolean unbreakable() { return unbreakable; }
 
     public @NotNull Builder toBuilder() {
-        Builder b = builder(id).count(count).name(name).lore(lore).damage(damage).legacyData(legacyData).unbreakable(unbreakable);
+        Builder b = builder(id).count(count).name(name).lore(lore).damage(damage).unbreakable(unbreakable);
         b.enchants.putAll(enchants);
         return b;
     }
 
     public @NotNull ItemStack withCount(int count) { return toBuilder().count(count).build(); }
     public @NotNull ItemStack withDamage(@Nullable Integer damage) { return toBuilder().damage(damage).build(); }
-    public @NotNull ItemStack withLegacyData(@Nullable Integer legacyData) { return toBuilder().legacyData(legacyData).build(); }
 
     /**
      * Делит стак на части по maxStackSize.
@@ -98,7 +90,6 @@ public final class ItemStack {
         private final List<Text> lore = new ArrayList<Text>();
         private final Map<String, Integer> enchants = new LinkedHashMap<String, Integer>();
         private Integer damage;
-        private Integer legacyData;
         private boolean unbreakable;
 
         private Builder(Identifier id) { this.id = Objects.requireNonNull(id, "id"); }
@@ -120,7 +111,6 @@ public final class ItemStack {
             return this;
         }
         public @NotNull Builder damage(@Nullable Integer damage) { this.damage = damage; return this; }
-        public @NotNull Builder legacyData(@Nullable Integer legacyData) { this.legacyData = legacyData; return this; }
         public @NotNull Builder unbreakable(boolean unbreakable) { this.unbreakable = unbreakable; return this; }
         public @NotNull ItemStack build() { return new ItemStack(this); }
     }

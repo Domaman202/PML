@@ -155,14 +155,7 @@ final class FabricInventoryService implements InventoryService {
         try {
             if (stack.unbreakable()) out.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
         } catch (Throwable ignored) {}
-        try {
-            // Modern MC has no legacy meta field; keep round-trip as internal custom data.
-            if (stack.legacyData() != null) {
-                net.minecraft.nbt.CompoundTag tag = out.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null ? new net.minecraft.nbt.CompoundTag() : out.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
-                tag.putInt("pml_legacy_data", stack.legacyData().intValue());
-                out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
-            }
-        } catch (Throwable ignored) {}
+
         return out;
     }
 
@@ -217,9 +210,7 @@ final class FabricInventoryService implements InventoryService {
                         }
                     }
                 }
-                if (tag.contains("pml_legacy_data")) {
-                    try { b.legacyData(Integer.valueOf(tag.getInt("pml_legacy_data").orElse(0))); } catch (Throwable ignored2) {}
-                }
+
             }
         } catch (Throwable ignored) {}
         try {

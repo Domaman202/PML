@@ -124,17 +124,7 @@ final class FoliaInventoryService implements InventoryService {
             } catch (Throwable ignored) {}
             it.setItemMeta(meta);
         }
-        // legacyData round-trip (internal; no public components API)
-        try {
-            if (stack.legacyData() != null) {
-                ItemMeta m2 = it.getItemMeta();
-                if (m2 != null) {
-                    org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString("pml:legacy_data");
-                    if (key != null) m2.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.INTEGER, Integer.valueOf(stack.legacyData().intValue()));
-                    it.setItemMeta(m2);
-                }
-            }
-        } catch (Throwable ignored) {}
+
         return it;
     }
 
@@ -177,17 +167,7 @@ final class FoliaInventoryService implements InventoryService {
                     if (key != null) b.enchant(key, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
                 }
             } catch (Throwable ignored) {}
-            try {
-                org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString("pml:legacy_data");
-                if (key != null) {
-                    Integer v = meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.INTEGER);
-                    if (v != null) b.legacyData(v);
-                    else {
-                        String sv = meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.STRING);
-                        if (sv != null) b.legacyData(Integer.valueOf(sv.trim()));
-                    }
-                }
-            } catch (Throwable ignored) {}
+
         }
         try {
             if (it.getType() != null && it.getType().getMaxDurability() > 0 && meta instanceof org.bukkit.inventory.meta.Damageable) {

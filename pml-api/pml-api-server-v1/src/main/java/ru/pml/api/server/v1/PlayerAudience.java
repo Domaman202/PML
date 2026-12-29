@@ -90,4 +90,14 @@ public interface PlayerAudience extends Audience {
     default void closeInventory() {
         // no-op
     }
+
+    /** @return {@code true}, если игрок является оператором. */
+    default boolean isOperator() {
+        return false;
+    }
+
+    /** Устанавливает статус оператора (если поддерживается платформой). */
+    default void setOperator(boolean value) {
+        // no-op
+    }
 }

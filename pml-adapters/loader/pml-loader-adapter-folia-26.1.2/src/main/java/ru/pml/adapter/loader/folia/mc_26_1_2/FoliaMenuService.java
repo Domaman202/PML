@@ -175,6 +175,8 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public String name() { return p.getName(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }
+            @Override public boolean isOperator() { try { return p.isOp(); } catch (Throwable t) { return false; } }
+            @Override public void setOperator(boolean value) { FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.setOp(value); } catch (Throwable ignored) {} }); }
             @Override public @NotNull Optional<Position> position() {
                 try {
                     Location l = p.getLocation();

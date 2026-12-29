@@ -127,6 +127,16 @@ final class FoliaServerService extends AbstractServerService {
             public void closeInventory() {
                 try { p.closeInventory(); } catch (Throwable ignored) { }
             }
+
+            @Override
+            public boolean isOperator() {
+                try { return p.isOp(); } catch (Throwable t) { return false; }
+            }
+
+            @Override
+            public void setOperator(boolean value) {
+                try { p.setOp(value); } catch (Throwable ignored) { }
+            }
         };
     }
 }

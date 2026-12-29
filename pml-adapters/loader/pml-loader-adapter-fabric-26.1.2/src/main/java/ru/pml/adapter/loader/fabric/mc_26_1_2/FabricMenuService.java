@@ -126,6 +126,22 @@ final class FabricMenuService implements MenuService {
                     return java.util.Optional.of(String.valueOf(level.dimension().identifier()));
                 } catch (Throwable t) { return java.util.Optional.empty(); }
             }
+            @Override public boolean isOperator() {
+                try {
+                    net.minecraft.server.MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                    if (srv == null) return false;
+                    return srv.getPlayerList().isOp(new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name()));
+                } catch (Throwable t) { return false; }
+            }
+            @Override public void setOperator(boolean value) {
+                try {
+                    net.minecraft.server.MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                    if (srv == null) return;
+                    net.minecraft.server.players.NameAndId id = new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name());
+                    if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
+                    srv.getPlayerList().sendPlayerPermissionLevel(p);
+                } catch (Throwable ignored) { }
+            }
         };
     }
 

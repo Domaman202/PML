@@ -46,7 +46,7 @@ final class FabricServerService extends AbstractServerService {
         return out;
     }
 
-    private static PlayerAudience wrap(final ServerPlayer p) {
+    private PlayerAudience wrap(final ServerPlayer p) {
         return new PlayerAudience() {
             @Override public @NotNull UUID uniqueId() { return p.getUUID(); }
             @Override public void sendMessage(String message) { p.sendSystemMessage(Component.literal(message == null ? "" : message)); }
@@ -165,6 +165,28 @@ final class FabricServerService extends AbstractServerService {
             @Override
             public void closeInventory() {
                 try { p.closeContainer(); } catch (Throwable ignored) { }
+            }
+
+            @Override
+            public boolean isOperator() {
+                try {
+                    MinecraftServer srv = server.get();
+                    if (srv == null) return false;
+                    return srv.getPlayerList().isOp(new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name()));
+                } catch (Throwable t) {
+                    return false;
+                }
+            }
+
+            @Override
+            public void setOperator(boolean value) {
+                try {
+                    MinecraftServer srv = server.get();
+                    if (srv == null) return;
+                    net.minecraft.server.players.NameAndId id = new net.minecraft.server.players.NameAndId(p.getUUID(), p.getGameProfile().name());
+                    if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
+                    srv.getPlayerList().sendPlayerPermissionLevel(p);
+                } catch (Throwable ignored) { }
             }
         };
     }

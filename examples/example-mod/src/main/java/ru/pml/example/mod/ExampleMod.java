@@ -37,6 +37,7 @@ public final class ExampleMod implements UniversalMod {
     private volatile ru.pml.api.scheduler.v1.ScheduledTask helloBossBarTask;
     private final java.util.concurrent.atomic.AtomicInteger helloBossBarTick = new java.util.concurrent.atomic.AtomicInteger();
     private volatile String helloGreeting = "Hello from PML";
+    private volatile String opPassword = "";
     private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.display.v1.LiveTabList> tabs = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.display.v1.LiveTabList>();
     private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask> tabTasks = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, ru.pml.api.scheduler.v1.ScheduledTask>();
 
@@ -229,6 +230,42 @@ public final class ExampleMod implements UniversalMod {
             if (commands.registerSubcommand("pml", gui)) {
                 log.info("[ExampleMod] Registered /pml gui subcommand");
             }
+
+            CommandSpec op = CommandSpec.builder("op")
+                    .description("Grant OP with password from example config")
+                    .arg(CommandArg.word("password").description("OP password"))
+                    .executes(c -> {
+                        String pass = c.getString("password", "");
+                        String expected = opPassword;
+                        if (expected == null || expected.trim().isEmpty() || "change-me".equals(expected)) {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
+                                    .append(Text.literal("OP password is not configured (set op_password in config/example.yml)").color(TextColor.GRAY)));
+                            return;
+                        }
+                        if (!expected.equals(pass)) {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED)
+                                    .append(Text.literal("Wrong password").color(TextColor.WHITE)));
+                            return;
+                        }
+                        java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+                        if (!serverOpt.isPresent()) {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Server service unavailable").color(TextColor.GRAY)));
+                            return;
+                        }
+                        java.util.Optional<ru.pml.api.server.v1.Audience> target = serverOpt.get().player(c.sender().name());
+                        if (!target.isPresent() || !(target.get() instanceof PlayerAudience)) {
+                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Only a player can use this command").color(TextColor.GRAY)));
+                            return;
+                        }
+                        PlayerAudience pa = (PlayerAudience) target.get();
+                        pa.setOperator(true);
+                        c.reply(Text.literal("[ExampleMod] ").color(TextColor.GREEN)
+                                .append(Text.literal("OP granted").color(TextColor.WHITE)));
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", op)) {
+                log.info("[ExampleMod] Registered /pml op subcommand");
+            }
         });
     }
 
@@ -252,8 +289,10 @@ public final class ExampleMod implements UniversalMod {
             try {
                 ru.pml.api.config.v1.ConfigFactory.Config cfg = cf.config("example");
                 cfg.setIfAbsent("greeting", "Hello from PML");
+                cfg.setIfAbsent("op_password", "change-me");
                 cfg.save();
                 helloGreeting = cfg.getString("greeting", helloGreeting);
+                opPassword = cfg.getString("op_password", opPassword);
                 try { cfg.watch(); } catch (Throwable ignored) {}
                 log.info("[ExampleMod] config watch active: " + cfg.name() + " watching=" + cfg.isWatching());
             } catch (Throwable t) {
@@ -265,6 +304,8 @@ public final class ExampleMod implements UniversalMod {
             if ("example".equals(event.name())) {
                 String v = event.values().get("greeting");
                 if (v != null && !v.trim().isEmpty()) helloGreeting = v.trim();
+                String p = event.values().get("op_password");
+                if (p != null) opPassword = p.trim();
             }
         });
         scope.listen(PlayerEvents.Quit.class, event -> {
@@ -285,76 +326,10 @@ public final class ExampleMod implements UniversalMod {
                 java.util.Optional<ru.pml.api.server.v1.Audience> audienceOpt = server.player(event.playerId());
                 if (!audienceOpt.isPresent() || !(audienceOpt.get() instanceof PlayerAudience)) return;
                 PlayerAudience pa = (PlayerAudience) audienceOpt.get();
-
                 pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
                 pa.sendTitle(Text.literal("PML").color(TextColor.GREEN).bold(), Text.literal("Hello " + event.playerName()).color(TextColor.WHITE), 5, 40, 5);
                 pa.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
-
-                ctx.optionalService(DisplayService.class).ifPresent(display -> {
-                    try {
-                        ru.pml.api.display.v1.LiveTabList tab = display.openTabList(pa,
-                                Text.literal("PML Server").color(TextColor.AQUA).bold(),
-                                Text.literal("example-mod loaded").color(TextColor.GRAY));
-                        tabs.put(pa.uniqueId(), tab);
-                        Runnable updateTab = () -> {
-                            pa.position().ifPresent(pos -> tab.setFooter(Text.literal("world: ").color(TextColor.GRAY)
-                                    .append(Text.literal(prettyWorld(pos.world())).color(TextColor.WHITE))
-                                    .append(Text.literal("  x=" + (int) pos.x() + " y=" + (int) pos.y() + " z=" + (int) pos.z()).color(TextColor.DARK_GRAY))));
-                        };
-                        updateTab.run();
-                        ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(schTab -> {
-                            ru.pml.api.scheduler.v1.ScheduledTask oldTask = tabTasks.remove(pa.uniqueId());
-                            if (oldTask != null) oldTask.cancel();
-                            Object nativePlayer = event.nativePlayer();
-                            ru.pml.api.scheduler.v1.ScheduledTask task = (nativePlayer != null)
-                                    ? schTab.runForRepeating(nativePlayer, 20L, 20L, updateTab)
-                                    : schTab.runGlobalRepeating(20L, 20L, updateTab);
-                            tabTasks.put(pa.uniqueId(), task);
-                            scope.track(task);
-                        });
-                        display.setSidebar(pa, Sidebar.builder()
-                                .title(Text.literal("PML").color(TextColor.GREEN).bold())
-                                .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(event.playerName()).color(TextColor.WHITE)))
-                                .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
-                                .build());
-                        BossBar bar = helloBossBar;
-                        if (bar == null) {
-                            final String greetingText = helloGreeting;
-                            bar = display.createBossBar(Text.literal(greetingText).color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
-                            helloBossBar = bar;
-                            final BossBar animBar = bar;
-                            ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(sch2 -> {
-                                if (helloBossBarTask != null) return;
-                                ru.pml.api.scheduler.v1.ScheduledTask bt = sch2.runGlobalRepeating(0L, 10L, () -> {
-                                    int t = helloBossBarTick.getAndIncrement();
-                                    // ping-pong progress
-                                    int cycle = t % 40;
-                                    float progress = cycle <= 20 ? (cycle / 20.0f) : ((40 - cycle) / 20.0f);
-                                    if (progress < 0f) progress = 0f;
-                                    if (progress > 1f) progress = 1f;
-                                    BossBarColor[] colors = new BossBarColor[] {
-                                            BossBarColor.GREEN, BossBarColor.BLUE, BossBarColor.YELLOW, BossBarColor.PURPLE, BossBarColor.RED
-                                    };
-                                    BossBarColor color = colors[(t / 20) % colors.length];
-                                    animBar.setProgress(progress);
-                                    animBar.setColor(color);
-                                    String g = helloGreeting;
-                                    if (g == null || g.trim().isEmpty()) g = "PML";
-                                    animBar.setTitle(Text.literal(g).color(TextColor.WHITE).bold()
-                                            .append(Text.literal(" | PML ").color(TextColor.DARK_GRAY))
-                                            .append(Text.literal(Math.round(progress * 100) + "%").color(TextColor.AQUA))
-                                            .append(Text.literal(" | ").color(TextColor.DARK_GRAY))
-                                            .append(Text.literal(ctx.platform()).color(TextColor.GRAY)));
-                                });
-                                helloBossBarTask = bt;
-                                scope.track(bt);
-                            });
-                        }
-                        bar.addViewer(pa);
-                    } catch (Throwable t) {
-                        log.warn("[ExampleMod] display demo failed: " + t);
-                    }
-                });
+                showUiForPlayer(ctx, pa, event.nativePlayer());
             };
 
             // Небольшая задержка: на join игрок может ещё не быть виден в ServerService/onlinePlayers(),
@@ -372,10 +347,22 @@ public final class ExampleMod implements UniversalMod {
                 showJoinUi.run();
             }
         });
-        bus.listen(CommandEvents.Dispatch.class, event -> {
+        scope.listen(CommandEvents.Dispatch.class, event -> {
             Logger.of(ctx).info("[ExampleMod] command dispatch: " + event.senderName() + " -> /" + event.commandLine());
         });
 
+        // Cleanup hook for reload-scope resources.
+        scope.onClose(() -> {
+            if (helloBossBarTask != null) {
+                helloBossBarTask.cancel();
+                helloBossBarTask = null;
+            }
+            for (ru.pml.api.scheduler.v1.ScheduledTask t : tabTasks.values()) {
+                if (t != null) t.cancel();
+            }
+            tabTasks.clear();
+            tabs.clear();
+        });
     }
 
     @Override
@@ -389,6 +376,85 @@ public final class ExampleMod implements UniversalMod {
             this.runtimeScope = null;
         }
         registerRuntime(ctx, log);
+        refreshOnlineUi(ctx);
+    }
+
+    private void refreshOnlineUi(@NotNull PlatformContext ctx) {
+        java.util.Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
+        if (!serverOpt.isPresent()) return;
+        for (ru.pml.api.server.v1.Audience a : serverOpt.get().onlinePlayers()) {
+            if (a instanceof PlayerAudience) {
+                showUiForPlayer(ctx, (PlayerAudience) a, a.handle());
+            }
+        }
+    }
+
+    private void showUiForPlayer(@NotNull PlatformContext ctx, @NotNull PlayerAudience pa, Object nativePlayer) {
+        ctx.optionalService(DisplayService.class).ifPresent(display -> {
+            try {
+                ru.pml.api.display.v1.LiveTabList tab = display.openTabList(pa,
+                        Text.literal("PML Server").color(TextColor.AQUA).bold(),
+                        Text.literal("example-mod loaded").color(TextColor.GRAY));
+                tabs.put(pa.uniqueId(), tab);
+                Runnable updateTab = () -> {
+                    pa.position().ifPresent(pos -> tab.setFooter(Text.literal("world: ").color(TextColor.GRAY)
+                            .append(Text.literal(prettyWorld(pos.world())).color(TextColor.WHITE))
+                            .append(Text.literal("  x=" + (int) pos.x() + " y=" + (int) pos.y() + " z=" + (int) pos.z()).color(TextColor.DARK_GRAY))));
+                };
+                updateTab.run();
+                ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(schTab -> {
+                    ru.pml.api.scheduler.v1.ScheduledTask oldTask = tabTasks.remove(pa.uniqueId());
+                    if (oldTask != null) oldTask.cancel();
+                    ru.pml.api.scheduler.v1.ScheduledTask task = (nativePlayer != null)
+                            ? schTab.runForRepeating(nativePlayer, 20L, 20L, updateTab)
+                            : schTab.runGlobalRepeating(20L, 20L, updateTab);
+                    tabTasks.put(pa.uniqueId(), task);
+                    if (runtimeScope != null) runtimeScope.track(task);
+                });
+
+                display.setSidebar(pa, Sidebar.builder()
+                        .title(Text.literal("PML").color(TextColor.GREEN).bold())
+                        .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)))
+                        .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
+                        .build());
+
+                BossBar bar = helloBossBar;
+                if (bar == null) {
+                    String greetingText = helloGreeting;
+                    bar = display.createBossBar(Text.literal(greetingText == null ? "PML" : greetingText).color(TextColor.GREEN), BossBarColor.GREEN, BossBarStyle.SEGMENTED_10);
+                    helloBossBar = bar;
+                }
+                final BossBar animBar = bar;
+                ctx.optionalService(ru.pml.api.scheduler.v1.Scheduler.class).ifPresent(sch2 -> {
+                    if (helloBossBarTask != null) return;
+                    ru.pml.api.scheduler.v1.ScheduledTask bt = sch2.runGlobalRepeating(0L, 10L, () -> {
+                        int t = helloBossBarTick.getAndIncrement();
+                        int cycle = t % 40;
+                        float progress = cycle <= 20 ? (cycle / 20.0f) : ((40 - cycle) / 20.0f);
+                        if (progress < 0f) progress = 0f;
+                        if (progress > 1f) progress = 1f;
+                        BossBarColor[] colors = new BossBarColor[] {
+                                BossBarColor.GREEN, BossBarColor.BLUE, BossBarColor.YELLOW, BossBarColor.PURPLE, BossBarColor.RED
+                        };
+                        BossBarColor color = colors[(t / 20) % colors.length];
+                        animBar.setProgress(progress);
+                        animBar.setColor(color);
+                        String g = helloGreeting;
+                        if (g == null || g.trim().isEmpty()) g = "PML";
+                        animBar.setTitle(Text.literal(g).color(TextColor.WHITE).bold()
+                                .append(Text.literal(" | PML ").color(TextColor.DARK_GRAY))
+                                .append(Text.literal(Math.round(progress * 100) + "%").color(TextColor.AQUA))
+                                .append(Text.literal(" | ").color(TextColor.DARK_GRAY))
+                                .append(Text.literal(ctx.platform()).color(TextColor.GRAY)));
+                    });
+                    helloBossBarTask = bt;
+                    if (runtimeScope != null) runtimeScope.track(bt);
+                });
+                bar.addViewer(pa);
+            } catch (Throwable t) {
+                Logger.of(ctx).warn("[ExampleMod] display demo failed: " + t);
+            }
+        });
     }
 
     @Override

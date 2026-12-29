@@ -78,4 +78,38 @@ public interface PermissionService {
         String source = resolveInfo(subject, node, defaultValue);
         return new PermissionDecision(allowed, source, defaultValue, node);
     }
+
+    /**
+     * Контекстная проверка (player/world/groups/атрибуты). По умолчанию делегирует в subject-based проверку.
+     */
+    @AnyThread
+    default @NotNull PermissionDecision resolve(@NotNull PermissionContext context, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        return resolve(context.subject(), node, defaultValue);
+    }
+
+    /** Контекстная проверка с результатом (причина в {@link PermissionDecision#source()}). */
+    @AnyThread
+    default @NotNull PermissionDecision hasPermission(@NotNull PermissionContext context, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        return resolve(context, node, defaultValue);
+    }
+
+    /** Контекстная проверка (true/false). */
+    @AnyThread
+    default boolean check(@NotNull PermissionContext context, @NotNull String node, @NotNull PermissionDefault defaultValue) {
+        return resolve(context, node, defaultValue).allowed();
+    }
+
+    /** Контекстная проверка (default OP). */
+    @AnyThread
+    default boolean hasPermission(@NotNull PermissionContext context, @NotNull String node) {
+        return check(context, node, PermissionDefault.OP);
+    }
+
+    /**
+     * Группы субъекта (для наследования/контекстных проверок). По умолчанию пусто.
+     */
+    @AnyThread
+    default @NotNull Collection<String> groups(@NotNull Object subject) {
+        return Collections.emptyList();
+    }
 }

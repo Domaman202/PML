@@ -27,6 +27,7 @@ public final class CommandSpec {
     private final List<CommandSpec> childList;
     private final boolean hidden;
     private final boolean async;
+    private final boolean playerOnly;
 
     private CommandSpec(Builder b) {
         this.name = b.name;
@@ -50,6 +51,7 @@ public final class CommandSpec {
         this.childList = Collections.unmodifiableList(list);
         this.hidden = b.hidden;
         this.async = b.async;
+        this.playerOnly = b.playerOnly;
     }
 
     public static @NotNull Builder builder(@NotNull String name) {
@@ -72,6 +74,9 @@ public final class CommandSpec {
     public boolean hidden() { return hidden; }
     /** @return {@code true}, если обработчик нужно выполнять асинхронно. */
     public boolean async() { return async; }
+
+    /** @return {@code true}, если команду может выполнять только игрок. */
+    public boolean playerOnly() { return playerOnly; }
 
     public @Nullable CommandSpec child(@NotNull String token) {
         if (token == null) return null;
@@ -115,6 +120,7 @@ public final class CommandSpec {
         private final List<CommandSpec> children = new ArrayList<CommandSpec>();
         private boolean hidden;
         private boolean async;
+        private boolean playerOnly;
 
         private Builder(String name) {
             if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("name must not be empty");
@@ -168,6 +174,18 @@ public final class CommandSpec {
         /** Помечает команду как асинхронную. */
         public @NotNull Builder async(boolean async) {
             this.async = async;
+            return this;
+        }
+
+        /** Команду может выполнять только игрок. */
+        public @NotNull Builder playerOnly() {
+            this.playerOnly = true;
+            return this;
+        }
+
+        /** Устанавливает требование "только игрок". */
+        public @NotNull Builder playerOnly(boolean playerOnly) {
+            this.playerOnly = playerOnly;
             return this;
         }
 

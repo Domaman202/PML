@@ -38,10 +38,22 @@ import java.util.concurrent.ConcurrentHashMap;
  * Fabric реализация {@link MenuService} на базе серверного {@link ChestMenu}.
  */
 final class FabricMenuService implements MenuService {
-    private final Map<UUID, Menu> sessions = new ConcurrentHashMap<UUID, Menu>();
+    private static final class Session {
+        final Menu menu;
+        final SimpleContainer container;
+        Session(Menu menu, SimpleContainer container) { this.menu = menu; this.container = container; }
+    }
+    private final Map<UUID, Session> sessions = new ConcurrentHashMap<UUID, Session>();
+    private final Map<UUID, String> lastClicks = new ConcurrentHashMap<UUID, String>();
+    private final Map<UUID, Long> lastClickNs = new ConcurrentHashMap<UUID, Long>();
 
     @Override
     public boolean open(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        return openMenu(player, menu).isPresent();
+    }
+
+    @Override
+    public @NotNull Optional<ru.pml.api.gui.v1.MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final ServerPlayer p = playerHandle(player);
         final Menu m = menu;
         try {
@@ -50,12 +62,29 @@ final class FabricMenuService implements MenuService {
                 if (item.slot() < 0 || item.slot() >= m.size()) continue;
                 container.setItem(item.slot(), toStack(item));
             }
-            sessions.put(p.getUUID(), m);
+            sessions.put(p.getUUID(), new Session(m, container));
             MenuType<ChestMenu> type = menuType(m.rows());
             p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
-            return true;
+            return Optional.<ru.pml.api.gui.v1.MenuHandle>of(new ru.pml.api.gui.v1.MenuHandle() {
+                @Override public @NotNull PlayerAudience player() { return player; }
+                @Override public void update() {
+                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                }
+                @Override public void setItem(int slot, @NotNull MenuItem item) {
+                    if (slot < 0 || slot >= container.getContainerSize()) return;
+                    container.setItem(slot, toStack(item));
+                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                }
+                @Override public void clearItem(int slot) {
+                    if (slot < 0 || slot >= container.getContainerSize()) return;
+                    container.setItem(slot, ItemStack.EMPTY);
+                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                }
+                @Override public void close() { FabricMenuService.this.close(player); }
+                @Override public boolean isOpen() { return sessions.get(p.getUUID()) != null; }
+            });
         } catch (Throwable t) {
-            return false;
+            return Optional.empty();
         }
     }
 
@@ -63,6 +92,8 @@ final class FabricMenuService implements MenuService {
     public void close(@NotNull PlayerAudience player) {
         final ServerPlayer p = playerHandle(player);
         sessions.remove(p.getUUID());
+        lastClicks.remove(p.getUUID());
+        lastClickNs.remove(p.getUUID());
         try { p.closeContainer(); } catch (Throwable ignored) {}
     }
 
@@ -168,27 +199,55 @@ final class FabricMenuService implements MenuService {
 
         @Override
         public void clicked(int slot, int button, ContainerInput input, Player player) {
-            if (slot >= 0 && slot < menu.size()) {
+            MenuClick.ClickType ct = mapClick(input, button);
+            ru.pml.api.gui.v1.MenuRules rules = menu.rules();
+            boolean isTop = slot >= 0 && slot < menu.size();
+            boolean shift = ct == MenuClick.ClickType.SHIFT_LEFT || ct == MenuClick.ClickType.SHIFT_RIGHT;
+
+            if (isTop) {
+                // Дедупликация дублей/тройных кликов (один физический клик может прийти несколькими событиями).
+                String key = String.valueOf(slot);
+                long now = System.nanoTime();
+                String prev = lastClicks.get(viewer.getUUID());
+                Long prevAt = lastClickNs.get(viewer.getUUID());
+                if (key.equals(prev) && prevAt != null && (now - prevAt.longValue()) < 100_000_000L) {
+                    this.broadcastChanges();
+                    return;
+                }
+                lastClicks.put(viewer.getUUID(), key);
+                lastClickNs.put(viewer.getUUID(), Long.valueOf(now));
                 MenuItem item = menu.items().get(Integer.valueOf(slot));
-                if (item != null && item.onClick() != null) {
-                    MenuClick.ClickType ct = mapClick(input, button);
-                    PlayerAudience audience = wrapPlayer(viewer);
-                    try {
-                        item.onClick().accept(new MenuClick() {
-                            @Override public @NotNull PlayerAudience player() { return audience; }
-                            @Override public int slot() { return slot; }
-                            @Override public @NotNull ClickType type() { return ct; }
-                            @Override public void close() { FabricMenuService.this.close(audience); }
-                        });
-                    } catch (Throwable ignored) {}
+                PlayerAudience audience = wrapPlayer(viewer);
+                MenuClick click = new MenuClick() {
+                    @Override public @NotNull PlayerAudience player() { return audience; }
+                    @Override public int slot() { return slot; }
+                    @Override public @NotNull ClickType type() { return ct; }
+                    @Override public void close() { FabricMenuService.this.close(audience); }
+                };
+                try {
+                    if (menu.globalClick() != null) menu.globalClick().accept(click);
+                    if (item != null && item.onClick() != null) item.onClick().accept(click);
+                } catch (Throwable ignored) {}
+                // По умолчанию запрещаем перемещение предметов в GUI.
+                if (!rules.allowItemMove() || (shift && !rules.allowShiftClick())) {
+                    this.broadcastChanges();
+                    return;
+                }
+                if (rules.allowItemMove()) {
+                    super.clicked(slot, button, input, player);
                 }
                 this.broadcastChanges();
-                return; // cancel GUI slot interaction
+                return;
             }
-            // Prevent shift-click moving player items into GUI container.
-            if (input == ContainerInput.QUICK_MOVE) {
+
+            // Клик по инвентарю игрока при открытом меню.
+            if (shift && (!rules.allowShiftClick() || !rules.allowItemMove())) {
                 this.broadcastChanges();
                 return;
+            }
+            if (!rules.allowPlayerInventoryClicks() && !rules.allowItemMove()) {
+                // обычные клики по инвентарю игрока можно разрешать? по умолчанию безопасно разрешаем,
+                // но перенос в GUI через shift уже заблокирован выше.
             }
             super.clicked(slot, button, input, player);
         }

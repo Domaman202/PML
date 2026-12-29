@@ -2,6 +2,8 @@ package ru.pml.api.command.v2;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.command.v1.CommandContext;
+import ru.pml.api.command.v1.RichSuggestionProvider;
+import ru.pml.api.command.v1.SuggestionContext;
 import ru.pml.api.command.v1.SuggestionProvider;
 
 import java.util.ArrayList;
@@ -39,11 +41,24 @@ public final class Suggestions {
         };
     }
 
+    /** Контекстные подсказки (есть prefix/argIndex/previousArgs). */
+    public static @NotNull SuggestionProvider contextual(@NotNull Function<SuggestionContext, Collection<String>> fn) {
+        return (RichSuggestionProvider) ctx -> {
+            Collection<String> r = fn.apply(ctx);
+            if (r == null) return Collections.emptyList();
+            return (r instanceof List) ? (List<String>) r : new ArrayList<String>(r);
+        };
+    }
+
     /** Фильтрует подсказки по уже введённому префиксу текущего аргумента. */
     public static @NotNull List<String> filterByPrefix(@NotNull CommandContext ctx, @NotNull Collection<String> values) {
         String prefix = "";
-        List<String> args = ctx.args();
-        if (!args.isEmpty()) prefix = args.get(args.size() - 1);
+        if (ctx instanceof SuggestionContext) {
+            prefix = ((SuggestionContext) ctx).prefix();
+        } else {
+            List<String> args = ctx.args();
+            if (!args.isEmpty()) prefix = args.get(args.size() - 1);
+        }
         String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
         List<String> out = new ArrayList<String>();
         for (String v : values) {

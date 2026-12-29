@@ -14,8 +14,10 @@ public final class Args {
     public static @NotNull CommandArg<String> word(@NotNull String name) { return CommandArg.word(name); }
     public static @NotNull CommandArg<String> string(@NotNull String name) { return CommandArg.string(name); }
     public static @NotNull CommandArg<Integer> integer(@NotNull String name) { return CommandArg.integer(name); }
+    public static @NotNull CommandArg<Long> longArg(@NotNull String name) { return CommandArg.longArg(name); }
     public static @NotNull CommandArg<Double> decimal(@NotNull String name) { return CommandArg.decimal(name); }
     public static @NotNull CommandArg<Boolean> bool(@NotNull String name) { return CommandArg.bool(name); }
+    public static @NotNull CommandArg<java.util.UUID> uuid(@NotNull String name) { return CommandArg.uuid(name); }
     public static @NotNull CommandArg<String> player(@NotNull String name) { return CommandArg.player(name); }
     public static @NotNull CommandArg<String> world(@NotNull String name) { return CommandArg.world(name); }
     public static @NotNull CommandArg<String> resourceId(@NotNull String name) { return CommandArg.resourceId(name); }

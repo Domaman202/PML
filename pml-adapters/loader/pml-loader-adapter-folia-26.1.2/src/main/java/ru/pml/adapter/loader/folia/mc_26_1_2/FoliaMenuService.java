@@ -38,6 +38,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FoliaMenuService implements MenuService, Listener {
     private final Plugin plugin;
     private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<UUID, MenuSession>();
+    private final Map<UUID, String> lastClicks = new ConcurrentHashMap<UUID, String>();
+    private final Map<UUID, Long> lastClickNs = new ConcurrentHashMap<UUID, Long>();
 
     FoliaMenuService(@NotNull Plugin plugin) {
         this.plugin = plugin;
@@ -46,6 +48,11 @@ final class FoliaMenuService implements MenuService, Listener {
 
     @Override
     public boolean open(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        return openMenu(player, menu).isPresent();
+    }
+
+    @Override
+    public @NotNull Optional<ru.pml.api.gui.v1.MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final Player p = playerHandle(player);
         final Menu m = menu;
         FoliaCompat.runOnPlayer(plugin, p, () -> {
@@ -57,12 +64,40 @@ final class FoliaMenuService implements MenuService, Listener {
             sessions.put(p.getUniqueId(), new MenuSession(m, inv));
             p.openInventory(inv);
         });
-        return true;
+        return Optional.<ru.pml.api.gui.v1.MenuHandle>of(new ru.pml.api.gui.v1.MenuHandle() {
+            @Override public @NotNull PlayerAudience player() { return player; }
+            @Override public void update() {
+                FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} });
+            }
+            @Override public void setItem(int slot, @NotNull MenuItem item) {
+                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                    MenuSession s = sessions.get(p.getUniqueId());
+                    if (s == null) return;
+                    if (slot < 0 || slot >= s.inventory.getSize()) return;
+                    s.inventory.setItem(slot, toStack(item));
+                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                });
+            }
+            @Override public void clearItem(int slot) {
+                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                    MenuSession s = sessions.get(p.getUniqueId());
+                    if (s == null) return;
+                    if (slot < 0 || slot >= s.inventory.getSize()) return;
+                    s.inventory.setItem(slot, null);
+                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                });
+            }
+            @Override public void close() { FoliaMenuService.this.close(player); }
+            @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
+        });
     }
 
     @Override
     public void close(@NotNull PlayerAudience player) {
         final Player p = playerHandle(player);
+        sessions.remove(p.getUniqueId());
+        lastClicks.remove(p.getUniqueId());
+        lastClickNs.remove(p.getUniqueId());
         FoliaCompat.runOnPlayer(plugin, p, p::closeInventory);
     }
 
@@ -73,24 +108,55 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuSession session = sessions.get(p.getUniqueId());
         if (session == null) return;
         if (event.getView().getTopInventory() != session.inventory) return;
-        event.setCancelled(true);
 
-        int slot = event.getRawSlot();
-        if (slot < 0 || slot >= session.inventory.getSize()) return;
-        MenuItem item = session.menu.items().get(Integer.valueOf(slot));
-        if (item == null || item.onClick() == null) return;
-
+        int raw = event.getRawSlot();
+        int topSize = session.inventory.getSize();
         MenuClick.ClickType type = mapClick(event);
+        boolean isTop = raw >= 0 && raw < topSize;
+        ru.pml.api.gui.v1.MenuRules rules = session.menu.rules();
+
+        // Правила переноса/shift-click.
+        if (isTop) {
+            if (!rules.allowItemMove()) event.setCancelled(true);
+            if (isShift(type) && !rules.allowShiftClick()) event.setCancelled(true);
+        } else {
+            // Клик по инвентарю игрока при открытом меню.
+            if (!rules.allowPlayerInventoryClicks()) {
+                // Разрешаем только если это не перемещение в GUI; shift-click может переместить в GUI.
+                if (isShift(type)) event.setCancelled(true);
+            }
+            if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) {
+                event.setCancelled(true);
+            }
+        }
+        // По умолчанию меню не даёт забирать предметы из GUI.
+        if (isTop && !rules.allowItemMove()) event.setCancelled(true);
+
+        if (!isTop) return;
+        // Дедупликация дублей/тройных кликов (в т.ч. double-click события).
+        String key = String.valueOf(raw);
+        long now = System.nanoTime();
+        String prev = lastClicks.get(p.getUniqueId());
+        Long prevAt = lastClickNs.get(p.getUniqueId());
+        if (key.equals(prev) && prevAt != null && (now - prevAt.longValue()) < 100_000_000L) {
+            return;
+        }
+        lastClicks.put(p.getUniqueId(), key);
+        lastClickNs.put(p.getUniqueId(), Long.valueOf(now));
+
+        MenuItem item = session.menu.items().get(Integer.valueOf(raw));
         PlayerAudience audience = wrapPlayer(p);
+        MenuClick click = new MenuClick() {
+            @Override public @NotNull PlayerAudience player() { return audience; }
+            @Override public int slot() { return raw; }
+            @Override public @NotNull ClickType type() { return type; }
+            @Override public void close() { FoliaMenuService.this.close(audience); }
+        };
         try {
-            item.onClick().accept(new MenuClick() {
-                @Override public @NotNull PlayerAudience player() { return audience; }
-                @Override public int slot() { return slot; }
-                @Override public @NotNull ClickType type() { return type; }
-                @Override public void close() { FoliaMenuService.this.close(audience); }
-            });
+            if (session.menu.globalClick() != null) session.menu.globalClick().accept(click);
+            if (item != null && item.onClick() != null) item.onClick().accept(click);
         } catch (Throwable t) {
-            p.sendMessage("§c[PML] Menu action failed: " + t.getMessage());
+            p.sendMessage("§c[PML] Ошибка действия меню: " + t.getMessage());
         }
     }
 
@@ -101,10 +167,13 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuSession session = sessions.get(p.getUniqueId());
         if (session == null) return;
         if (event.getView().getTopInventory() != session.inventory) return;
+        ru.pml.api.gui.v1.MenuRules rules = session.menu.rules();
         for (int slot : event.getRawSlots()) {
             if (slot >= 0 && slot < session.inventory.getSize()) {
-                event.setCancelled(true);
-                return;
+                if (!rules.allowDrag() || !rules.allowItemMove()) {
+                    event.setCancelled(true);
+                    return;
+                }
             }
         }
     }
@@ -116,6 +185,8 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuSession session = sessions.get(p.getUniqueId());
         if (session != null && event.getInventory() == session.inventory) {
             sessions.remove(p.getUniqueId());
+            lastClicks.remove(p.getUniqueId());
+            lastClickNs.remove(p.getUniqueId());
         }
     }
 
@@ -145,6 +216,10 @@ final class FoliaMenuService implements MenuService, Listener {
             stack.setItemMeta(meta);
         }
         return stack;
+    }
+
+    private static boolean isShift(MenuClick.ClickType t) {
+        return t == MenuClick.ClickType.SHIFT_LEFT || t == MenuClick.ClickType.SHIFT_RIGHT;
     }
 
     private static MenuClick.ClickType mapClick(InventoryClickEvent e) {

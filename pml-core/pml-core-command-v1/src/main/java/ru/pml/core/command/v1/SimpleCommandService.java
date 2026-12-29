@@ -106,6 +106,10 @@ public final class SimpleCommandService implements CommandService {
             }
             if (root == null) return false;
         }
+        if (root.playerOnly() && !sender.isPlayer()) {
+            sender.sendMessage("§cЭту команду может использовать только игрок.");
+            return true;
+        }
         if (!hasPermission(sender, root.permission())) {
             sender.sendMessage("§cНет прав: " + root.permission());
             return true;
@@ -157,6 +161,10 @@ public final class SimpleCommandService implements CommandService {
             return true;
         }
 
+        if (target.playerOnly() && !sender.isPlayer()) {
+            sender.sendMessage("§cЭту команду может использовать только игрок.");
+            return true;
+        }
         if (!hasPermission(sender, target.permission())) {
             sender.sendMessage("§cНет прав: " + target.permission());
             return true;
@@ -233,7 +241,7 @@ public final class SimpleCommandService implements CommandService {
             int argIndex = resolveArgIndex(target.args(), remaining.size());
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
-                CommandContext ctx = new SimpleCommandContext(sender, label, match.path, appendToken(remaining, prefix), Collections.<String, Object>emptyMap(), Collections.<Integer, Object>emptyMap());
+                ru.pml.api.command.v1.SuggestionContext ctx = new SimpleSuggestionContext(sender, label, match.path, appendToken(remaining, prefix), remaining, prefix, argIndex, arg);
                 List<String> sug = arg.suggest(ctx);
                 if ((sug == null || sug.isEmpty()) && arg.suggestions() == null) {
                     sug = defaultSuggestions(arg);
@@ -527,6 +535,35 @@ public final class SimpleCommandService implements CommandService {
             this.path = path;
             this.remaining = remaining;
         }
+    }
+
+    private static final class SimpleSuggestionContext implements ru.pml.api.command.v1.SuggestionContext {
+        private final SimpleCommandContext delegate;
+        private final List<String> previousArgs;
+        private final String prefix;
+        private final int argIndex;
+        private final CommandArg<?> arg;
+
+        SimpleSuggestionContext(CommandSender sender, String label, List<String> path, List<String> args,
+                                List<String> previousArgs, String prefix, int argIndex, CommandArg<?> arg) {
+            this.delegate = new SimpleCommandContext(sender, label, path, args, Collections.<String, Object>emptyMap(), Collections.<Integer, Object>emptyMap());
+            this.previousArgs = previousArgs == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<String>(previousArgs));
+            this.prefix = prefix == null ? "" : prefix;
+            this.argIndex = argIndex;
+            this.arg = arg;
+        }
+
+        @Override public int argIndex() { return argIndex; }
+        @Override public @NotNull String prefix() { return prefix; }
+        @Override public @NotNull List<String> previousArgs() { return previousArgs; }
+        @Override public @NotNull CommandArg<?> arg() { return arg; }
+
+        @Override public @NotNull ru.pml.api.command.v1.CommandSender sender() { return delegate.sender(); }
+        @Override public @NotNull String label() { return delegate.label(); }
+        @Override public @NotNull List<String> path() { return delegate.path(); }
+        @Override public @NotNull List<String> args() { return delegate.args(); }
+        @Override public @NotNull String rawArgs() { return delegate.rawArgs(); }
+        @Override public @NotNull java.util.Map<String, Object> parsed() { return delegate.parsed(); }
     }
 
     private static final class ParseArgsResult {

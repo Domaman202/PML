@@ -1,6 +1,7 @@
 package ru.pml.api.gui.v1;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
 import ru.pml.api.text.v1.Text;
 
@@ -8,6 +9,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Неизменяемое описание меню.
@@ -17,11 +19,15 @@ public final class Menu {
     private final Text title;
     private final int rows;
     private final Map<Integer, MenuItem> items;
+    private final MenuRules rules;
+    private final Consumer<MenuClick> globalClick;
 
     private Menu(Builder b) {
         this.title = b.title == null ? Text.empty() : b.title;
         this.rows = b.rows;
         this.items = Collections.unmodifiableMap(new LinkedHashMap<Integer, MenuItem>(b.items));
+        this.rules = b.rules == null ? MenuRules.denyAll() : b.rules;
+        this.globalClick = b.globalClick;
     }
 
     public static @NotNull Builder builder() { return new Builder(); }
@@ -30,11 +36,16 @@ public final class Menu {
     public int rows() { return rows; }
     public int size() { return rows * 9; }
     public @NotNull Map<Integer, MenuItem> items() { return items; }
+    public @NotNull MenuRules rules() { return rules; }
+    /** Глобальный обработчик кликов (вызывается для кликов по меню). */
+    public @Nullable Consumer<MenuClick> globalClick() { return globalClick; }
 
     public static final class Builder {
         private Text title = Text.empty();
         private int rows = 3;
         private final Map<Integer, MenuItem> items = new LinkedHashMap<Integer, MenuItem>();
+        private MenuRules rules = MenuRules.denyAll();
+        private Consumer<MenuClick> globalClick;
 
         public @NotNull Builder title(@NotNull Text title) {
             this.title = Objects.requireNonNull(title, "title");
@@ -50,6 +61,18 @@ public final class Menu {
         public @NotNull Builder item(@NotNull MenuItem item) {
             Objects.requireNonNull(item, "item");
             this.items.put(Integer.valueOf(item.slot()), item);
+            return this;
+        }
+
+        /** Правила переносов/shift-click/drag. */
+        public @NotNull Builder rules(@NotNull MenuRules rules) {
+            this.rules = Objects.requireNonNull(rules, "rules");
+            return this;
+        }
+
+        /** Глобальный обработчик кликов по слотам меню. */
+        public @NotNull Builder onClick(@Nullable Consumer<MenuClick> globalClick) {
+            this.globalClick = globalClick;
             return this;
         }
 

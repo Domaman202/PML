@@ -48,6 +48,10 @@ public interface ConfigFactory {
         if (spec == null) {
             return config;
         }
+        if (spec instanceof ConfigSchema) {
+            ((ConfigSchema) spec).apply(config);
+            return config;
+        }
         Map<String, ConfigEntry> entries = spec.entries();
         if (entries == null || entries.isEmpty()) {
             return config;
@@ -61,6 +65,11 @@ public interface ConfigFactory {
             }
         }
         return config;
+    }
+
+    /** Создать конфиг по схеме (дефолты + миграции + валидация). */
+    default @NotNull Config config(@NotNull String name, @Nullable ConfigSchema schema) {
+        return config(name, (ConfigSpec) schema);
     }
 
     /**
@@ -241,5 +250,77 @@ public interface ConfigFactory {
         default boolean isWatching() {
             return false;
         }
+
+        // ---- Typed lists / objects (Config API v2) ----
+
+        default @NotNull List<Integer> getIntList(@NotNull String key, @Nullable List<Integer> fallback) {
+            List<String> raw = getStringList(key, null);
+            if (raw.isEmpty() && getString(key, null) == null) {
+                return fallback == null ? Collections.<Integer>emptyList() : Collections.unmodifiableList(new ArrayList<Integer>(fallback));
+            }
+            List<Integer> out = new ArrayList<Integer>();
+            for (String v : raw) { try { out.add(Integer.parseInt(v.trim())); } catch (Exception ignored) {} }
+            return Collections.unmodifiableList(out);
+        }
+
+        default @NotNull List<Long> getLongList(@NotNull String key, @Nullable List<Long> fallback) {
+            List<String> raw = getStringList(key, null);
+            if (raw.isEmpty() && getString(key, null) == null) {
+                return fallback == null ? Collections.<Long>emptyList() : Collections.unmodifiableList(new ArrayList<Long>(fallback));
+            }
+            List<Long> out = new ArrayList<Long>();
+            for (String v : raw) { try { out.add(Long.parseLong(v.trim())); } catch (Exception ignored) {} }
+            return Collections.unmodifiableList(out);
+        }
+
+        default @NotNull List<Boolean> getBoolList(@NotNull String key, @Nullable List<Boolean> fallback) {
+            List<String> raw = getStringList(key, null);
+            if (raw.isEmpty() && getString(key, null) == null) {
+                return fallback == null ? Collections.<Boolean>emptyList() : Collections.unmodifiableList(new ArrayList<Boolean>(fallback));
+            }
+            List<Boolean> out = new ArrayList<Boolean>();
+            for (String v : raw) {
+                String t = v == null ? "" : v.trim().toLowerCase();
+                if ("true".equals(t) || "1".equals(t) || "yes".equals(t) || "on".equals(t)) out.add(Boolean.TRUE);
+                else if ("false".equals(t) || "0".equals(t) || "no".equals(t) || "off".equals(t)) out.add(Boolean.FALSE);
+            }
+            return Collections.unmodifiableList(out);
+        }
+
+        /**
+         * Возвращает "секцию/объект" как map ключ->значение по префиксу (dotted keys).
+         * Пример: prefix "db" вернёт "host" для ключа "db.host".
+         */
+        default @NotNull Map<String, String> section(@NotNull String prefix) {
+            String p = prefix == null ? "" : prefix.trim();
+            if (p.isEmpty()) return values();
+            String dot = p.endsWith(".") ? p : (p + ".");
+            Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+            for (Map.Entry<String, String> e : values().entrySet()) {
+                String k = e.getKey();
+                if (k != null && k.startsWith(dot)) out.put(k.substring(dot.length()), e.getValue());
+            }
+            return Collections.unmodifiableMap(out);
+        }
+
+        /** Записывает "секцию/объект" (dotted keys). */
+        default void setSection(@NotNull String prefix, @Nullable Map<String, ?> values) {
+            String p = prefix == null ? "" : prefix.trim();
+            String dot = p.isEmpty() ? "" : (p.endsWith(".") ? p : (p + "."));
+            if (values == null) return;
+            for (Map.Entry<String, ?> e : values.entrySet()) {
+                if (e.getKey() == null) continue;
+                set(dot + e.getKey(), e.getValue());
+            }
+        }
+
+        /** Снимок значений для diff. */
+        default @NotNull Map<String, String> snapshot() { return values(); }
+
+        /** Хук до reload (получает событие; after может быть пустым). */
+        default @NotNull AutoCloseable onBeforeReload(@NotNull java.util.function.Consumer<ConfigReloadEvent> listener) { return () -> { }; }
+
+        /** Хук после reload (с diff before/after). */
+        default @NotNull AutoCloseable onAfterReload(@NotNull java.util.function.Consumer<ConfigReloadEvent> listener) { return () -> { }; }
     }
 }

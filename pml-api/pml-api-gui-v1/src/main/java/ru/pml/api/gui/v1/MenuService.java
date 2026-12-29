@@ -29,6 +29,16 @@ public interface MenuService {
     @AnyThread
     boolean open(@NotNull PlayerAudience player, @NotNull Menu menu);
 
+    /**
+     * Открывает меню и возвращает хэндл для обновления.
+     * По умолчанию делегирует в {@link #open(PlayerAudience, Menu)}.
+     */
+    @AnyThread
+    default @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        boolean ok = open(player, menu);
+        return ok ? Optional.of(new SimpleMenuHandle(player, menu, this)) : Optional.<MenuHandle>empty();
+    }
+
     /** Закрывает текущее меню (если поддерживается платформой). */
     @AnyThread
     default void close(@NotNull PlayerAudience player) {

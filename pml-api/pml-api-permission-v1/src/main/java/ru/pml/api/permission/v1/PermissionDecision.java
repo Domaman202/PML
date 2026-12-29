@@ -46,6 +46,11 @@ public final class PermissionDecision {
         return source;
     }
 
+    /** @return причина/пояснение решения (alias для {@link #source()}). */
+    public @NotNull String reason() {
+        return source;
+    }
+
     /** @return значение по умолчанию, использованное при резолве */
     public @NotNull PermissionDefault defaultValue() {
         return defaultValue;

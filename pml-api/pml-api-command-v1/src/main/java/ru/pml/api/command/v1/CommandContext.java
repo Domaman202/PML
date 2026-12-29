@@ -290,6 +290,40 @@ public interface CommandContext {
         return parsed == null ? fallback : parsed;
     }
 
+    /** @return дробное значение именованного аргумента */
+    default double getDouble(@NotNull String name) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).doubleValue();
+        if (v == null) throw new IllegalArgumentException("Аргумент '" + name + "' отсутствует");
+        try { return Double.parseDouble(String.valueOf(v).trim()); }
+        catch (NumberFormatException e) { throw new IllegalArgumentException("Аргумент '" + name + "' должен быть числом (double): '" + v + "'"); }
+    }
+
+    /** @return дробное значение именованного аргумента или значение по умолчанию */
+    default double getDouble(@NotNull String name, double fallback) {
+        Object v = get(name);
+        if (v instanceof Number) return ((Number) v).doubleValue();
+        if (v == null) return fallback;
+        try { return Double.parseDouble(String.valueOf(v).trim()); }
+        catch (NumberFormatException e) { return fallback; }
+    }
+
+    /** @return UUID именованного аргумента или {@code null} */
+    default @Nullable UUID getUuid(@NotNull String name) {
+        Object v = get(name);
+        if (v instanceof UUID) return (UUID) v;
+        if (v == null) return null;
+        try { return UUID.fromString(String.valueOf(v).trim()); } catch (Exception e) { return null; }
+    }
+
+    /** @return UUID именованного аргумента или ошибка */
+    default @NotNull UUID requireUuid(@NotNull String name) {
+        UUID v = getUuid(name);
+        if (v == null) throw new IllegalArgumentException("Аргумент '" + name + "' должен быть UUID");
+        return v;
+    }
+
+
     /** Отправляет сообщение отправителю. */
     default void reply(@NotNull String message) {
         sender().sendMessage(message);

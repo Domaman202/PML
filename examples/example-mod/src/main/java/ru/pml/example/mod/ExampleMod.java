@@ -40,6 +40,7 @@ import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
 import ru.pml.api.text.v1.TextColor;
 import ru.pml.api.gui.v1.Menu;
+import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.world.v1.WorldService;
@@ -189,61 +190,27 @@ public final class ExampleMod implements UniversalMod {
             CommandSpec gui = CommandSpec.builder("gui")
                     .description("Открыть пример PML GUI")
                     .permission("pml.example.hello")
-                    .executes(c -> {
-                        ctx.optionalService(WorldService.class).ifPresent(ws -> {
-                            c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
-                                    .append(Text.literal("миры=" + ws.worlds()).color(TextColor.GRAY)));
-                            ws.defaultWorld().ifPresent(dw -> ws.spawn(dw).ifPresent(spawn ->
-                                    c.reply(Text.literal("[ExampleMod] ").color(TextColor.AQUA)
-                                            .append(Text.literal("спавн=" + spawn).color(TextColor.GRAY)))));
-                        });
+                    .playerOnly()
+                    .executes(cmdCtx -> {
                         ctx.optionalService(ServerService.class).ifPresent(server -> {
-                            server.player(c.sender().name()).ifPresent(p -> {
+                            server.player(cmdCtx.sender().name()).ifPresent(p -> {
                                 if (!(p instanceof PlayerAudience)) return;
                                 PlayerAudience pa = (PlayerAudience) p;
                                 ctx.optionalService(MenuService.class).ifPresent(menus -> {
-                                    Menu menu = Menu.builder()
-                                            .title(Text.literal("PML Example").color(TextColor.AQUA).bold())
-                                            .rows(3)
-                                            .item(MenuItem.builder(11)
-                                                    .item("minecraft:diamond")
-                                                    .name(Text.literal("Привет").color(TextColor.GREEN))
-                                                    .addLore(Text.literal("Нажми меня").color(TextColor.GRAY))
-                                                    .onClick(click -> {
-                                                        click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
-                                                                .append(Text.literal("GUI").color(TextColor.AQUA).bold())
-                                                                .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                                                .append(Text.literal("Привет из меню, ").color(TextColor.GRAY))
-                                                                .append(Text.literal(click.player().name()).color(TextColor.GREEN))
-                                                                .append(Text.literal("!").color(TextColor.GRAY)));
-                                                        click.close();
-                                                    })
-                                                    .build())
-                                            .item(MenuItem.builder(15)
-                                                    .item("minecraft:compass")
-                                                    .name(Text.literal("Моя позиция").color(TextColor.YELLOW))
-                                                    .addLore(Text.literal("Показывает твою позицию").color(TextColor.GRAY))
-                                                    .onClick(click -> {
-                                                        click.player().position().ifPresent(pos -> click.player().sendMessage(
-                                                                Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
-                                                                        .append(Text.literal("Позиция").color(TextColor.AQUA).bold())
-                                                                        .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                                                        .append(Text.literal(prettyWorld(pos.world())).color(TextColor.GOLD))
-                                                                        .append(Text.literal(" x=").color(TextColor.GRAY))
-                                                                        .append(Text.literal(String.format("%.1f", pos.x())).color(TextColor.WHITE))
-                                                                        .append(Text.literal(" y=").color(TextColor.GRAY))
-                                                                        .append(Text.literal(String.format("%.1f", pos.y())).color(TextColor.WHITE))
-                                                                        .append(Text.literal(" z=").color(TextColor.GRAY))
-                                                                        .append(Text.literal(String.format("%.1f", pos.z())).color(TextColor.WHITE))));
-                                                        if (!click.player().position().isPresent()) {
-                                                            click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.RED)
-                                                                    .append(Text.literal("Позиция недоступна").color(TextColor.GRAY)));
-                                                        }
-                                                    })
-                                                    .build())
-                                            .build();
-                                    boolean ok = menus.open(pa, menu);
-                                    if (!ok) c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Не удалось открыть GUI").color(TextColor.WHITE)));
+                                    final java.util.concurrent.atomic.AtomicInteger clicks = new java.util.concurrent.atomic.AtomicInteger();
+                                    final java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle> handleRef = new java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle>();
+                                    final java.util.concurrent.atomic.AtomicReference<java.util.function.IntConsumer> openPage = new java.util.concurrent.atomic.AtomicReference<java.util.function.IntConsumer>();
+                                    openPage.set(page -> {
+                                        Menu menu = buildGuiPage(page, pa, clicks, handleRef, openPage.get());
+                                        if (handleRef.get() == null) {
+                                            menus.openMenu(pa, menu).ifPresent(handleRef::set);
+                                        } else {
+                                            // Обновление через handle: переоткрываем актуальную страницу
+                                            handleRef.get().close();
+                                            menus.openMenu(pa, menu).ifPresent(handleRef::set);
+                                        }
+                                    });
+                                    openPage.get().accept(0);
                                 });
                             });
                         });
@@ -306,6 +273,7 @@ public final class ExampleMod implements UniversalMod {
             CommandSpec give = CommandSpec.builder("give")
                     .description("Выдать себе предмет (демо Inventory/Command API v2)")
                     .permission("pml.example.give")
+                    .playerOnly()
                     .arg(ITEM_ARG)
                     .arg(AMOUNT_ARG)
                     // (5) async command execution (demo): parse async, then apply on scheduler/main thread.
@@ -318,15 +286,31 @@ public final class ExampleMod implements UniversalMod {
                         final String item = c.get(ITEM_ARG, "minecraft:stone");
                         final int amount = c.get(AMOUNT_ARG, 1);
                         Runnable apply = () -> {
+                            ItemStack stack = ItemStack.builder(item)
+                                    .amount(amount)
+                                    .name(Text.literal(item).color(TextColor.AQUA))
+                                    .addLore(Text.literal("Выдано через PML Inventory v2").color(TextColor.GRAY))
+                                    .component("pml.example.given_by", c.senderName())
+                                    .glint("minecraft:diamond".equalsIgnoreCase(item))
+                                    .build();
                             boolean ok = ctx.optionalService(InventoryService.class)
-                                    .map(inv -> inv.give(pa, ItemStack.of(item, amount)))
+                                    .map(inv -> inv.give(pa, stack))
                                     .orElse(false);
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                     .append(Text.literal(ok ? "Выдано " : "Не удалось выдать ").color(ok ? TextColor.GREEN : TextColor.RED))
                                     .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
                             PlayerScoreboards sb = scoreboards;
+                            if (sb == null) {
+                                sb = ctx.optionalService(DisplayService.class)
+                                        .map(d -> new PlayerScoreboards(d, Text.literal("PML").color(TextColor.GREEN).bold()))
+                                        .orElse(null);
+                                if (sb != null) scoreboards = sb;
+                            }
                             if (sb != null) {
-                                sb.state(pa).set("last_give", Text.literal("Последняя выдача: ").color(TextColor.GRAY)
+                                ru.pml.api.display.v2.ScoreboardState st = sb.state(pa);
+                                st.set("player", Text.literal("Игрок: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
+                                st.set("platform", Text.literal("Платформа: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));
+                                st.set("last_give", Text.literal("Последняя выдача: ").color(TextColor.GRAY)
                                         .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
                             }
                         };
@@ -357,15 +341,36 @@ public final class ExampleMod implements UniversalMod {
         scope.listen(ServerEvents.Started.class, event -> {
             Logger.of(event.context()).info("[ExampleMod] server started event received");
         });
-        // Config demo: defaults + hot-reload watch
+        // Config demo: schema + defaults + migration + validation + hot-reload watch + diff hooks
         ctx.optionalService(ConfigFactory.class).ifPresent(cf -> {
             try {
-                ConfigFactory.Config cfg = cf.config("example");
-                cfg.setIfAbsent("greeting", "Hello from PML");
-                cfg.setIfAbsent("op_password", "change-me");
+                ru.pml.api.config.v1.ConfigSchema schema = ru.pml.api.config.v1.ConfigSchema.builder()
+                        .version(2)
+                        .versionKey("config_version")
+                        .entry("greeting", "Привет от PML")
+                        .entry("op_password", "change-me")
+                        .entry("bossbar.enabled", true)
+                        // migration example: v1 -> v2 ensures bossbar.enabled exists
+                        .migration(1, 2, c -> c.setIfAbsent("bossbar.enabled", true))
+                        .validator(c -> {
+                            java.util.List<String> errors = new java.util.ArrayList<String>();
+                            String gp = c.getString("greeting", "");
+                            if (gp != null && gp.trim().length() > 64) errors.add("greeting: слишком длинная строка (макс 64)");
+                            return ru.pml.api.config.v1.ConfigValidation.of(errors);
+                        })
+                        .build();
+                ConfigFactory.Config cfg = cf.config("example", schema);
                 cfg.save();
+
                 helloGreeting = cfg.getString("greeting", helloGreeting);
                 opPassword = cfg.getString("op_password", opPassword);
+
+                // v2 hooks: before/after reload with diff
+                scope.track(cfg.onBeforeReload(ev ->
+                        log.info("[ExampleMod] config before reload: " + ev.name() + " keys=" + ev.beforeValues().size())));
+                scope.track(cfg.onAfterReload(ev ->
+                        log.info("[ExampleMod] config after reload: " + ev.name() + " changed=" + ev.diff().changed() + " added=" + ev.diff().added() + " removed=" + ev.diff().removed())));
+
                 try { cfg.watch(); } catch (Throwable ignored) {}
                 log.info("[ExampleMod] config watch active: " + cfg.name() + " watching=" + cfg.isWatching());
             } catch (Throwable t) {
@@ -373,7 +378,7 @@ public final class ExampleMod implements UniversalMod {
             }
         });
         scope.listen(ConfigEvents.Reload.class, event -> {
-            Logger.of(ctx).info("[ExampleMod] config reloaded: " + event.name() + " keys=" + event.values().size());
+            Logger.of(ctx).info("[ExampleMod] config reloaded: " + event.name() + " keys=" + event.values().size() + " diff=" + (event.hasDiff() ? ("+" + event.added().size() + " ~" + event.changed().size() + " -" + event.removed().size()) : "none"));
             if ("example".equals(event.name())) {
                 String v = event.values().get("greeting");
                 if (v != null && !v.trim().isEmpty()) helloGreeting = v.trim();
@@ -387,6 +392,7 @@ public final class ExampleMod implements UniversalMod {
                 ScheduledTask t = tabTasks.remove(id);
                 if (t != null) t.cancel();
                 tabs.remove(id);
+                if (scoreboards != null) scoreboards.remove(id);
             }
         });
         scope.listen(PlayerEvents.Join.class, event -> {
@@ -463,6 +469,135 @@ public final class ExampleMod implements UniversalMod {
         }
     }
 
+    private Menu buildGuiPage(int page,
+                              PlayerAudience pa,
+                              java.util.concurrent.atomic.AtomicInteger clicks,
+                              java.util.concurrent.atomic.AtomicReference<ru.pml.api.gui.v1.MenuHandle> handleRef,
+                              java.util.function.IntConsumer openPage) {
+        ru.pml.api.gui.v1.MenuRules rules = ru.pml.api.gui.v1.MenuRules.builder()
+                .allowPlayerInventoryClicks(false)
+                .allowShiftClick(false)
+                .allowItemMove(false)
+                .allowDrag(false)
+                .build();
+
+        if (page <= 0) {
+            Menu.Builder b = Menu.builder()
+                    .title(Text.literal("PML Пример").color(TextColor.AQUA).bold())
+                    .rows(3)
+                    .rules(rules)
+                    .onClick(click -> { /* глобальный обработчик слота (демо) */ });
+
+            b.item(MenuItem.builder(10)
+                    .item("minecraft:diamond")
+                    .name(Text.literal("Привет").color(TextColor.GREEN))
+                    .addLore(Text.literal("Нажми меня").color(TextColor.GRAY))
+                    .onClick(click -> {
+                        click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                .append(Text.literal("GUI").color(TextColor.AQUA).bold())
+                                .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                .append(Text.literal("Привет из меню, ").color(TextColor.GRAY))
+                                .append(Text.literal(click.player().name()).color(TextColor.GREEN))
+                                .append(Text.literal("!").color(TextColor.GRAY)));
+                    })
+                    .build());
+
+            b.item(MenuItem.builder(12)
+                    .item("minecraft:compass")
+                    .name(Text.literal("Моя позиция").color(TextColor.YELLOW))
+                    .addLore(Text.literal("Показывает твою позицию").color(TextColor.GRAY))
+                    .onClick(click -> {
+                        click.player().position().ifPresent(pos -> click.player().sendMessage(
+                                Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                        .append(Text.literal("Позиция").color(TextColor.AQUA).bold())
+                                        .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
+                                        .append(Text.literal(prettyWorld(pos.world())).color(TextColor.GOLD))
+                                        .append(Text.literal(" x=").color(TextColor.GRAY))
+                                        .append(Text.literal(String.format("%.1f", pos.x())).color(TextColor.WHITE))
+                                        .append(Text.literal(" y=").color(TextColor.GRAY))
+                                        .append(Text.literal(String.format("%.1f", pos.y())).color(TextColor.WHITE))
+                                        .append(Text.literal(" z=").color(TextColor.GRAY))
+                                        .append(Text.literal(String.format("%.1f", pos.z())).color(TextColor.WHITE))));
+                        if (!click.player().position().isPresent()) {
+                            click.player().sendMessage(Text.literal("[ExampleMod] ").color(TextColor.RED)
+                                    .append(Text.literal("Позиция недоступна").color(TextColor.GRAY)));
+                        }
+                    })
+                    .build());
+
+            final java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<MenuClick>> counterClick = new java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<MenuClick>>();
+            counterClick.set(click -> {
+                MenuClick.ClickType t = click.type();
+                if (t == MenuClick.ClickType.SHIFT_LEFT) clicks.addAndGet(10);
+                else if (t == MenuClick.ClickType.SHIFT_RIGHT) clicks.addAndGet(-10);
+                else if (t == MenuClick.ClickType.RIGHT) clicks.addAndGet(-1);
+                else clicks.addAndGet(1); // ЛКМ / прочее
+                int n = clicks.get();
+                ru.pml.api.gui.v1.MenuHandle h = handleRef.get();
+                if (h != null) {
+                    h.setItem(14, MenuItem.builder(14)
+                            .item("minecraft:emerald")
+                            .name(Text.literal("Счётчик").color(TextColor.GREEN))
+                            .addLore(Text.literal("Значение: " + n).color(TextColor.GRAY))
+                            .addLore(Text.literal("ЛКМ: +1 | Shift+ЛКМ: +10").color(TextColor.DARK_GRAY))
+                            .addLore(Text.literal("ПКМ: -1 | Shift+ПКМ: -10").color(TextColor.DARK_GRAY))
+                            .onClick(counterClick.get())
+                            .build());
+                }
+            });
+            b.item(MenuItem.builder(14)
+                    .item("minecraft:emerald")
+                    .name(Text.literal("Счётчик").color(TextColor.GREEN))
+                    .addLore(Text.literal("Значение: " + clicks.get()).color(TextColor.GRAY))
+                    .addLore(Text.literal("ЛКМ: +1 | Shift+ЛКМ: +10").color(TextColor.DARK_GRAY))
+                    .addLore(Text.literal("ПКМ: -1 | Shift+ПКМ: -10").color(TextColor.DARK_GRAY))
+                    .onClick(counterClick.get())
+                    .build());
+
+            b.item(MenuItem.builder(16)
+                    .item("minecraft:arrow")
+                    .name(Text.literal("След. страница").color(TextColor.AQUA))
+                    .addLore(Text.literal("Демо пагинации").color(TextColor.GRAY))
+                    .onClick(click -> openPage.accept(1))
+                    .build());
+
+            b.item(MenuItem.builder(22)
+                    .item("minecraft:barrier")
+                    .name(Text.literal("Закрыть").color(TextColor.RED))
+                    .onClick(MenuClick::close)
+                    .build());
+            return b.build();
+        }
+
+        return Menu.builder()
+                .title(Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold())
+                .rows(3)
+                .rules(rules)
+                .onClick(click -> { /* глобальный обработчик слота (демо) */ })
+                .item(MenuItem.builder(13)
+                        .item("minecraft:book")
+                        .name(Text.literal("Инфо").color(TextColor.YELLOW))
+                        .addLore(Text.literal("MenuRules запрещают перенос предметов").color(TextColor.GRAY))
+                        .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
+                        .build())
+                .item(MenuItem.builder(18)
+                        .item("minecraft:paper")
+                        .name(Text.literal("Пагинация API").color(TextColor.GREEN))
+                        .addLore(Text.literal("MenuPagination доступен для списков").color(TextColor.GRAY))
+                        .build())
+                .item(MenuItem.builder(10)
+                        .item("minecraft:arrow")
+                        .name(Text.literal("Пред. страница").color(TextColor.AQUA))
+                        .onClick(click -> openPage.accept(0))
+                        .build())
+                .item(MenuItem.builder(22)
+                        .item("minecraft:barrier")
+                        .name(Text.literal("Закрыть").color(TextColor.RED))
+                        .onClick(MenuClick::close)
+                        .build())
+                .build();
+    }
+
     private void showUiForPlayer(@NotNull PlatformContext ctx, @NotNull PlayerAudience pa, Object nativePlayer) {
         ctx.optionalService(DisplayService.class).ifPresent(display -> {
             try {
@@ -487,6 +622,8 @@ public final class ExampleMod implements UniversalMod {
                     if (runtimeScope != null) runtimeScope.track(task);
                 });
 
+                // На перезаходе старый sidebar handle может быть невалидным — пересоздаём состояние.
+                scoreboards.remove(pa.uniqueId());
                 ScoreboardState sb = scoreboards.state(pa);
                 sb.set("player", Text.literal("Игрок: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
                 sb.set("platform", Text.literal("Платформа: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));

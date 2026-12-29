@@ -34,6 +34,10 @@ public final class CommandArg {
         UUID("uuid"),
         /** Строка из фиксированного набора вариантов. */
         CHOICE("вариант"),
+        /** Онлайн-игрок. */
+        PLAYER("игрок"),
+        /** Мир/измерение. */
+        WORLD("мир"),
         /** Жадная строка: забирает все оставшиеся токены. */
         GREEDY_STRING("строка...");
 
@@ -159,6 +163,16 @@ public final class CommandArg {
         return new CommandArg(name, "", true, false, Type.UUID, null, null);
     }
 
+    /** Создаёт аргумент игрока (онлайн). */
+    public static @NotNull CommandArg player(@NotNull String name) {
+        return new CommandArg(name, "", true, false, Type.PLAYER, null, null);
+    }
+
+    /** Создаёт аргумент мира. */
+    public static @NotNull CommandArg world(@NotNull String name) {
+        return new CommandArg(name, "", true, false, Type.WORLD, null, null);
+    }
+
     /**
      * Создаёт обязательный аргумент с фиксированным набором допустимых значений.
      * Значение проверяется без учёта регистра; при успешном парсинге возвращается канонический вариант из списка.
@@ -279,6 +293,12 @@ public final class CommandArg {
                     return ParseResult.ok(v);
                 }
                 return ParseResult.error("ожидалось одно из: " + joinChoices(choices));
+            }
+            case PLAYER:
+            case WORLD: {
+                String v = value.trim();
+                if (v.isEmpty()) return ParseResult.error("ожидалось значение (" + type.displayName() + ")");
+                return ParseResult.ok(v);
             }
             case GREEDY_STRING:
             case STRING:

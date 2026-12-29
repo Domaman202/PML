@@ -117,7 +117,8 @@ public final class FabricPmlLoaderAdapter {
         PermissionService permissionService = new FabricPermissionService();
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
-        CommandService commandService = new PermissionRegisteringCommandService(new SimpleCommandService(), permissionService);
+        SimpleCommandService simpleCommandService = new SimpleCommandService();
+        CommandService commandService = new PermissionRegisteringCommandService(simpleCommandService, permissionService);
         ClientCommandService clientCommandService = side.isClient()
                 ? new PermissionRegisteringClientCommandService(new SimpleClientCommandService(), permissionService)
                 : null;
@@ -146,6 +147,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(ServerService.class, new FabricServerService(() -> this.mcServer))
                 .service(ru.pml.api.world.v1.WorldService.class, new FabricWorldService(() -> this.mcServer, schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FabricMenuService())
+                .service(ru.pml.api.inventory.v2.InventoryService.class, new FabricInventoryService())
                 .service(DisplayService.class, new FabricDisplayService())
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)

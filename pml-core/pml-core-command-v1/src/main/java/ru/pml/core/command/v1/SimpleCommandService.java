@@ -17,6 +17,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import ru.pml.loader.api.PlatformContext;
+import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.server.v1.ServerService;
+import ru.pml.api.world.v1.WorldService;
 
 /**
  * Portable command dispatcher with help and tab-completion.
@@ -26,6 +30,13 @@ public final class SimpleCommandService implements CommandService {
     private final Map<String, CommandSpec> byName = new LinkedHashMap<String, CommandSpec>();
     private final List<CommandSpec> roots = new ArrayList<CommandSpec>();
     private final Object lock = new Object();
+    private volatile PlatformContext platformContext;
+
+    public SimpleCommandService() { this(null); }
+    public SimpleCommandService(PlatformContext platformContext) { this.platformContext = platformContext; }
+
+    /** Устанавливает контекст платформы (для подсказок PLAYER/WORLD). */
+    public void setPlatformContext(PlatformContext platformContext) { this.platformContext = platformContext; }
 
     @Override
     public void register(@NotNull CommandSpec command) {
@@ -212,7 +223,19 @@ public final class SimpleCommandService implements CommandService {
             if (argIndex >= 0 && argIndex < target.args().size()) {
                 CommandArg arg = target.args().get(argIndex);
                 CommandContext ctx = new SimpleCommandContext(sender, label, match.path, appendToken(remaining, prefix), Collections.<String, Object>emptyMap(), Collections.<Integer, Object>emptyMap());
-                for (String s : arg.suggest(ctx)) addIfStarts(out, s, prefix);
+                List<String> sug = arg.suggest(ctx);
+                if ((sug == null || sug.isEmpty()) && arg.suggestions() == null) {
+                    sug = defaultSuggestions(arg);
+                }
+                if (sug == null || sug.isEmpty()) {
+                    // Show arg name hint when user hasn't started typing a value.
+                    if (prefix == null || prefix.isEmpty()) {
+                        sug = Collections.singletonList(arg.usageToken());
+                    } else {
+                        sug = Collections.emptyList();
+                    }
+                }
+                for (String s : sug) addIfStarts(out, s, prefix);
             } else if (argIndex == 0 && target.args().isEmpty() && !target.children().isEmpty()) {
                 // nothing
             }
@@ -238,6 +261,27 @@ public final class SimpleCommandService implements CommandService {
             }
         }
         return tokenIndex;
+    }
+
+    private @NotNull List<String> defaultSuggestions(@NotNull CommandArg arg) {
+        CommandArg.Type type = arg.type();
+        PlatformContext ctx = this.platformContext;
+        if (ctx == null) return Collections.emptyList();
+        try {
+            if (type == CommandArg.Type.PLAYER) {
+                ServerService ss = ctx.optionalService(ServerService.class).orElse(null);
+                if (ss == null) return Collections.emptyList();
+                List<String> out = new ArrayList<String>();
+                for (ru.pml.api.server.v1.Audience a : ss.onlinePlayers()) out.add(a.name());
+                return out;
+            }
+            if (type == CommandArg.Type.WORLD) {
+                WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                if (ws == null) return Collections.emptyList();
+                return new ArrayList<String>(ws.worlds());
+            }
+        } catch (Throwable ignored) {}
+        return Collections.emptyList();
     }
 
     private List<String> suggestRoots(CommandSender sender, String prefix) {

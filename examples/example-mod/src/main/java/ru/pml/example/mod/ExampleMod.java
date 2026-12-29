@@ -9,6 +9,12 @@ import ru.pml.api.display.v1.BossBar;
 import ru.pml.api.display.v1.BossBarColor;
 import ru.pml.api.display.v1.BossBarStyle;
 import ru.pml.api.display.v1.DisplayService;
+import ru.pml.api.display.v2.PlayerScoreboards;
+import ru.pml.api.display.v2.ScoreboardState;
+import ru.pml.api.inventory.v2.InventoryService;
+import ru.pml.api.inventory.v2.ItemStack;
+import ru.pml.api.command.v2.Args;
+import ru.pml.api.command.v2.CommandContext2;
 import ru.pml.api.display.v1.LiveTabList;
 import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
@@ -56,6 +62,7 @@ public final class ExampleMod implements UniversalMod {
 
     private volatile PlatformContext ctx;
     private volatile ModScope runtimeScope;
+    private volatile PlayerScoreboards scoreboards;
 
     /**
      * Создаёт пример мода.
@@ -93,6 +100,7 @@ public final class ExampleMod implements UniversalMod {
         // Пример регистрации permission-ноды и команды.
         ctx.optionalService(PermissionService.class).ifPresent(perms -> {
             perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Use /pml hello example command"));
+            perms.register(PermissionNode.of("pml.example.give", PermissionDefault.OP, "Use /pml give example command"));
         });
 
         ctx.optionalService(CommandService.class).ifPresent(commands -> {
@@ -279,6 +287,35 @@ public final class ExampleMod implements UniversalMod {
             if (commands.registerSubcommand("pml", op)) {
                 log.info("[ExampleMod] Registered /pml op subcommand");
             }
+
+            CommandSpec give = CommandSpec.builder("give")
+                    .description("Give item to yourself (Inventory API v2 demo)")
+                    .permission("pml.example.give")
+                    .arg(Args.word("item").description("Item id, e.g. minecraft:diamond"))
+                    .arg(Args.integer("amount").optional().description("Amount"))
+                    .executes(raw -> {
+                        CommandContext2 c = CommandContext2.of(ctx, raw);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        String item = c.getString("item", "minecraft:stone");
+                        int amount = c.getInt("amount", 1);
+                        boolean ok = ctx.optionalService(InventoryService.class)
+                                .map(inv -> inv.give(pa, ItemStack.of(item, amount)))
+                                .orElse(false);
+                        c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                .append(Text.literal(ok ? "Given " : "Failed to give ").color(ok ? TextColor.GREEN : TextColor.RED))
+                                .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
+                        PlayerScoreboards sb = scoreboards;
+                        if (sb != null) {
+                            sb.state(pa).set("last_give", Text.literal("Last give: ").color(TextColor.GRAY)
+                                    .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
+                        }
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", give)) {
+                log.info("[ExampleMod] Registered /pml give subcommand");
+            }
         });
     }
 
@@ -375,6 +412,7 @@ public final class ExampleMod implements UniversalMod {
             }
             tabTasks.clear();
             tabs.clear();
+            // keep scoreboard states; they will be refreshed on reload/join
         });
     }
 
@@ -405,6 +443,7 @@ public final class ExampleMod implements UniversalMod {
     private void showUiForPlayer(@NotNull PlatformContext ctx, @NotNull PlayerAudience pa, Object nativePlayer) {
         ctx.optionalService(DisplayService.class).ifPresent(display -> {
             try {
+                if (scoreboards == null) scoreboards = new PlayerScoreboards(display, Text.literal("PML").color(TextColor.GREEN).bold());
                 LiveTabList tab = display.openTabList(pa,
                         Text.literal("PML Server").color(TextColor.AQUA).bold(),
                         Text.literal("example-mod loaded").color(TextColor.GRAY));
@@ -425,11 +464,9 @@ public final class ExampleMod implements UniversalMod {
                     if (runtimeScope != null) runtimeScope.track(task);
                 });
 
-                display.setSidebar(pa, Sidebar.builder()
-                        .title(Text.literal("PML").color(TextColor.GREEN).bold())
-                        .line(Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)))
-                        .line(Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)))
-                        .build());
+                ScoreboardState sb = scoreboards.state(pa);
+                sb.set("player", Text.literal("Player: ").color(TextColor.GRAY).append(Text.literal(pa.name()).color(TextColor.WHITE)));
+                sb.set("platform", Text.literal("Platform: ").color(TextColor.GRAY).append(Text.literal(ctx.platform()).color(TextColor.WHITE)));
 
                 BossBar bar = helloBossBar;
                 if (bar == null) {

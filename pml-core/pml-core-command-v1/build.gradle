@@ -5,6 +5,9 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     api project(':pml-api:pml-api-command-v1')
+    implementation project(':pml-api:pml-api-server-v1')
+    implementation project(':pml-api:pml-api-world-v1')
+    implementation project(':pml-loader:pml-loader-api')
 }
 
 test {

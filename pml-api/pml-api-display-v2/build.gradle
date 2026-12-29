@@ -1,0 +1,10 @@
+/*
+ * Display state sync API v2.
+ */
+dependencies {
+    api project(':pml-api:pml-api-base')
+    api project(':pml-api:pml-api-text-v1')
+    api project(':pml-api:pml-api-display-v1')
+    api project(':pml-api:pml-api-server-v1')
+    api project(':pml-loader:pml-loader-api')
+}

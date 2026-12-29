@@ -97,7 +97,8 @@ public final class FoliaPmlLoaderAdapter {
         PermissionService permissionService = new FoliaPermissionService();
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
-        CommandService commandService = new PermissionRegisteringCommandService(new SimpleCommandService(), permissionService);
+        SimpleCommandService simpleCommandService = new SimpleCommandService();
+        CommandService commandService = new PermissionRegisteringCommandService(simpleCommandService, permissionService);
         this.scheduler = scheduler;
         this.schedulerService = schedulerService;
         this.commandService = commandService;
@@ -123,6 +124,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(ServerService.class, new FoliaServerService())
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
+                .service(ru.pml.api.inventory.v2.InventoryService.class, new FoliaInventoryService())
                 .service(DisplayService.class, new FoliaDisplayService(plugin))
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)

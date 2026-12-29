@@ -98,8 +98,11 @@ final class FabricCommandBridge {
         // Reuse child metadata/handler but expose under alias literal.
         CommandSpec.Builder b = CommandSpec.builder(alias)
                 .description(child.description())
-                .permission(child.permission())
-                .hidden(child.hidden());
+                .permission(child.permission(), child.permissionDefault())
+                .hidden(child.hidden())
+                .async(child.async());
+        if (child.playerOnly()) b.playerOnly();
+        if (child.consoleOnly()) b.consoleOnly();
         for (CommandSpec gc : child.children()) b.then(gc);
         // args
         try {
@@ -182,7 +185,10 @@ final class FabricCommandBridge {
                 }
             } catch (Throwable ignored) {}
             PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
-            return permissions.check(b.build(), permission, effectiveDef);
+            if (permissions != null) {
+                return permissions.check(b.build(), permission, effectiveDef);
+            }
+            return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
         } catch (Throwable t) {
             return false;
         }

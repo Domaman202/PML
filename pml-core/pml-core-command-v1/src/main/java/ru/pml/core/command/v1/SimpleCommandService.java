@@ -255,7 +255,7 @@ public final class SimpleCommandService implements CommandService {
             // Suggest root command names when label is empty/unknown context.
             return suggestRoots(sender, label == null ? "" : label);
         }
-        if (!hasPermission(sender, root.permission())) return Collections.emptyList();
+        if (!hasPermission(sender, root)) return Collections.emptyList();
 
         // If completing first token, also include children.
         String prefix = safeArgs.isEmpty() ? "" : safeArgs.get(safeArgs.size() - 1);
@@ -267,11 +267,12 @@ public final class SimpleCommandService implements CommandService {
 
         Set<String> out = new LinkedHashSet<String>();
 
-        // Effective permission for current target (inherit from parents)
+        // Effective permission for current target (inherit from parents) + enforce each node on path.
         String targetPerm = root.permission();
         PermissionDefault targetPermDefault = root.permissionDefault();
         {
             CommandSpec cursor = root;
+            if (!hasPermission(sender, cursor)) return Collections.emptyList();
             if (cursor.permission() != null && !cursor.permission().trim().isEmpty()) {
                 targetPerm = cursor.permission();
                 targetPermDefault = cursor.permissionDefault();
@@ -280,13 +281,13 @@ public final class SimpleCommandService implements CommandService {
                 CommandSpec next = cursor.child(seg);
                 if (next == null) break;
                 cursor = next;
+                if (!hasPermission(sender, cursor)) return Collections.emptyList();
                 if (cursor.permission() != null && !cursor.permission().trim().isEmpty()) {
                     targetPerm = cursor.permission();
                     targetPermDefault = cursor.permissionDefault();
                 }
             }
         }
-        if (!hasPermission(sender, targetPerm, targetPermDefault)) return Collections.emptyList();
 
         // Suggest child subcommands at current position (when no positional args consumed yet)
         if (remaining.isEmpty()) {
@@ -338,17 +339,23 @@ public final class SimpleCommandService implements CommandService {
 
     /**
      * Определяет индекс аргумента спецификации для текущей позиции автодополнения.
-     * Для greedy-аргумента всегда возвращается его индекс.
+     * Учитывает arity (например BLOCK_POS/VEC3 занимают 3 токена) и greedy-аргументы.
      */
     private static int resolveArgIndex(List<CommandArg> specArgs, int tokenIndex) {
         if (specArgs == null || specArgs.isEmpty()) return tokenIndex;
+        int cursor = 0;
         for (int i = 0; i < specArgs.size(); i++) {
             CommandArg a = specArgs.get(i);
-            if (a != null && a.isGreedy()) {
-                if (tokenIndex >= i) return i;
+            if (a == null) continue;
+            if (a.isGreedy()) {
+                return i;
             }
+            int arity = Math.max(1, a.arity());
+            int next = cursor + arity;
+            if (tokenIndex < next) return i;
+            cursor = next;
         }
-        return tokenIndex;
+        return specArgs.size(); // beyond defined args
     }
 
     private @NotNull List<String> defaultSuggestions(@NotNull CommandArg arg, @NotNull CommandSender sender) {
@@ -543,7 +550,15 @@ public final class SimpleCommandService implements CommandService {
                 continue;
             }
 
-            String raw = tail.get(tokenIndex++);
+            int arity = Math.max(1, spec.arity());
+            if (tokenIndex + arity > tail.size()) {
+                if (spec.isRequired()) {
+                    return ParseArgsResult.fail("Недостаточно аргументов: аргумент '" + spec.name() + "' требует " + arity + " токен(ов).");
+                }
+                break;
+            }
+            String raw = (arity == 1) ? tail.get(tokenIndex) : joinTokens(tail.subList(tokenIndex, tokenIndex + arity), 0);
+            tokenIndex += arity;
             CommandArg.ParseResult pr = spec.parse(raw);
             if (!pr.isSuccess()) {
                 return ParseArgsResult.fail(typeError(spec, raw, pr.error()));

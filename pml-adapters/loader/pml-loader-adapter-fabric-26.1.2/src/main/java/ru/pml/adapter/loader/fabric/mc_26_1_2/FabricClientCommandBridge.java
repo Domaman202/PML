@@ -90,7 +90,10 @@ final class FabricClientCommandBridge {
         CommandSpec.Builder b = CommandSpec.builder(alias)
                 .description(child.description())
                 .permission(child.permission(), child.permissionDefault())
-                .hidden(child.hidden());
+                .hidden(child.hidden())
+                .async(child.async());
+        if (child.playerOnly()) b.playerOnly();
+        if (child.consoleOnly()) b.consoleOnly();
         for (CommandSpec gc : child.children()) b.then(gc);
         try {
             for (ru.pml.api.command.v1.CommandArg arg : child.args()) b.arg(arg);

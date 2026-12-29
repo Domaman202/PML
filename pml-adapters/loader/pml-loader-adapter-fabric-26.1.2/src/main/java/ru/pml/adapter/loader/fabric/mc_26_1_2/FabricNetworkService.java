@@ -183,8 +183,8 @@ final class FabricNetworkService extends SimpleNetworkService {
                     try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
                 });
                 net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-                    // Do not clear eagerly: in singleplayer/world-switch disconnect may fire after a new handshake.
-                    // Next handshake/JOIN will refresh capabilities.
+                    // Clear cached server caps on disconnect; next JOIN/handshake refreshes them.
+                    try { service.clearServerCapabilities(); } catch (Throwable ignored) {}
                 });
             } catch (Throwable t) {
                 ru.pml.loader.api.Logger.get("NET").info("Fabric client handshake hooks not fully registered: " + t);

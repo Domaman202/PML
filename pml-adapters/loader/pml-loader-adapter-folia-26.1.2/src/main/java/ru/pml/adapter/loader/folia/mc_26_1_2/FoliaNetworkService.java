@@ -108,16 +108,31 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
     @Override
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
         if (!PmlNetWire.WIRE_CHANNEL.equals(channel)) return;
-        PmlNetWire.Decoded decoded = PmlNetWire.decode(message);
+        final PmlNetWire.Decoded decoded = PmlNetWire.decode(message);
         String senderName = null;
         UUID senderId = null;
         try { senderName = player == null ? null : player.getName(); } catch (Throwable ignored) {}
         try { senderId = player == null ? null : player.getUniqueId(); } catch (Throwable ignored) {}
-        boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
-        dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, senderName, senderId, NetworkSide.SERVER));
-        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
-            LOG.info("Received handshake from " + player.getName());
-            try { sendHandshake(player); } catch (Throwable t) { LOG.warn("Failed to reply handshake to " + player.getName() + ": " + t); }
+        final String finalSenderName = senderName;
+        final UUID finalSenderId = senderId;
+        final Runnable work = () -> {
+            boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
+            dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, finalSenderName, finalSenderId, NetworkSide.SERVER));
+            if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
+                LOG.info("Received handshake from " + player.getName());
+                try { sendHandshake(player); } catch (Throwable t) { LOG.warn("Failed to reply handshake to " + player.getName() + ": " + t); }
+            }
+        };
+        if (player != null) {
+            try {
+                player.getScheduler().run(plugin, scheduledTask -> work.run(), null);
+                return;
+            } catch (Throwable ignored) {}
+        }
+        try {
+            Bukkit.getGlobalRegionScheduler().execute(plugin, work);
+        } catch (Throwable t) {
+            work.run();
         }
     }
 

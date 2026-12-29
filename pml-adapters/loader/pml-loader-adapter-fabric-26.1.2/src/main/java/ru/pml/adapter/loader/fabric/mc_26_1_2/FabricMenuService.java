@@ -43,6 +43,8 @@ final class FabricMenuService implements MenuService {
     private static final class Session {
         final Menu menu;
         final SimpleContainer container;
+        volatile ru.pml.api.gui.v2.SimplePagedMenuHandle handle;
+        final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
         Session(Menu menu, SimpleContainer container) { this.menu = menu; this.container = container; }
     }
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<UUID, Session>();
@@ -58,8 +60,9 @@ final class FabricMenuService implements MenuService {
     public @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final ServerPlayer p = playerHandle(player);
         final Menu m = menu;
+        final Session session = new Session(m, new SimpleContainer(m.size()));
         try {
-            SimpleContainer container = new SimpleContainer(m.size());
+            SimpleContainer container = session.container;
             for (MenuItem item : m.items().values()) {
                 if (item.slot() < 0 || item.slot() >= m.size()) continue;
                 container.setItem(item.slot(), toStack(item));
@@ -69,45 +72,51 @@ final class FabricMenuService implements MenuService {
                     if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler()));
                 }
             }
-            sessions.put(p.getUUID(), new Session(m, container));
+            sessions.put(p.getUUID(), session);
             MenuType<ChestMenu> type = menuType(m.rows());
             p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
             MenuHandle base = new MenuHandle() {
                 @Override public @NotNull PlayerAudience player() { return player; }
                 @Override public void update() {
-                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
                 }
                 @Override public void setItem(int slot, @NotNull MenuItem item) {
                     if (slot < 0 || slot >= container.getContainerSize()) return;
                     container.setItem(slot, toStack(item));
-                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
                 }
                 @Override public void clearItem(int slot) {
                     if (slot < 0 || slot >= container.getContainerSize()) return;
                     container.setItem(slot, ItemStack.EMPTY);
-                    try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
                 }
                 @Override public void close() { FabricMenuService.this.close(player); }
-                @Override public boolean isOpen() { return sessions.get(p.getUUID()) != null; }
+                @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
             };
             ru.pml.api.gui.v2.SimplePagedMenuHandle handle = new ru.pml.api.gui.v2.SimplePagedMenuHandle(base, (periodTicks, task) -> {
-                final java.util.concurrent.ScheduledExecutorService exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+                final java.util.concurrent.ScheduledExecutorService exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "pml-menu-refresh");
+                    t.setDaemon(true);
+                    return t;
+                });
                 final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
                 final Runnable tick = () -> {
-                    if (!running.get() || !base.isOpen()) { running.set(false); exec.shutdownNow(); return; }
+                    if (!running.get() || sessions.get(p.getUUID()) != session) { running.set(false); exec.shutdownNow(); return; }
                     try {
                         net.minecraft.server.MinecraftServer srv = ((net.minecraft.server.level.ServerLevel) p.level()).getServer();
-                        if (srv != null) srv.execute(() -> { if (running.get() && base.isOpen()) { try { task.run(); } catch (Throwable ignored) {} } });
+                        if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
                     } catch (Throwable ignored) {}
                 };
                 exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
                 return () -> { running.set(false); exec.shutdownNow(); };
             });
+            session.handle = handle;
             if (m.onOpen() != null) {
                 try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
             }
             return Optional.<MenuHandle>of(handle);
         } catch (Throwable t) {
+            cleanupSession(p.getUUID(), session);
             return Optional.empty();
         }
     }
@@ -115,12 +124,39 @@ final class FabricMenuService implements MenuService {
     @Override
     public void close(@NotNull PlayerAudience player) {
         final ServerPlayer p = playerHandle(player);
-        Session s = sessions.remove(p.getUUID());
-        lastClicks.remove(p.getUUID());
-        lastClickNs.remove(p.getUUID());
+        Session s = sessions.get(p.getUUID());
+        cleanupSession(p.getUUID(), s, player);
         try { p.closeContainer(); } catch (Throwable ignored) {}
-        if (s != null && s.menu != null && s.menu.onClose() != null) {
-            try { s.menu.onClose().accept(player); } catch (Throwable ignored) {}
+    }
+
+    private void cleanupSession(UUID uuid, Session expected) {
+        if (uuid == null) return;
+        Session cur = sessions.get(uuid);
+        if (expected != null && cur != expected) return;
+        Session s = expected != null ? (sessions.remove(uuid, expected) ? expected : null) : sessions.remove(uuid);
+        if (s == null || !s.closed.compareAndSet(false, true)) return;
+        lastClicks.remove(uuid);
+        lastClickNs.remove(uuid);
+        ru.pml.api.gui.v2.SimplePagedMenuHandle h = s.handle;
+        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
+        if (s.menu != null && s.menu.onClose() != null) {
+            // onClose gets a best-effort audience; avoid leaking player handle here.
+            // Callback contract is (PlayerAudience) in API; we don't have one here, so close() callers with audience should prefer handle.close().
+        }
+    }
+
+    private void cleanupSession(UUID uuid, Session expected, PlayerAudience audience) {
+        if (uuid == null) return;
+        Session cur = sessions.get(uuid);
+        if (expected != null && cur != expected) return;
+        Session s = expected != null ? (sessions.remove(uuid, expected) ? expected : null) : sessions.remove(uuid);
+        if (s == null || !s.closed.compareAndSet(false, true)) return;
+        lastClicks.remove(uuid);
+        lastClickNs.remove(uuid);
+        ru.pml.api.gui.v2.SimplePagedMenuHandle h = s.handle;
+        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
+        if (s.menu != null && s.menu.onClose() != null && audience != null) {
+            try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
         }
     }
 
@@ -293,7 +329,8 @@ final class FabricMenuService implements MenuService {
         @Override
         public void removed(Player player) {
             super.removed(player);
-            sessions.remove(viewer.getUUID());
+            Session s = sessions.get(viewer.getUUID());
+            cleanupSession(viewer.getUUID(), s, wrapPlayer(viewer));
         }
     }
 }

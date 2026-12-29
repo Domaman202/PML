@@ -1,7 +1,6 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -13,9 +12,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.commands.synchronization.ArgumentTypeInfos;
-import net.minecraft.commands.synchronization.SingletonArgumentInfo;
-import net.minecraft.core.registries.BuiltInRegistries;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
@@ -53,53 +49,7 @@ final class FabricCommandBridge {
     }
 
     void register() {
-        ensureWordAnyArgRegistered();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerAll(dispatcher));
-    }
-
-    private static volatile boolean wordAnyRegistered;
-    private static volatile boolean wordAnyAvailable;
-    private static synchronized void ensureWordAnyArgRegistered() {
-        if (wordAnyRegistered) return;
-        try {
-            Object registry = BuiltInRegistries.COMMAND_ARGUMENT_TYPE;
-            // Unfreeze if needed (modern MC freezes built-in registries)
-            boolean wasFrozen = false;
-            java.lang.reflect.Field frozenField = null;
-            try {
-                frozenField = registry.getClass().getDeclaredField("frozen");
-                frozenField.setAccessible(true);
-                wasFrozen = frozenField.getBoolean(registry);
-                if (wasFrozen) frozenField.set(registry, Boolean.FALSE);
-            } catch (Throwable ignored) {}
-            try {
-                java.lang.reflect.Field intrusive = registry.getClass().getDeclaredField("unregisteredIntrusiveHolders");
-                intrusive.setAccessible(true);
-                if (intrusive.get(registry) == null) intrusive.set(registry, new java.util.IdentityHashMap<>());
-            } catch (Throwable ignored) {}
-
-            java.lang.reflect.Method m = ArgumentTypeInfos.class.getDeclaredMethod(
-                    "register", net.minecraft.core.Registry.class, String.class, Class.class,
-                    net.minecraft.commands.synchronization.ArgumentTypeInfo.class);
-            m.setAccessible(true);
-            m.invoke(null, BuiltInRegistries.COMMAND_ARGUMENT_TYPE, "pml:word_any",
-                    WordAnyArgumentType.class, SingletonArgumentInfo.contextFree(WordAnyArgumentType::wordAny));
-            wordAnyAvailable = true;
-
-            // Re-freeze best-effort
-            try {
-                if (frozenField != null && wasFrozen) frozenField.set(registry, Boolean.TRUE);
-                try {
-                    java.lang.reflect.Field intrusive = registry.getClass().getDeclaredField("unregisteredIntrusiveHolders");
-                    intrusive.setAccessible(true);
-                    intrusive.set(registry, null);
-                } catch (Throwable ignored2) {}
-            } catch (Throwable ignored) {}
-        } catch (Throwable t) {
-            // keep wordAnyAvailable=false -> fallback to safe built-in types
-            System.err.println("[PML] Could not register word_any arg type: " + t);
-        }
-        wordAnyRegistered = true;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -260,13 +210,14 @@ final class FabricCommandBridge {
         if (index >= args.size()) return;
         ru.pml.api.command.v1.CommandArg a = args.get(index);
         boolean isLast = (index == args.size() - 1);
-        boolean forceGreedyTail = !isLast && !wordAnyAvailable && isWordLike(a);
+        // Brigadier word() cannot accept ':' and custom arg types need client sync.
+        // Collapse non-last word-like args into a greedy tail so raw input parsing (PML) works.
+        boolean forceGreedyTail = !isLast && isWordLike(a);
         RequiredArgumentBuilder<Object, ?> argNode = buildArgNode(a, isLast, forceGreedyTail);
         argNode.requires(src -> canUse(src, spec.permission()));
         argNode.suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder));
         // Allow executing here (PML validates required args); this also supports optional tail args.
         argNode.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
-        // Chain next arg unless we had to collapse into a greedy tail.
         if (!forceGreedyTail) {
             attachArgsChain(argNode, spec, canonicalRoot, args, index + 1);
         }
@@ -310,25 +261,7 @@ final class FabricCommandBridge {
                 if (arg.isGreedy() || isLast || forceGreedyTail) {
                     return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.greedyString());
                 }
-                return RequiredArgumentBuilder.<Object, String>argument(name, WordAnyArgumentType.wordAny());
-        }
-    }
-
-    /** Like word(), but allows ':' and other non-space chars (needed for resource ids). */
-    private static final class WordAnyArgumentType implements com.mojang.brigadier.arguments.ArgumentType<String> {
-        private static final WordAnyArgumentType INSTANCE = new WordAnyArgumentType();
-        static WordAnyArgumentType wordAny() { return INSTANCE; }
-        @Override
-        public String parse(StringReader reader) {
-            int start = reader.getCursor();
-            while (reader.canRead() && reader.peek() != ' ') {
-                reader.skip();
-            }
-            return reader.getString().substring(start, reader.getCursor());
-        }
-        @Override
-        public java.util.Collection<String> getExamples() {
-            return java.util.Arrays.asList("minecraft:diamond", "stone", "player");
+                return RequiredArgumentBuilder.<Object, String>argument(name, StringArgumentType.word());
         }
     }
 

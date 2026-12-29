@@ -1,4 +1,4 @@
-package ru.pml.api.gui.v2;
+package ru.pml.api.gui.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.gui.v1.Menu;

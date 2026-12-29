@@ -1,6 +1,0 @@
-plugins { id 'java-library' }
-dependencies {
-    api project(':pml-api:pml-api-base')
-    api project(':pml-api:pml-api-gui-v1')
-    api project(':pml-api:pml-api-text-v1')
-}

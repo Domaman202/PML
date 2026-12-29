@@ -1,4 +1,4 @@
-package ru.pml.api.permission.v2;
+package ru.pml.api.permission.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.permission.v1.PermissionDecision;

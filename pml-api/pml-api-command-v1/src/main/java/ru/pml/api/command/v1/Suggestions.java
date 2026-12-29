@@ -1,4 +1,4 @@
-package ru.pml.api.command.v2;
+package ru.pml.api.command.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.command.v1.CommandContext;

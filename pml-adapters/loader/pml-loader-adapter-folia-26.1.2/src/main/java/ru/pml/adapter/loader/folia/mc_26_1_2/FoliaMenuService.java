@@ -98,7 +98,7 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public void close() { FoliaMenuService.this.close(player); }
             @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
         };
-        ru.pml.api.gui.v2.SimplePagedMenuHandle handle = new ru.pml.api.gui.v2.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+        ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
             final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
             final Runnable[] ref = new Runnable[1];
             ref[0] = () -> {
@@ -128,10 +128,22 @@ final class FoliaMenuService implements MenuService, Listener {
     @Override
     public void close(@NotNull PlayerAudience player) {
         final Player p = playerHandle(player);
-        sessions.remove(p.getUniqueId());
-        lastClicks.remove(p.getUniqueId());
-        lastClickNs.remove(p.getUniqueId());
+        MenuSession session = sessions.get(p.getUniqueId());
+        cleanupSession(p.getUniqueId(), session, player);
         FoliaCompat.runOnPlayer(plugin, p, p::closeInventory);
+    }
+
+    private void cleanupSession(UUID uuid, MenuSession expected, PlayerAudience audience) {
+        if (uuid == null) return;
+        MenuSession cur = sessions.get(uuid);
+        if (expected != null && cur != expected) return;
+        MenuSession s = expected != null ? (sessions.remove(uuid, expected) ? expected : null) : sessions.remove(uuid);
+        if (s == null || !s.closed.compareAndSet(false, true)) return;
+        lastClicks.remove(uuid);
+        lastClickNs.remove(uuid);
+        if (s.menu != null && s.menu.onClose() != null && audience != null) {
+            try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -229,12 +241,7 @@ final class FoliaMenuService implements MenuService, Listener {
         Player p = (Player) event.getPlayer();
         MenuSession session = sessions.get(p.getUniqueId());
         if (session != null && event.getInventory() == session.inventory) {
-            sessions.remove(p.getUniqueId());
-            lastClicks.remove(p.getUniqueId());
-            lastClickNs.remove(p.getUniqueId());
-            if (session.menu != null && session.menu.onClose() != null) {
-                try { session.menu.onClose().accept(wrapPlayer(p)); } catch (Throwable ignored) {}
-            }
+            cleanupSession(p.getUniqueId(), session, wrapPlayer(p));
         }
     }
 
@@ -326,6 +333,7 @@ final class FoliaMenuService implements MenuService, Listener {
     private static final class MenuSession {
         final Menu menu;
         final Inventory inventory;
+        final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
         MenuSession(Menu menu, Inventory inventory) { this.menu = menu; this.inventory = inventory; }
     }
 }

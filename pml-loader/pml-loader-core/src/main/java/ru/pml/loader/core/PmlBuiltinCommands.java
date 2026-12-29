@@ -409,7 +409,7 @@ public final class PmlBuiltinCommands {
                                     ctx.reply("§6§lPML §8» §fГруппы прав:");
                                     int n=0;
                                     for (ru.pml.api.permission.v1.PermissionGroup g : ps.groups()) {
-                                        ctx.reply(" §8• §d" + g.name() + " §7parents=§f" + g.parents() + " §7perms=§f" + g.permissions().size());
+                                        ctx.reply(" §8• §d" + g.name());
                                         if (!g.parents().isEmpty()) ctx.reply("    §8inherit: §7" + g.parents());
                                         if (!g.permissions().isEmpty()) {
                                             for (java.util.Map.Entry<String, Boolean> e : g.permissions().entrySet()) {

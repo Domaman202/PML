@@ -43,7 +43,7 @@ final class FabricMenuService implements MenuService {
     private static final class Session {
         final Menu menu;
         final SimpleContainer container;
-        volatile ru.pml.api.gui.v2.SimplePagedMenuHandle handle;
+        volatile ru.pml.api.gui.v1.SimplePagedMenuHandle handle;
         final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
         Session(Menu menu, SimpleContainer container) { this.menu = menu; this.container = container; }
     }
@@ -93,7 +93,7 @@ final class FabricMenuService implements MenuService {
                 @Override public void close() { FabricMenuService.this.close(player); }
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
             };
-            ru.pml.api.gui.v2.SimplePagedMenuHandle handle = new ru.pml.api.gui.v2.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
                 final java.util.concurrent.ScheduledExecutorService exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                     Thread t = new Thread(r, "pml-menu-refresh");
                     t.setDaemon(true);
@@ -137,7 +137,7 @@ final class FabricMenuService implements MenuService {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
-        ru.pml.api.gui.v2.SimplePagedMenuHandle h = s.handle;
+        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
         if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null) {
             // onClose gets a best-effort audience; avoid leaking player handle here.
@@ -153,7 +153,7 @@ final class FabricMenuService implements MenuService {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
-        ru.pml.api.gui.v2.SimplePagedMenuHandle h = s.handle;
+        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
         if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
             try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}

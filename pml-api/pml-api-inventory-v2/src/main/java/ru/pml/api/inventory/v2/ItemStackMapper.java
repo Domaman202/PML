@@ -1,4 +1,4 @@
-package ru.pml.api.inventory.v3;
+package ru.pml.api.inventory.v2;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.inventory.v2.ItemStack;

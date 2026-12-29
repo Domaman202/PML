@@ -1,4 +1,4 @@
-package ru.pml.api.display.v2;
+package ru.pml.api.display.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Stable;

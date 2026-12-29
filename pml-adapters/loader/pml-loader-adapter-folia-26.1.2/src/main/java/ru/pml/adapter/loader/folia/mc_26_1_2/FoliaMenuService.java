@@ -335,8 +335,8 @@ final class FoliaMenuService implements MenuService, Listener {
     }
 
     private static ItemStack toStack(MenuItem item) {
-        Material mat = Material.matchMaterial(item.id());
-        if (mat == null) mat = Material.matchMaterial("minecraft:" + item.id());
+        Material mat = Material.matchMaterial(item.id().toString());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + item.id().toString());
         if (mat == null) mat = Material.PAPER;
         ItemStack stack = new ItemStack(mat, Math.max(1, item.count()));
         ItemMeta meta = stack.getItemMeta();

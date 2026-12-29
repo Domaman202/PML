@@ -178,7 +178,7 @@ final class FabricMenuService implements MenuService {
     private static ItemStack toStack(MenuItem item) {
         ItemStack stack;
         try {
-            Identifier id = Identifier.parse(item.id());
+            Identifier id = Identifier.parse(item.id().toString());
             stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             stack = new ItemStack(Items.PAPER);

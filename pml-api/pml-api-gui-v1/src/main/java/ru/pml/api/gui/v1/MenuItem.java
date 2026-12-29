@@ -2,6 +2,7 @@ package ru.pml.api.gui.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.api.text.v1.Text;
 
@@ -17,7 +18,7 @@ import java.util.function.Consumer;
 @Stable
 public final class MenuItem {
     private final int slot;
-    private final String id;
+    private final Identifier id;
     private final Text name;
     private final List<Text> lore;
     private final int count;
@@ -35,7 +36,7 @@ public final class MenuItem {
     public static @NotNull Builder builder(int slot) { return new Builder(slot); }
 
     public int slot() { return slot; }
-    public @NotNull String id() { return id; }
+    public @NotNull Identifier id() { return id; }
     public @NotNull Text name() { return name; }
     public @NotNull List<Text> lore() { return lore; }
     public int count() { return count; }
@@ -43,23 +44,26 @@ public final class MenuItem {
 
     public static final class Builder {
         private final int slot;
-        private String id = "minecraft:stone";
+        private Identifier id = Identifier.mc("stone");
         private Text name = Text.empty();
         private final List<Text> lore = new ArrayList<Text>();
         private int count = 1;
         private Consumer<MenuClick> onClick;
 
-        private Builder(int slot) {
-            if (slot < 0) throw new IllegalArgumentException("slot must be >= 0");
-            this.slot = slot;
-        }
+        private Builder(int slot) { this.slot = slot; }
 
         public @NotNull Builder item(@NotNull String itemId) {
-            this.id = Objects.requireNonNull(itemId, "itemId");
+            this.id = Identifier.of(itemId);
             return this;
         }
-        public @NotNull Builder id(@NotNull String id) {
+
+        public @NotNull Builder id(@NotNull Identifier id) {
             this.id = Objects.requireNonNull(id, "id");
+            return this;
+        }
+
+        public @NotNull Builder id(@NotNull String id) {
+            this.id = Identifier.of(id);
             return this;
         }
 

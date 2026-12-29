@@ -100,7 +100,7 @@ final class FabricInventoryService implements InventoryService {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
-            Identifier id = Identifier.parse(stack.id());
+            Identifier id = Identifier.parse(stack.id().toString());
             out = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             out = new ItemStack(Items.PAPER);
@@ -235,7 +235,7 @@ final class FabricInventoryService implements InventoryService {
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
-            Identifier id = Identifier.parse(stack.id());
+            Identifier id = Identifier.parse(stack == null ? "minecraft:stone" : stack.id().toString());
             ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
             int m = probe.getMaxStackSize();
             return m > 0 ? m : 64;

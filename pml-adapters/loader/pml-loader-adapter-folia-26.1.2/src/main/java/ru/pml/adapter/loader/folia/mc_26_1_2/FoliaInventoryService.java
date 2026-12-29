@@ -86,8 +86,8 @@ final class FoliaInventoryService implements InventoryService {
 
     static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
         if (stack == null) return null;
-        Material mat = Material.matchMaterial(stack.id());
-        if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.id());
+        Material mat = Material.matchMaterial(stack.id().toString());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.id().toString());
         if (mat == null) mat = Material.PAPER;
         ItemStack it = new ItemStack(mat, Math.max(1, Math.min(maxStackSize(stack), amount)));
         ItemMeta meta = it.getItemMeta();
@@ -200,7 +200,7 @@ final class FoliaInventoryService implements InventoryService {
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
-            Material mat = Material.matchMaterial(stack == null ? "stone" : stack.id());
+            Material mat = Material.matchMaterial(stack == null ? "minecraft:stone" : stack.id().toString());
             if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.id()));
             if (mat != null) return Math.max(1, mat.getMaxStackSize());
         } catch (Throwable ignored) {}

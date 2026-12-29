@@ -2,6 +2,7 @@ package ru.pml.api.inventory.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.api.text.v1.Text;
 
@@ -20,7 +21,7 @@ import java.util.Objects;
  */
 @Stable
 public final class ItemStack {
-    private final String id;
+    private final Identifier id;
     private final int count;
     private final Text name;
     private final List<Text> lore;
@@ -40,15 +41,18 @@ public final class ItemStack {
         this.unbreakable = b.unbreakable;
     }
 
-    public static @NotNull Builder builder(@NotNull String id) { return new Builder(id); }
+    public static @NotNull Builder builder(@NotNull Identifier id) { return new Builder(id); }
+    public static @NotNull Builder builder(@NotNull String id) { return new Builder(Identifier.of(id)); }
+    public static @NotNull ItemStack of(@NotNull Identifier id) { return builder(id).build(); }
     public static @NotNull ItemStack of(@NotNull String id) { return builder(id).build(); }
     public static @NotNull ItemStack of(@NotNull String id, int count) { return builder(id).count(count).build(); }
+    public static @NotNull ItemStack of(@NotNull Identifier id, int count) { return builder(id).count(count).build(); }
     public static @NotNull ItemStack of(@NotNull String id, int count, int legacyData) {
         return builder(id).count(count).legacyData(Integer.valueOf(legacyData)).build();
     }
 
     /** Namespaced item id (например minecraft:stone). */
-    public @NotNull String id() { return id; }
+    public @NotNull Identifier id() { return id; }
     /** Количество (>=1). */
     public int count() { return count; }
     public @Nullable Text name() { return name; }
@@ -88,7 +92,7 @@ public final class ItemStack {
     }
 
     public static final class Builder {
-        private String id;
+        private Identifier id;
         private int count = 1;
         private Text name;
         private final List<Text> lore = new ArrayList<Text>();
@@ -97,8 +101,9 @@ public final class ItemStack {
         private Integer legacyData;
         private boolean unbreakable;
 
-        private Builder(String id) { this.id = Objects.requireNonNull(id, "id"); }
-        public @NotNull Builder id(@NotNull String id) { this.id = Objects.requireNonNull(id, "id"); return this; }
+        private Builder(Identifier id) { this.id = Objects.requireNonNull(id, "id"); }
+        public @NotNull Builder id(@NotNull Identifier id) { this.id = Objects.requireNonNull(id, "id"); return this; }
+        public @NotNull Builder id(@NotNull String id) { this.id = Identifier.of(id); return this; }
         public @NotNull Builder count(int count) { this.count = Math.max(1, count); return this; }
         public @NotNull Builder name(@Nullable Text name) { this.name = name; return this; }
         public @NotNull Builder lore(@NotNull List<? extends Text> lore) { this.lore.clear(); if (lore != null) this.lore.addAll(lore); return this; }

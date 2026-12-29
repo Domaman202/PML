@@ -107,27 +107,36 @@ final class FabricCommandSender implements CommandSender {
     @Override
     public boolean hasPermission(@Nullable String permission) {
         if (permission == null || permission.trim().isEmpty()) return true;
+        return hasPermission(permission, defaultForNode(permission.trim()));
+    }
+
+    @Override
+    public boolean hasPermission(@Nullable String permission, @NotNull PermissionDefault def) {
+        if (permission == null || permission.trim().isEmpty()) return true;
+        PermissionDefault effectiveDef = def == null ? defaultForNode(permission.trim()) : def;
         try {
             if (isConsole() || isClientSource()) {
-                // Client-side commands are local; respect PermissionService when available.
-                PermissionDefault def = defaultForNode(permission.trim());
                 PermissionService svc = this.permissions;
-                if (svc != null) {
-                    return svc.check(this, permission.trim(), def);
-                }
-                return def != PermissionDefault.FALSE;
+                if (svc != null) return svc.check(this, permission.trim(), effectiveDef);
+                return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
             }
             String p = permission.trim();
-            PermissionDefault def = defaultForNode(p);
             PermissionService svc = this.permissions;
-            if (svc != null) {
-                return svc.check(this, p, def);
-            }
+            if (svc != null) return svc.check(this, p, effectiveDef);
             CommandSourceStack ss = (CommandSourceStack) source;
-            int level = (def == PermissionDefault.OP) ? 2 : 0;
-            return ss.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(level)));
+            switch (effectiveDef) {
+                case TRUE:
+                    return true;
+                case FALSE:
+                    return false;
+                case NOT_OP:
+                    return !ss.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS));
+                case OP:
+                default:
+                    return ss.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS));
+            }
         } catch (Throwable t) {
-            return false;
+            return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
         }
     }
 

@@ -163,13 +163,13 @@ final class FabricPermissionService implements PermissionService {
                 trace.add("fabric-permissions-api="+tri);
                 return new PermissionDecision(true, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
             }
-            if (group != null) {
-                trace.add("fabric-permissions-api="+tri);
-                return withTrace(group, trace); // PML group overrides default/explicit-deny
-            }
-            if (tri != TriState.DEFAULT) {
+            if (tri == TriState.FALSE) {
                 trace.add("fabric-permissions-api="+tri);
                 return new PermissionDecision(false, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
+            if (group != null) {
+                trace.add("fabric-permissions-api="+tri);
+                return withTrace(group, trace);
             }
             boolean allowed = checkSource(source, n, defaultValue);
             trace.add("vanilla="+allowed);
@@ -183,13 +183,13 @@ final class FabricPermissionService implements PermissionService {
                 trace.add("fabric-permissions-api="+tri);
                 return new PermissionDecision(true, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
             }
+            if (tri == TriState.FALSE) {
+                trace.add("fabric-permissions-api="+tri);
+                return new PermissionDecision(false, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
+            }
             if (group != null) {
                 trace.add("fabric-permissions-api="+tri);
                 return withTrace(group, trace);
-            }
-            if (tri != TriState.DEFAULT) {
-                trace.add("fabric-permissions-api="+tri);
-                return new PermissionDecision(false, "fabric-permissions-api(world=" + safe(context.world()) + ")", defaultValue, n, trace);
             }
             boolean allowed = checkEntity(entity, n, defaultValue);
             trace.add("vanilla="+allowed);

@@ -58,14 +58,31 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
     @Override
     public boolean hasPermission(@Nullable String permission) {
         if (permission == null || permission.trim().isEmpty()) return true;
+        return hasPermission(permission, defaultForNode(permission.trim()));
+    }
+
+    @Override
+    public boolean hasPermission(@Nullable String permission, @NotNull PermissionDefault def) {
+        if (permission == null || permission.trim().isEmpty()) return true;
+        PermissionDefault effectiveDef = def == null ? defaultForNode(permission.trim()) : def;
         try {
             PermissionService svc = this.permissions;
             if (svc != null) {
-                return svc.check(this, permission.trim(), defaultForNode(permission));
+                return svc.check(this, permission.trim(), effectiveDef);
             }
-            return handle.hasPermission(permission);
+            // No PML permission service: respect Bukkit explicit permission, else declared default.
+            if (handle.isPermissionSet(permission) || handle.getServer().getPluginManager().getPermission(permission) != null) {
+                return handle.hasPermission(permission);
+            }
+            switch (effectiveDef) {
+                case TRUE: return true;
+                case FALSE: return false;
+                case NOT_OP: return !handle.isOp();
+                case OP:
+                default: return handle.isOp();
+            }
         } catch (Throwable t) {
-            return false;
+            return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
         }
     }
 

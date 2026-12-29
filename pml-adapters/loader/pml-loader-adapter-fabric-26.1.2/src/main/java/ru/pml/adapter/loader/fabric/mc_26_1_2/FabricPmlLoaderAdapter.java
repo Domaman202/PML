@@ -33,6 +33,8 @@ import ru.pml.api.display.v1.DisplayService;
 import ru.pml.api.network.v1.NetworkService;
 import ru.pml.core.command.v1.SimpleClientCommandService;
 import ru.pml.core.command.v1.SimpleCommandService;
+import ru.pml.core.command.v1.PermissionRegisteringClientCommandService;
+import ru.pml.core.command.v1.PermissionRegisteringCommandService;
 import ru.pml.core.config.v1.FileConfigFactory;
 import ru.pml.core.json.ModDiscoverer;
 import ru.pml.core.lifecycle.v1.SimpleEventBus;
@@ -388,48 +390,4 @@ public final class FabricPmlLoaderAdapter {
         }
     }
 
-    private static final class PermissionRegisteringCommandService implements CommandService {
-        private final CommandService delegate;
-        private final PermissionService permissions;
-
-        private PermissionRegisteringCommandService(CommandService delegate, PermissionService permissions) {
-            this.delegate = delegate;
-            this.permissions = permissions;
-        }
-
-        @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
-        @Override public boolean unregister(String name) { return delegate.unregister(name); }
-        @Override public Collection<CommandSpec> commands() { return delegate.commands(); }
-        @Override public Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(CommandSender sender, String label, List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public List<String> suggest(CommandSender sender, String label, List<String> args) { return delegate.suggest(sender, label, args); }
-    }
-
-    private static void registerPermissions(CommandSpec spec, PermissionService permissions) {
-        if (spec == null || permissions == null) return;
-        String node = spec.permission();
-        if (node != null && !node.trim().isEmpty()) {
-            PermissionDefault def = spec.permissionDefault() == null ? PermissionDefault.TRUE : spec.permissionDefault();
-            String desc = spec.description() == null ? "" : spec.description();
-            permissions.register(new PermissionNode(node, def, desc));
-        }
-        for (CommandSpec child : spec.children()) registerPermissions(child, permissions);
-    }
-
-    private static final class PermissionRegisteringClientCommandService implements ClientCommandService {
-        private final ClientCommandService delegate;
-        private final PermissionService permissions;
-
-        private PermissionRegisteringClientCommandService(ClientCommandService delegate, PermissionService permissions) {
-            this.delegate = delegate;
-            this.permissions = permissions;
-        }
-
-        @Override public void register(CommandSpec command) { registerPermissions(command, permissions); delegate.register(command); }
-        @Override public boolean unregister(String name) { return delegate.unregister(name); }
-        @Override public Collection<CommandSpec> commands() { return delegate.commands(); }
-        @Override public Optional<CommandSpec> get(String name) { return delegate.get(name); }
-        @Override public boolean dispatch(CommandSender sender, String label, List<String> args) { return delegate.dispatch(sender, label, args); }
-        @Override public List<String> suggest(CommandSender sender, String label, List<String> args) { return delegate.suggest(sender, label, args); }
-    }
 }

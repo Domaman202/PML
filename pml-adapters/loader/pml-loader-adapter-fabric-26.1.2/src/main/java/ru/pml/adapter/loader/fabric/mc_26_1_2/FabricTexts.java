@@ -103,4 +103,14 @@ final class FabricTexts {
             return style;
         }
     }
+
+    static @NotNull Text fromMinecraft(@NotNull Component component) {
+        try {
+            // Best-effort: preserve visible text. (Full style round-trip is not required for item metadata.)
+            String s = component.getString();
+            return Text.literal(s == null ? "" : s);
+        } catch (Throwable t) {
+            return Text.empty();
+        }
+    }
 }

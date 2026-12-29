@@ -65,8 +65,11 @@ public interface CommandService {
         CommandSpec root = rootOpt.get();
         CommandSpec.Builder b = CommandSpec.builder(root.name())
                 .description(root.description())
-                .permission(root.permission())
-                .hidden(root.hidden());
+                .permission(root.permission(), root.permissionDefault())
+                .hidden(root.hidden())
+                .async(root.async());
+        if (root.playerOnly()) b.playerOnly();
+        if (root.consoleOnly()) b.consoleOnly();
         for (String alias : root.aliases()) b.aliases(alias);
         for (CommandArg arg : root.args()) b.arg(arg);
         if (root.handler() != null) b.executes(root.handler());

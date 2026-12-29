@@ -1,11 +1,6 @@
 package ru.pml.api.gui.v1;
 
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.gui.v1.Menu;
-import ru.pml.api.gui.v1.MenuItem;
-import ru.pml.api.gui.v1.MenuRules;
-import ru.pml.api.gui.v1.MenuService;
-import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.text.v1.Text;
 
@@ -16,19 +11,21 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * PaginatedMenu с состоянием страницы внутри MenuHandle (GUI v2.1).
+ * Пагинированное меню с состоянием страницы внутри MenuHandle.
  */
 public final class PagedMenu<T> {
     private final Text title;
     private final int rows;
     private final List<T> entries = new ArrayList<T>();
     private final Function<T, MenuItem> renderer;
-    private final MenuRules rules;
+    private MenuRules rules;
     private int previousSlot = -1;
     private int nextSlot = -1;
     private MenuItem previousItem;
     private MenuItem nextItem;
     private MenuItem filler;
+    private java.util.function.Consumer<PlayerAudience> onClose;
+    private java.util.function.Consumer<MenuHandle> onOpen;
 
     public PagedMenu(@NotNull Text title, int rows, @NotNull Function<T, MenuItem> renderer) {
         this.title = Objects.requireNonNull(title, "title");
@@ -39,6 +36,9 @@ public final class PagedMenu<T> {
 
     public @NotNull PagedMenu<T> entries(@NotNull List<T> entries) { this.entries.clear(); if (entries != null) this.entries.addAll(entries); return this; }
     public @NotNull PagedMenu<T> filler(@NotNull MenuItem filler) { this.filler = filler; return this; }
+    public @NotNull PagedMenu<T> rules(@NotNull MenuRules rules) { this.rules = Objects.requireNonNull(rules, "rules"); return this; }
+    public @NotNull PagedMenu<T> onClose(java.util.function.Consumer<PlayerAudience> onClose) { this.onClose = onClose; return this; }
+    public @NotNull PagedMenu<T> onOpen(java.util.function.Consumer<MenuHandle> onOpen) { this.onOpen = onOpen; return this; }
     public @NotNull PagedMenu<T> nav(int previousSlot, @NotNull MenuItem previousItem, int nextSlot, @NotNull MenuItem nextItem) {
         this.previousSlot = previousSlot; this.previousItem = previousItem; this.nextSlot = nextSlot; this.nextItem = nextItem; return this;
     }
@@ -57,11 +57,13 @@ public final class PagedMenu<T> {
         handle.setTotalPages(totalPages(ps));
         final Runnable[] render = new Runnable[1];
         render[0] = () -> {
-            int p = Math.max(0, Math.min(handle.page(), totalPages(ps) - 1));
+            int total = totalPages(ps);
+            int p = Math.max(0, Math.min(handle.page(), total - 1));
+            if (p != handle.page()) handle.page(p);
             int size = rows * 9;
             // fill all with filler/clear
             for (int i = 0; i < size; i++) {
-                if (filler != null) handle.setItem(i, MenuItem.builder(i).item(filler.itemId()).name(filler.name()).lore(filler.lore()).amount(filler.amount()).build());
+                if (filler != null) handle.setItem(i, copyItem(i, filler, null));
                 else handle.clearItem(i);
             }
             int from = p * ps;
@@ -72,17 +74,14 @@ public final class PagedMenu<T> {
                 if (it == null) continue;
                 while (slot == previousSlot || slot == nextSlot) slot++;
                 if (slot >= size) break;
-                final int s = slot;
-                handle.setItem(s, MenuItem.builder(s).item(it.itemId()).name(it.name()).lore(it.lore()).amount(it.amount()).onClick(it.onClick()).build());
+                handle.setItem(slot, copyItem(slot, it, it.onClick()));
                 slot++;
             }
             if (p > 0 && previousItem != null && previousSlot >= 0) {
-                handle.setItem(previousSlot, MenuItem.builder(previousSlot).item(previousItem.itemId()).name(previousItem.name()).lore(previousItem.lore()).amount(previousItem.amount())
-                        .onClick(c -> { handle.page(handle.page() - 1); render[0].run(); }).build());
+                handle.setItem(previousSlot, copyItem(previousSlot, previousItem, c -> { handle.page(handle.page() - 1); render[0].run(); }));
             }
-            if (p + 1 < totalPages(ps) && nextItem != null && nextSlot >= 0) {
-                handle.setItem(nextSlot, MenuItem.builder(nextSlot).item(nextItem.itemId()).name(nextItem.name()).lore(nextItem.lore()).amount(nextItem.amount())
-                        .onClick(c -> { handle.page(handle.page() + 1); render[0].run(); }).build());
+            if (p + 1 < total && nextItem != null && nextSlot >= 0) {
+                handle.setItem(nextSlot, copyItem(nextSlot, nextItem, c -> { handle.page(handle.page() + 1); render[0].run(); }));
             }
             handle.update();
         };
@@ -96,6 +95,8 @@ public final class PagedMenu<T> {
         int p = Math.max(0, Math.min(page, total - 1));
         Menu.Builder b = Menu.builder().title(title).rows(rows).rules(rules);
         if (filler != null) b.filler(filler);
+        if (onClose != null) b.onClose(onClose);
+        if (onOpen != null) b.onOpen(onOpen);
         int from = p * pageSize;
         int to = Math.min(entries.size(), from + pageSize);
         int slot = 0;
@@ -104,10 +105,21 @@ public final class PagedMenu<T> {
             if (it == null) continue;
             while (slot == previousSlot || slot == nextSlot) slot++;
             if (slot >= rows * 9) break;
-            final int s = slot;
-            b.item(MenuItem.builder(s).item(it.itemId()).name(it.name()).lore(it.lore()).amount(it.amount()).onClick(it.onClick()).build());
+            b.item(copyItem(slot, it, it.onClick()));
             slot++;
         }
+        if (p > 0 && previousItem != null && previousSlot >= 0) b.item(copyItem(previousSlot, previousItem, null));
+        if (p + 1 < total && nextItem != null && nextSlot >= 0) b.item(copyItem(nextSlot, nextItem, null));
+        return b.build();
+    }
+
+    private static @NotNull MenuItem copyItem(int slot, @NotNull MenuItem src, java.util.function.Consumer<MenuClick> onClick) {
+        MenuItem.Builder b = MenuItem.builder(slot)
+                .item(src.itemId())
+                .name(src.name())
+                .lore(src.lore())
+                .amount(src.amount());
+        if (onClick != null) b.onClick(onClick);
         return b.build();
     }
 }

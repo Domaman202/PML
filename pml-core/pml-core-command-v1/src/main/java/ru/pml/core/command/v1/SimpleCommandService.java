@@ -6,6 +6,7 @@ import ru.pml.api.command.v1.CommandContext;
 import ru.pml.api.command.v1.CommandSender;
 import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
+import ru.pml.api.command.v1.CommandMessages;
 import ru.pml.api.command.v1.SuggestionContext;
 import ru.pml.api.permission.v1.PermissionContext;
 import ru.pml.api.permission.v1.PermissionDefault;
@@ -39,6 +40,7 @@ public final class SimpleCommandService implements CommandService {
     private final List<CommandSpec> roots = new ArrayList<CommandSpec>();
     private final Object lock = new Object();
     private volatile PlatformContext platformContext;
+    private final CommandMessages messages = new CommandMessages();
 
     public SimpleCommandService() { this(null); }
     public SimpleCommandService(PlatformContext platformContext) { this.platformContext = platformContext; }
@@ -119,7 +121,7 @@ public final class SimpleCommandService implements CommandService {
             return true;
         }
         if (root.consoleOnly() && !sender.isConsole()) {
-            sender.sendMessage("§cЭту команду может выполнять только консоль.");
+            sender.sendMessage("§c" + messages.format("command.error.console_only", java.util.Collections.<String,String>emptyMap(), "Эту команду может выполнять только консоль."));
             return true;
         }
 
@@ -133,7 +135,9 @@ public final class SimpleCommandService implements CommandService {
         {
             CommandSpec cursor = root;
             if (!hasPermission(sender, cursor)) {
-                sender.sendMessage("§cНет прав: " + cursor.permission());
+                Map<String,String> a = new LinkedHashMap<String,String>();
+                a.put("node", String.valueOf(cursor.permission()));
+                sender.sendMessage("§c" + messages.format("command.error.no_permission", a, "Нет прав: " + cursor.permission()));
                 return true;
             }
             for (String seg : match.path) {
@@ -141,7 +145,9 @@ public final class SimpleCommandService implements CommandService {
                 if (next == null) break;
                 cursor = next;
                 if (!hasPermission(sender, cursor)) {
-                    sender.sendMessage("§cНет прав: " + cursor.permission());
+                    Map<String,String> a = new LinkedHashMap<String,String>();
+                    a.put("node", String.valueOf(cursor.permission()));
+                    sender.sendMessage("§c" + messages.format("command.error.no_permission", a, "Нет прав: " + cursor.permission()));
                     return true;
                 }
             }
@@ -199,7 +205,9 @@ public final class SimpleCommandService implements CommandService {
         ParseArgsResult parsed = parseArgs(target.args(), tail);
         if (parsed.error != null) {
             sender.sendMessage("§c" + parsed.error);
-            sender.sendMessage("§7Использование: §f" + usage(target, label, match.path));
+            Map<String,String> ua = new LinkedHashMap<String,String>();
+            ua.put("usage", usage(target, label, match.path));
+            sender.sendMessage("§7" + messages.format("command.usage", ua, "Использование: " + usage(target, label, match.path)));
             sendHelpHint(sender, label, match.path, target);
             return true;
         }
@@ -209,11 +217,15 @@ public final class SimpleCommandService implements CommandService {
             if (arg == null) continue;
             if (!parsed.parsedByIndex.containsKey(i)) continue; // optional arg not provided
             if (arg.isPlayerOnly() && !sender.isPlayer()) {
-                sender.sendMessage("§cАргумент '" + arg.name() + "' доступен только игроку.");
+                Map<String,String> a = new LinkedHashMap<String,String>();
+                a.put("arg", arg.name());
+                sender.sendMessage("§c" + messages.format("command.error.arg_player_only", a, "Аргумент '" + arg.name() + "' доступен только игроку."));
                 return true;
             }
             if (arg.isConsoleOnly() && !sender.isConsole()) {
-                sender.sendMessage("§cАргумент '" + arg.name() + "' доступен только консоли.");
+                Map<String,String> a = new LinkedHashMap<String,String>();
+                a.put("arg", arg.name());
+                sender.sendMessage("§c" + messages.format("command.error.arg_console_only", a, "Аргумент '" + arg.name() + "' доступен только консоли."));
                 return true;
             }
             if (arg.permission() != null && !hasPermission(sender, arg.permission(), arg.permissionDefault())) {
@@ -229,7 +241,11 @@ public final class SimpleCommandService implements CommandService {
                 try {
                     asyncTarget.handler().execute(ctx);
                 } catch (Throwable t) {
-                    try { sender.sendMessage("§cОшибка выполнения команды: §f" + safeMessage(t)); } catch (Throwable ignored) {}
+                    try {
+                        Map<String,String> a = new LinkedHashMap<String,String>();
+                        a.put("reason", safeMessage(t));
+                        sender.sendMessage("§c" + messages.format("command.error.execution", a, "Ошибка выполнения команды: " + safeMessage(t)));
+                    } catch (Throwable ignored) {}
                 }
             });
             return true;
@@ -237,9 +253,13 @@ public final class SimpleCommandService implements CommandService {
         try {
             target.handler().execute(ctx);
         } catch (Exception e) {
-            sender.sendMessage("§cОшибка выполнения команды: §f" + safeMessage(e));
+            Map<String,String> a = new LinkedHashMap<String,String>();
+            a.put("reason", safeMessage(e));
+            sender.sendMessage("§c" + messages.format("command.error.execution", a, "Ошибка выполнения команды: " + safeMessage(e)));
         } catch (Throwable t) {
-            sender.sendMessage("§cОшибка выполнения команды: §f" + String.valueOf(t));
+            Map<String,String> a = new LinkedHashMap<String,String>();
+            a.put("reason", String.valueOf(t));
+            sender.sendMessage("§c" + messages.format("command.error.execution", a, "Ошибка выполнения команды: " + String.valueOf(t)));
         }
         return true;
     }
@@ -449,15 +469,16 @@ public final class SimpleCommandService implements CommandService {
 
     private boolean hasPermission(CommandSender sender, String permission, PermissionDefault def) {
         if (permission == null || permission.trim().isEmpty()) return true;
+        PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
         PlatformContext ctx = this.platformContext;
         if (ctx != null) {
             PermissionService ps = ctx.optionalService(PermissionService.class).orElse(null);
             if (ps != null) {
                 PermissionContext pctx = buildPermissionContext(sender);
-                return ps.check(pctx, permission, def == null ? PermissionDefault.OP : def);
+                return ps.check(pctx, permission, effectiveDef);
             }
         }
-        return sender.hasPermission(permission);
+        return sender.hasPermission(permission, effectiveDef);
     }
 
     private @NotNull PermissionContext buildPermissionContext(CommandSender sender) {
@@ -625,7 +646,9 @@ public final class SimpleCommandService implements CommandService {
     private void sendHelp(CommandSender sender, String label, List<String> path, CommandSpec cmd) {
         String full = joinPath(label, path);
         sender.sendMessage("§6§l" + full + "§r" + (cmd.description().isEmpty() ? "" : " §7- §f" + cmd.description()));
-        sender.sendMessage("§7Использование: §f" + cmd.usage(full));
+        Map<String,String> ua = new LinkedHashMap<String,String>();
+        ua.put("usage", cmd.usage(full));
+        sender.sendMessage("§7" + messages.format("command.usage", ua, "Использование: " + cmd.usage(full)));
         if (!cmd.aliases().isEmpty()) {
             sender.sendMessage("§7Алиасы: §f" + join(cmd.aliases(), ", "));
         }

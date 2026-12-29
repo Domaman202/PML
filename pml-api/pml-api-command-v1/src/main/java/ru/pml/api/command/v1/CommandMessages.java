@@ -29,6 +29,7 @@ public final class CommandMessages {
         put("command.error.not_enough_tokens", "Недостаточно аргументов: '{arg}' требует {arity} токен(ов).");
         put("command.error.parse", "{message}");
         put("command.error.execution", "Ошибка выполнения команды: {reason}");
+        put("command.usage", "Использование: {usage}");
     }
 
     public @NotNull String locale() { return locale; }

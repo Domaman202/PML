@@ -15,6 +15,10 @@ import java.util.Objects;
 
 /**
  * Портируемый сервис отображения: bossbar, tablist, sidebar.
+ *
+ * <p>Контракт (best-effort, platform-specific реализация): методы предназначены для вызова с корректным
+ * platform player handle; {@code remove*} операции должны быть идемпотентными; {@code setSidebar} заменяет
+ * предыдущий sidebar игрока.</p>
  */
 @Stable
 public interface DisplayService {

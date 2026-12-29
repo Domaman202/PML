@@ -80,11 +80,8 @@ final class FabricDisplayService implements DisplayService {
                 ));
             }
         } catch (Throwable t) {
-            // Fallback to safe visible output instead of breaking command flow.
-            p.sendSystemMessage(FabricTexts.toMinecraft(sidebar.title() == null ? Text.empty() : sidebar.title()));
-            for (Text line : sidebar.lines()) {
-                p.sendSystemMessage(FabricTexts.toMinecraft(line == null ? Text.empty() : line));
-            }
+            // Не спамим чат: логируем и оставляем UI без обновления.
+            try { ru.pml.loader.api.Logger.get("DISPLAY").warn("Sidebar update failed: " + t); } catch (Throwable ignored) {}
         }
     }
 

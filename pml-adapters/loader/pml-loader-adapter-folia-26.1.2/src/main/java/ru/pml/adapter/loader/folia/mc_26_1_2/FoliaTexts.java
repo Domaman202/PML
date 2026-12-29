@@ -89,4 +89,13 @@ final class FoliaTexts {
             default: return null;
         }
     }
+
+    static @NotNull ru.pml.api.text.v1.Text fromAdventure(@NotNull Component component) {
+        try {
+            String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component);
+            return ru.pml.api.text.v1.Text.literal(plain == null ? "" : plain);
+        } catch (Throwable t) {
+            return ru.pml.api.text.v1.Text.empty();
+        }
+    }
 }

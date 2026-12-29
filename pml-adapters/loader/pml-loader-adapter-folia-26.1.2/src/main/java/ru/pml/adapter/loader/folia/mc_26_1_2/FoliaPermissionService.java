@@ -149,10 +149,7 @@ final class FoliaPermissionService implements PermissionService {
         if (hasExplicit) {
             boolean allowed = sender.hasPermission(n);
             trace.add("bukkit-explicit="+allowed);
-            if (allowed) return new PermissionDecision(true, "bukkit-explicit", defaultValue, n, trace);
-            // explicit deny does NOT override PML group grant
-            if (group != null) { trace.add("override=bukkit-deny-but-group"); return withTrace(group, trace); }
-            return new PermissionDecision(false, "bukkit-explicit", defaultValue, n, trace);
+            return new PermissionDecision(allowed, "bukkit-explicit", defaultValue, n, trace);
         }
 
         if (group != null) return withTrace(group, trace);

@@ -3,6 +3,7 @@ package ru.pml.api.command.v1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Stable;
+import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.text.v1.Text;
 
 import java.util.UUID;
@@ -31,6 +32,15 @@ public interface CommandSender {
      * @return {@code true}, если доступ разрешён
      */
     boolean hasPermission(@Nullable String permission);
+
+    /**
+     * Проверяет право доступа с учётом значения по умолчанию (когда permission service недоступен/не определил).
+     * По умолчанию делегирует в {@link #hasPermission(String)} для обратной совместимости.
+     */
+    default boolean hasPermission(@Nullable String permission, @NotNull PermissionDefault def) {
+        if (permission == null || permission.trim().isEmpty()) return true;
+        return hasPermission(permission);
+    }
 
     /** @return {@code true} для консольного/серверного отправителя */
     boolean isConsole();

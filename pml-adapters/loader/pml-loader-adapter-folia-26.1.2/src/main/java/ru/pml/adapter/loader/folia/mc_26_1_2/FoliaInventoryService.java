@@ -148,13 +148,63 @@ final class FoliaInventoryService implements InventoryService {
         try {
             if (it.getType().getKey() != null) id = it.getType().getKey().toString();
         } catch (Throwable ignored) {}
-        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).amount(it.getAmount());
+        ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).amount(Math.max(1, it.getAmount()));
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
             try {
-                if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName()));
+                net.kyori.adventure.text.Component dn = meta.displayName();
+                if (dn != null) b.name(FoliaTexts.fromAdventure(dn));
+                else if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName()));
+            } catch (Throwable t) {
+                try { if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName())); } catch (Throwable ignored) {}
+            }
+            try {
+                List<net.kyori.adventure.text.Component> lore = meta.lore();
+                if (lore != null && !lore.isEmpty()) {
+                    List<Text> out = new ArrayList<Text>();
+                    for (net.kyori.adventure.text.Component line : lore) out.add(line == null ? Text.empty() : FoliaTexts.fromAdventure(line));
+                    b.lore(out);
+                } else if (meta.hasLore()) {
+                    List<String> legacy = meta.getLore();
+                    if (legacy != null) {
+                        List<Text> out = new ArrayList<Text>();
+                        for (String line : legacy) out.add(Text.literal(line == null ? "" : line));
+                        b.lore(out);
+                    }
+                }
+            } catch (Throwable ignored) {}
+            try {
+                if (meta.hasCustomModelData()) b.customModelData(Integer.valueOf(meta.getCustomModelData()));
+            } catch (Throwable ignored) {}
+            try {
+                Boolean glint = meta.getEnchantmentGlintOverride();
+                if (glint != null) b.glint(glint.booleanValue());
+            } catch (Throwable ignored) {}
+            try {
+                for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> e : meta.getEnchants().entrySet()) {
+                    if (e.getKey() == null) continue;
+                    String key = e.getKey().getKey() == null ? null : e.getKey().getKey().toString();
+                    if (key != null) b.enchant(key, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
+                }
+            } catch (Throwable ignored) {}
+            try {
+                org.bukkit.persistence.PersistentDataContainer pdc = meta.getPersistentDataContainer();
+                for (org.bukkit.NamespacedKey k : pdc.getKeys()) {
+                    if (k == null) continue;
+                    try {
+                        String v = pdc.get(k, org.bukkit.persistence.PersistentDataType.STRING);
+                        if (v != null) b.component(k.toString(), v);
+                    } catch (Throwable ignoredOne) {}
+                }
             } catch (Throwable ignored) {}
         }
+        // common meta components
+        try {
+            if (it.getType() != null && it.getType().getMaxDurability() > 0 && meta instanceof org.bukkit.inventory.meta.Damageable) {
+                int damage = ((org.bukkit.inventory.meta.Damageable) meta).getDamage();
+                if (damage > 0) b.component("minecraft:damage", String.valueOf(damage));
+            }
+        } catch (Throwable ignored) {}
         return b.build();
     }
 

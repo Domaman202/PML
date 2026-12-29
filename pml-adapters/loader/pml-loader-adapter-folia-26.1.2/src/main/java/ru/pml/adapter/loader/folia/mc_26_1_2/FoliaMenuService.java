@@ -58,20 +58,7 @@ final class FoliaMenuService implements MenuService, Listener {
     public @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final Player p = playerHandle(player);
         final Menu m = menu;
-        FoliaCompat.runOnPlayer(plugin, p, () -> {
-            Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
-            for (MenuItem item : m.items().values()) {
-                if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
-                inv.setItem(item.slot(), toStack(item));
-            }
-            if (m.filler() != null) {
-                for (int i = 0; i < inv.getSize(); i++) {
-                    if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
-                }
-            }
-            sessions.put(p.getUniqueId(), new MenuSession(m, inv));
-            p.openInventory(inv);
-        });
+        final MenuSession session = new MenuSession(m, null);
         MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
@@ -119,10 +106,110 @@ final class FoliaMenuService implements MenuService, Listener {
             } catch (Throwable ignored) {}
             return () -> running.set(false);
         });
-        if (m.onOpen() != null) {
-            try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
-        }
+        session.handle = handle;
+        FoliaCompat.runOnPlayer(plugin, p, () -> {
+            try {
+                Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
+                for (MenuItem item : m.items().values()) {
+                    if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
+                    inv.setItem(item.slot(), toStack(item));
+                }
+                if (m.filler() != null) {
+                    for (int i = 0; i < inv.getSize(); i++) {
+                        if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
+                    }
+                }
+                MenuSession real = new MenuSession(m, inv);
+                real.handle = handle;
+                sessions.put(p.getUniqueId(), real);
+                p.openInventory(inv);
+                if (m.onOpen() != null) {
+                    try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+                }
+            } catch (Throwable t) {
+                cleanupSession(p.getUniqueId(), session, player);
+                cleanupSession(p.getUniqueId(), sessions.get(p.getUniqueId()), player);
+            }
+        });
         return Optional.<MenuHandle>of(handle);
+    }
+
+    @Override
+    public @NotNull java.util.concurrent.CompletableFuture<Optional<MenuHandle>> openMenuAsync(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        final java.util.concurrent.CompletableFuture<Optional<MenuHandle>> fut = new java.util.concurrent.CompletableFuture<Optional<MenuHandle>>();
+        final Player p = playerHandle(player);
+        final Menu m = menu;
+        final MenuSession session = new MenuSession(m, null);
+        MenuHandle base = new MenuHandle() {
+            @Override public @NotNull PlayerAudience player() { return player; }
+            @Override public void update() { FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} }); }
+            @Override public void setItem(int slot, @NotNull MenuItem item) {
+                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                    MenuSession s = sessions.get(p.getUniqueId());
+                    if (s == null) return;
+                    if (slot < 0 || slot >= s.inventory.getSize()) return;
+                    s.inventory.setItem(slot, toStack(item));
+                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                });
+            }
+            @Override public void clearItem(int slot) {
+                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                    MenuSession s = sessions.get(p.getUniqueId());
+                    if (s == null) return;
+                    if (slot < 0 || slot >= s.inventory.getSize()) return;
+                    s.inventory.setItem(slot, null);
+                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                });
+            }
+            @Override public void close() { FoliaMenuService.this.close(player); }
+            @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
+        };
+        ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+            final Runnable[] ref = new Runnable[1];
+            ref[0] = () -> {
+                if (!running.get() || !base.isOpen()) return;
+                try { task.run(); } catch (Throwable ignored) {}
+                try {
+                    Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
+                        if (running.get() && base.isOpen()) ref[0].run();
+                    }, Math.max(1L, periodTicks));
+                } catch (Throwable t) { }
+            };
+            try {
+                Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
+                    if (running.get() && base.isOpen()) ref[0].run();
+                }, Math.max(1L, periodTicks));
+            } catch (Throwable ignored) {}
+            return () -> running.set(false);
+        });
+        session.handle = handle;
+        FoliaCompat.runOnPlayer(plugin, p, () -> {
+            try {
+                Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
+                for (MenuItem item : m.items().values()) {
+                    if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
+                    inv.setItem(item.slot(), toStack(item));
+                }
+                if (m.filler() != null) {
+                    for (int i = 0; i < inv.getSize(); i++) {
+                        if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
+                    }
+                }
+                MenuSession real = new MenuSession(m, inv);
+                real.handle = handle;
+                sessions.put(p.getUniqueId(), real);
+                p.openInventory(inv);
+                if (m.onOpen() != null) {
+                    try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+                }
+                fut.complete(Optional.<MenuHandle>of(handle));
+            } catch (Throwable t) {
+                cleanupSession(p.getUniqueId(), sessions.get(p.getUniqueId()), player);
+                fut.complete(Optional.<MenuHandle>empty());
+            }
+        });
+        return fut;
     }
 
     @Override
@@ -141,6 +228,8 @@ final class FoliaMenuService implements MenuService, Listener {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
+        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
+        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
             try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
         }
@@ -334,6 +423,7 @@ final class FoliaMenuService implements MenuService, Listener {
         final Menu menu;
         final Inventory inventory;
         final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        volatile ru.pml.api.gui.v1.SimplePagedMenuHandle handle;
         MenuSession(Menu menu, Inventory inventory) { this.menu = menu; this.inventory = inventory; }
     }
 }

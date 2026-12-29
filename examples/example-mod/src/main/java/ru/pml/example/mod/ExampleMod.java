@@ -15,7 +15,6 @@ import ru.pml.api.config.v1.ConfigSchema;
 import ru.pml.api.config.v1.ConfigValidation;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
-import ru.pml.api.gui.v1.PaginatedMenu;
 import ru.pml.api.inventory.v1.InventoryService;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -606,19 +605,15 @@ public final class ExampleMod implements UniversalMod {
             return b.build();
         }
 
-        // Демонстрация готового компонента PaginatedMenu
-        PaginatedMenu<String> pm = new PaginatedMenu<String>(
-                Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold(),
-                3,
-                s -> MenuItem.builder(13).item("minecraft:book").name(Text.literal(s).color(TextColor.YELLOW))
-                        .addLore(Text.literal("PaginatedMenu компонент").color(TextColor.GRAY))
-                        .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
-                        .build()
-        ).entries(Arrays.asList("Инфо"));
-        Menu built = pm.page(0).build(1);
-        // Добавим кнопку назад/закрыть поверх (простая демонстрация компонента)
-        Menu.Builder b2 = Menu.builder().title(built.title()).rows(built.rows()).rules(rules);
-        for (Map.Entry<Integer, MenuItem> e : built.items().entrySet()) b2.item(e.getValue());
+        // Демонстрация второй страницы (пагинация)
+        Menu.Builder b2 = Menu.builder()
+                .title(Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold())
+                .rows(3)
+                .rules(rules);
+        b2.item(MenuItem.builder(13).item("minecraft:book").name(Text.literal("Инфо").color(TextColor.YELLOW))
+                .addLore(Text.literal("Страница 2").color(TextColor.GRAY))
+                .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
+                .build());
         b2.item(MenuItem.builder(10).item("minecraft:arrow").name(Text.literal("Пред. страница").color(TextColor.AQUA)).onClick(click -> openPage.accept(0)).build());
         b2.item(MenuItem.builder(22).item("minecraft:barrier").name(Text.literal("Закрыть").color(TextColor.RED)).onClick(MenuClick::close).build());
         return b2.build();

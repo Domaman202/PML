@@ -15,6 +15,11 @@ import java.util.Set;
  *
  * <p>{@code subject} — платформенный объект (например, command sender/player handle)
  * или обёртка, которую понимает активный адаптер.</p>
+ *
+ * <p>Контракт разрешения (рекомендуемый для адаптеров): явное решение платформы (allow/deny)
+ * имеет приоритет, затем явное решение PML-групп/assignment'ов, затем platform/vanilla default
+ * и {@link PermissionDefault}. Реализации должны возвращать согласованный результат из
+ * {@link #check(Object, String, PermissionDefault)} и {@link #resolve(Object, String, PermissionDefault)}.</p>
  */
 @Stable
 public interface PermissionService {

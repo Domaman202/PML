@@ -68,8 +68,7 @@ configurations.compileClasspath {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    // Folia 1.21.4 plugin remapper (bundled ASM/tooling) cannot read Java 25 classfiles (major 69).
-    options.release = 21
+    options.release = 25
 }
 
 jar {

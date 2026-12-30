@@ -32,6 +32,7 @@ import ru.pml.api.command.v1.Args;
 import ru.pml.api.command.v1.CommandContext2;
 import ru.pml.api.command.v1.Suggestions;
 import ru.pml.api.display.v1.LiveTabList;
+import ru.pml.api.display.v1.LiveSidebar;
 import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.ModScope;
@@ -46,11 +47,14 @@ import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.PlayerEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
+import ru.pml.api.network.v1.NetworkChannel;
 import ru.pml.api.network.v1.NetworkService;
+import ru.pml.api.network.v1.Versioned;
 import ru.pml.api.network.v1.Payloads;
 import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
+import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.ServerService;
 import ru.pml.api.text.v1.Text;
@@ -73,7 +77,7 @@ public final class ExampleMod implements UniversalMod {
 
     private static final class CounterView {
         final AtomicReference<MenuHandle> handle = new AtomicReference<MenuHandle>();
-        final AtomicReference<Consumer<ru.pml.api.gui.v1.MenuClick>> click = new AtomicReference<Consumer<ru.pml.api.gui.v1.MenuClick>>();
+        final AtomicReference<Consumer<MenuClick>> click = new AtomicReference<Consumer<MenuClick>>();
         volatile int page = 0;
     }
 
@@ -116,7 +120,7 @@ public final class ExampleMod implements UniversalMod {
 
         // Network demo: typed + versioned channel (explicit capability check before send).
         final ru.pml.api.network.v1.NetworkChannel<ru.pml.api.network.v1.Versioned<String>> PING =
-                ru.pml.api.network.v1.NetworkChannel.bidirectional(
+                NetworkChannel.bidirectional(
                         Identifier.of("pml:ping"),
                         Payloads.versioned(1, Payloads.utf8String()));
         ctx.optionalService(NetworkService.class).ifPresent(net -> {
@@ -188,7 +192,7 @@ public final class ExampleMod implements UniversalMod {
                                     ctx.optionalService(DisplayService.class).ifPresent(display -> {
                                         try {
                                             display.openActionBar(pa, Text.literal("PML привет от " + c.senderName()).color(TextColor.AQUA));
-                                            ru.pml.api.display.v1.LiveSidebar sb = display.openSidebar(pa, Sidebar.builder()
+                                            LiveSidebar sb = display.openSidebar(pa, Sidebar.builder()
                                                     .title(Text.literal("PML").color(TextColor.GREEN).bold())
                                                     .line(Text.literal("Привет: ").color(TextColor.GRAY).append(Text.literal(name).color(TextColor.WHITE)))
                                                     .build());
@@ -202,7 +206,7 @@ public final class ExampleMod implements UniversalMod {
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
                                             if (net.canSendToPlayer(pa.handle(), PING.id())) {
-                                                net.sendToPlayer(pa.handle(), PING, ru.pml.api.network.v1.Versioned.of(1, "hello:" + name));
+                                                net.sendToPlayer(pa.handle(), PING, Versioned.of(1, "hello:" + name));
                                             } else {
                                                 pa.sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                                         .append(Text.literal("Peer не объявил канал pml:ping (handshake/capabilities)").color(TextColor.YELLOW)));
@@ -282,7 +286,7 @@ public final class ExampleMod implements UniversalMod {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Сервис сервера недоступен").color(TextColor.GRAY)));
                             return;
                         }
-                        Optional<ru.pml.api.server.v1.Audience> target = serverOpt.get().player(c.sender().name());
+                        Optional<Audience> target = serverOpt.get().player(c.sender().name());
                         if (!target.isPresent() || !(target.get() instanceof PlayerAudience)) {
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.RED).append(Text.literal("Эту команду может использовать только игрок").color(TextColor.GRAY)));
                             return;
@@ -459,7 +463,7 @@ public final class ExampleMod implements UniversalMod {
             ServerService server = serverOpt.get();
 
             Runnable showJoinUi = () -> {
-                Optional<ru.pml.api.server.v1.Audience> audienceOpt = server.player(event.playerId());
+                Optional<Audience> audienceOpt = server.player(event.playerId());
                 if (!audienceOpt.isPresent() || !(audienceOpt.get() instanceof PlayerAudience)) return;
                 PlayerAudience pa = (PlayerAudience) audienceOpt.get();
                 pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
@@ -470,7 +474,7 @@ public final class ExampleMod implements UniversalMod {
 
             // Небольшая задержка: на join игрок может ещё не быть виден в ServerService/onlinePlayers(),
             // а клиент может быть не готов к title/tab/sidebar пакетам.
-            Optional<ru.pml.api.scheduler.v1.Scheduler> scheduler = ctx.optionalService(Scheduler.class);
+            Optional<Scheduler> scheduler = ctx.optionalService(Scheduler.class);
             if (scheduler.isPresent()) {
                 Scheduler sch = scheduler.get();
                 Object nativePlayer = event.nativePlayer();
@@ -520,7 +524,7 @@ public final class ExampleMod implements UniversalMod {
     private void refreshOnlineUi(@NotNull PlatformContext ctx) {
         Optional<ServerService> serverOpt = ctx.optionalService(ServerService.class);
         if (!serverOpt.isPresent()) return;
-        for (ru.pml.api.server.v1.Audience a : serverOpt.get().onlinePlayers()) {
+        for (Audience a : serverOpt.get().onlinePlayers()) {
             if (a instanceof PlayerAudience) {
                 showUiForPlayer(ctx, (PlayerAudience) a, a.handle());
             }
@@ -560,7 +564,7 @@ public final class ExampleMod implements UniversalMod {
     }
 
     private void broadcastCounter(int n) {
-        for (java.util.Map.Entry<java.util.UUID, CounterView> e : counterMenus.entrySet()) {
+        for (Map.Entry<UUID, CounterView> e : counterMenus.entrySet()) {
             CounterView v = e.getValue();
             MenuHandle h = v.handle.get();
             if (h == null || !h.isOpen()) {

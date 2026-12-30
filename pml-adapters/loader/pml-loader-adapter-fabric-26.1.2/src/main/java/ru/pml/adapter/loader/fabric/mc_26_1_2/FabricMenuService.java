@@ -26,6 +26,7 @@ import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
+import ru.pml.api.gui.v1.SimplePagedMenuHandle;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
@@ -39,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Fabric реализация {@link MenuService} на базе серверного {@link ChestMenu}.
@@ -47,8 +49,8 @@ final class FabricMenuService implements MenuService {
     private static final class Session {
         final Menu menu;
         final SimpleContainer container;
-        volatile ru.pml.api.gui.v1.SimplePagedMenuHandle handle;
-        final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        volatile SimplePagedMenuHandle handle;
+        final AtomicBoolean closed = new AtomicBoolean(false);
         Session(Menu menu, SimpleContainer container) { this.menu = menu; this.container = container; }
     }
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<UUID, Session>();
@@ -111,17 +113,17 @@ final class FabricMenuService implements MenuService {
                 @Override public void close() { FabricMenuService.this.close(player); }
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
             };
-            ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            SimplePagedMenuHandle handle = new SimplePagedMenuHandle(base, (periodTicks, task) -> {
                 final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
                     Thread t = new Thread(r, "pml-menu-refresh");
                     t.setDaemon(true);
                     return t;
                 });
-                final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+                final AtomicBoolean running = new AtomicBoolean(true);
                 final Runnable tick = () -> {
                     if (!running.get() || sessions.get(p.getUUID()) != session) { running.set(false); exec.shutdownNow(); return; }
                     try {
-                        net.minecraft.server.MinecraftServer srv = ((net.minecraft.server.level.ServerLevel) p.level()).getServer();
+                        MinecraftServer srv = ((ServerLevel) p.level()).getServer();
                         if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
                     } catch (Throwable ignored) {}
                 };
@@ -155,7 +157,7 @@ final class FabricMenuService implements MenuService {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
-        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
+        SimplePagedMenuHandle h = s.handle;
         if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null) {
             // onClose gets a best-effort audience; avoid leaking player handle here.
@@ -171,7 +173,7 @@ final class FabricMenuService implements MenuService {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
-        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
+        SimplePagedMenuHandle h = s.handle;
         if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
             try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}

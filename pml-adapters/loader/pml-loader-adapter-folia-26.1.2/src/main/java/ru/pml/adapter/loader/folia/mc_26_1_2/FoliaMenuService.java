@@ -26,6 +26,7 @@ import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
+import ru.pml.api.gui.v1.SimplePagedMenuHandle;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
@@ -35,7 +36,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Folia/Paper реализация {@link MenuService} на базе Bukkit inventory.
@@ -87,8 +90,8 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public void close() { FoliaMenuService.this.close(player); }
             @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
         };
-        ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
-            final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+        SimplePagedMenuHandle handle = new SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            final AtomicBoolean running = new AtomicBoolean(true);
             final Runnable[] ref = new Runnable[1];
             ref[0] = () -> {
                 if (!running.get() || !base.isOpen()) return;
@@ -137,8 +140,8 @@ final class FoliaMenuService implements MenuService, Listener {
     }
 
     @Override
-    public @NotNull java.util.concurrent.CompletableFuture<Optional<MenuHandle>> openMenuAsync(@NotNull PlayerAudience player, @NotNull Menu menu) {
-        final java.util.concurrent.CompletableFuture<Optional<MenuHandle>> fut = new java.util.concurrent.CompletableFuture<Optional<MenuHandle>>();
+    public @NotNull CompletableFuture<Optional<MenuHandle>> openMenuAsync(@NotNull PlayerAudience player, @NotNull Menu menu) {
+        final CompletableFuture<Optional<MenuHandle>> fut = new CompletableFuture<Optional<MenuHandle>>();
         final Player p = playerHandle(player);
         final Menu m = menu;
         final MenuSession session = new MenuSession(m, null);
@@ -166,8 +169,8 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public void close() { FoliaMenuService.this.close(player); }
             @Override public boolean isOpen() { return sessions.containsKey(p.getUniqueId()); }
         };
-        ru.pml.api.gui.v1.SimplePagedMenuHandle handle = new ru.pml.api.gui.v1.SimplePagedMenuHandle(base, (periodTicks, task) -> {
-            final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+        SimplePagedMenuHandle handle = new SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            final AtomicBoolean running = new AtomicBoolean(true);
             final Runnable[] ref = new Runnable[1];
             ref[0] = () -> {
                 if (!running.get() || !base.isOpen()) return;
@@ -230,7 +233,7 @@ final class FoliaMenuService implements MenuService, Listener {
         if (s == null || !s.closed.compareAndSet(false, true)) return;
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
-        ru.pml.api.gui.v1.SimplePagedMenuHandle h = s.handle;
+        SimplePagedMenuHandle h = s.handle;
         if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
             try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
@@ -411,8 +414,8 @@ final class FoliaMenuService implements MenuService, Listener {
     private static final class MenuSession {
         final Menu menu;
         final Inventory inventory;
-        final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
-        volatile ru.pml.api.gui.v1.SimplePagedMenuHandle handle;
+        final AtomicBoolean closed = new AtomicBoolean(false);
+        volatile SimplePagedMenuHandle handle;
         MenuSession(Menu menu, Inventory inventory) { this.menu = menu; this.inventory = inventory; }
     }
 }

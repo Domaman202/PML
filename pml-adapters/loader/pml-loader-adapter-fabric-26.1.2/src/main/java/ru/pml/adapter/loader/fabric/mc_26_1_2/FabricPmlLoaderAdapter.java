@@ -159,7 +159,7 @@ public final class FabricPmlLoaderAdapter {
                 .service(DisplayService.class, new FabricDisplayService())
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)
-                .service(ru.pml.api.registry.v1.RegistryService.class, new ru.pml.core.registry.v1.SimpleRegistryService())
+                .service(ru.pml.api.registry.v1.RegistryService.class, new FabricRegistryService())
                 .nativeHandle(FabricLoader.getInstance());
         if (clientCommandService != null) {
             ctxBuilder.service(ClientCommandService.class, clientCommandService);

@@ -3,9 +3,16 @@ package ru.pml.api.base;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Фабрика эталонных идентификаторов; адаптер подменяет создание в своём слое. */
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
+import java.util.Objects;
+
+/** Фабрика/конвертер эталонных идентификаторов; адаптер подменяет создание в своём слое. */
 @Stable
 public final class Identifiers {
+
+    /** Инициализируется адаптером: (Identifier) -> native Identifier. */
+    private static volatile MethodHandle TO_NATIVE;
 
     private Identifiers() {
     }
@@ -54,5 +61,42 @@ public final class Identifiers {
      */
     public static @NotNull Identifier mc(@NotNull String path) {
         return SimpleIdentifier.mc(path);
+    }
+
+    /** Инициализирует нативный конвертер (вызывается адаптером). */
+    public static void initToNative(@NotNull Class<?> nativeType, @NotNull MethodHandle mh) {
+        Objects.requireNonNull(nativeType, "nativeType");
+        Objects.requireNonNull(mh, "mh");
+        TO_NATIVE = mh.asType(MethodType.methodType(nativeType, Identifier.class));
+    }
+
+    /**
+     * Конвертирует PML Identifier в нативный идентификатор платформы.
+     * Адаптер должен заранее вызвать {@link #initToNative(MethodHandle)}.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> @NotNull T toNative(@NotNull Identifier id) {
+        Objects.requireNonNull(id, "id");
+        MethodHandle mh = TO_NATIVE;
+        if (mh == null) throw new IllegalStateException("Identifiers.toNative is not initialized by adapter");
+        try {
+            Object out = mh.invoke(id);
+            if (out == null) throw new IllegalArgumentException("Native identifier converter returned null for: " + id);
+            return (T) out;
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new RuntimeException("Failed to convert identifier to native: " + id, t);
+        }
+    }
+
+    /**
+     * Конвертирует нативный идентификатор платформы в PML Identifier.
+     * Если объект уже реализует {@link Identifier}, возвращает его без аллокаций/парсинга.
+     */
+    public static @NotNull Identifier fromNative(@NotNull Object nativeId) {
+        Objects.requireNonNull(nativeId, "nativeId");
+        if (nativeId instanceof Identifier) return (Identifier) nativeId;
+        return of(String.valueOf(nativeId));
     }
 }

@@ -100,7 +100,7 @@ final class FabricInventoryService implements InventoryService {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
-            Identifier id = Identifier.parse(stack.id().toString());
+            Identifier id = FabricIdentifiers.toMinecraft(stack.id());
             out = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             out = new ItemStack(Items.PAPER);
@@ -129,7 +129,8 @@ final class FabricInventoryService implements InventoryService {
                                 new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
                         for (Map.Entry<ru.pml.api.base.Identifier, Integer> e : stack.enchants().entrySet()) {
                             if (e.getKey() == null) continue;
-                            Identifier eid = Identifier.tryParse(e.getKey().toString());
+                            Identifier eid = null;
+                            try { eid = FabricIdentifiers.toMinecraft(e.getKey()); } catch (Throwable ignoredParse) {}
                             if (eid == null) continue;
                             Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
                                     reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
@@ -159,9 +160,9 @@ final class FabricInventoryService implements InventoryService {
     }
 
     static ru.pml.api.inventory.v1.ItemStack fromMc(ItemStack it) {
-        String id = "minecraft:stone";
+        ru.pml.api.base.Identifier id = ru.pml.api.base.Identifier.mc("stone");
         try {
-            id = String.valueOf(BuiltInRegistries.ITEM.getKey(it.getItem()));
+            id = FabricIdentifiers.fromMinecraft(BuiltInRegistries.ITEM.getKey(it.getItem()));
         } catch (Throwable ignored) {}
         ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).count(Math.max(1, it.getCount()));
         try {
@@ -225,7 +226,7 @@ final class FabricInventoryService implements InventoryService {
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
         try {
-            Identifier id = Identifier.parse(stack == null ? "minecraft:stone" : stack.id().toString());
+            Identifier id = FabricIdentifiers.toMinecraft(stack == null ? ru.pml.api.base.Identifier.mc("stone") : stack.id());
             ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
             int m = probe.getMaxStackSize();
             return m > 0 ? m : 64;

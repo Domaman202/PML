@@ -178,7 +178,7 @@ final class FabricMenuService implements MenuService {
     private static ItemStack toStack(MenuItem item) {
         ItemStack stack;
         try {
-            Identifier id = Identifier.parse(item.id().toString());
+            Identifier id = FabricIdentifiers.toMinecraft(item.id());
             stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         } catch (Throwable t) {
             stack = new ItemStack(Items.PAPER);
@@ -215,14 +215,14 @@ final class FabricMenuService implements MenuService {
             @Override public @NotNull Optional<Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    ru.pml.api.base.Identifier world = ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier()));
+                    ru.pml.api.base.Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
                     return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public @NotNull Optional<ru.pml.api.base.Identifier> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return Optional.of(ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier())));
+                    return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public boolean isOperator() {

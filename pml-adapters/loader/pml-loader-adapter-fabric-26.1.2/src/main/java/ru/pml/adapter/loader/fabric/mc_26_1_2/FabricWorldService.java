@@ -86,12 +86,12 @@ final class FabricWorldService implements WorldService {
         MinecraftServer srv = server.get();
         if (srv == null || world == null) return Optional.empty();
         for (ServerLevel level : srv.getAllLevels()) {
-            if (world.toString().equals(String.valueOf(level.dimension().identifier()))) return Optional.of(level);
+            if (world.equals(FabricIdentifiers.fromMinecraft(level.dimension().identifier()))) return Optional.of(level);
         }
         return Optional.empty();
     }
 
     private static Identifier idOf(ServerLevel level) {
-        return Identifier.of(String.valueOf(level.dimension().identifier()));
+        return FabricIdentifiers.fromMinecraft(level.dimension().identifier());
     }
 }

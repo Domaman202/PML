@@ -94,7 +94,7 @@ final class FabricServerService extends AbstractServerService {
             @Override
             public void playSound(@NotNull ru.pml.api.base.Identifier key, float volume, float pitch) {
                 try {
-                    net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(key.toString());
+                    net.minecraft.resources.Identifier id = FabricIdentifiers.toMinecraft(key);
                     net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
                     p.playSound(ev, volume, pitch);
                 } catch (Throwable ignored) { }
@@ -104,7 +104,7 @@ final class FabricServerService extends AbstractServerService {
             public @NotNull Optional<ru.pml.api.server.v1.Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    ru.pml.api.base.Identifier world = ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier()));
+                    ru.pml.api.base.Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
                     return Optional.of(new ru.pml.api.server.v1.Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) {
                     return Optional.empty();
@@ -115,7 +115,7 @@ final class FabricServerService extends AbstractServerService {
             public @NotNull Optional<ru.pml.api.base.Identifier> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return Optional.of(ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier())));
+                    return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
                 } catch (Throwable t) {
                     return Optional.empty();
                 }
@@ -129,7 +129,7 @@ final class FabricServerService extends AbstractServerService {
                     if (srv == null) return false;
                     net.minecraft.server.level.ServerLevel target = null;
                     for (net.minecraft.server.level.ServerLevel level : srv.getAllLevels()) {
-                        if (String.valueOf(level.dimension().identifier()).equals(position.world())) {
+                        if (FabricIdentifiers.fromMinecraft(level.dimension().identifier()).equals(position.world())) {
                             target = level;
                             break;
                         }

@@ -27,7 +27,7 @@ final class FabricNetworkService extends SimpleNetworkService {
     // Wire-compatible with Folia adapter: single channel pml:net and payload
     // [int channelUtf8Len][channelUtf8Bytes][int payloadLen][payloadBytes] (see PmlNetWire).
     static final CustomPacketPayload.Type<PmlNetPayload> TYPE =
-            new CustomPacketPayload.Type<PmlNetPayload>(net.minecraft.resources.Identifier.parse(PmlNetWire.WIRE_CHANNEL.toString()));
+            new CustomPacketPayload.Type<PmlNetPayload>(FabricIdentifiers.toMinecraft(PmlNetWire.WIRE_CHANNEL));
     static final StreamCodec<RegistryFriendlyByteBuf, PmlNetPayload> CODEC = StreamCodec.of(
             (buf, payload) -> {
                 byte[] ch = payload.channel().toString().getBytes(StandardCharsets.UTF_8);

@@ -114,12 +114,6 @@ public final class PagedMenu<T> {
     }
 
     private static @NotNull MenuItem copyItem(int slot, @NotNull MenuItem src, java.util.function.Consumer<MenuClick> onClick) {
-        MenuItem.Builder b = MenuItem.builder(slot)
-                .id(src.id())
-                .name(src.name())
-                .lore(src.lore())
-                .count(src.count());
-        if (onClick != null) b.onClick(onClick);
-        return b.build();
+        return MenuItem.of(slot, src.item(), onClick);
     }
 }

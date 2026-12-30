@@ -1,7 +1,6 @@
 package ru.pml.api.network.v1;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
@@ -21,6 +20,13 @@ import java.util.Optional;
  *   следующим handshake (адаптер отвечает за очистку stale state).</li>
  *   <li>send* методы могут маршалиться адаптером на нужный поток; не рассчитывайте на синхронную доставку.</li>
  * </ul></p>
+ *
+ * <p>Ошибки/ограничения:
+ * <ul>
+ *   <li>Если операция не поддерживается реализацией/стороной, метод бросает {@link UnsupportedOperationException}.</li>
+ *   <li>Невалидные аргументы (null/пустой канал и т.п.) -> {@link IllegalArgumentException}.</li>
+ *   <li>Ошибки кодирования/транспорта могут быть проброшены как {@link RuntimeException}.</li>
+ * </ul></p>
  */
 @Stable
 public interface NetworkService {
@@ -35,32 +41,34 @@ public interface NetworkService {
 
     /**
      * Registers a handler for a logical channel (replaces existing).
+     * @throws IllegalArgumentException если аргументы невалидны
      */
     void register(@NotNull Identifier channelId, @NotNull NetworkHandler handler);
 
     /**
      * Unregisters a channel handler.
-     *
      * @return {@code true} if a handler was removed
      */
     boolean unregister(@NotNull Identifier channelId);
 
     /**
      * Sends a payload to a specific player (server-side).
-     *
-     * @param playerHandle platform player handle
-     * @param channelId    logical channel id
-     * @param payload      raw payload
+     * @throws UnsupportedOperationException если server-side отправка не поддерживается
+     * @throws IllegalArgumentException если аргументы невалидны
      */
     void sendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId, byte @NotNull [] payload);
 
     /**
      * Broadcasts a payload to connected players (server-side).
+     * @throws UnsupportedOperationException если broadcast не поддерживается
+     * @throws IllegalArgumentException если аргументы невалидны
      */
     void broadcast(@NotNull Identifier channelId, byte @NotNull [] payload);
 
     /**
      * Sends a payload to the server (client-side).
+     * @throws UnsupportedOperationException если client-side отправка не поддерживается
+     * @throws IllegalArgumentException если аргументы невалидны
      */
     default void sendToServer(@NotNull Identifier channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("sendToServer is not supported on this side/implementation");
@@ -68,8 +76,6 @@ public interface NetworkService {
 
     /**
      * Returns local capabilities announced during handshake.
-     *
-     * @return local capabilities (never {@code null})
      */
     default @NotNull NetworkCapabilities localCapabilities() {
         return NetworkCapabilities.empty();
@@ -77,9 +83,6 @@ public interface NetworkService {
 
     /**
      * Returns capabilities received from a remote peer (server-side: player).
-     *
-     * @param playerHandle platform player handle
-     * @return remote capabilities, if handshake completed
      */
     default @NotNull Optional<NetworkCapabilities> peerCapabilities(@NotNull Object playerHandle) {
         return Optional.empty();
@@ -87,20 +90,27 @@ public interface NetworkService {
 
     /**
      * Returns capabilities received from server (client-side).
-     *
-     * @return server capabilities, if handshake completed
      */
     default @NotNull Optional<NetworkCapabilities> serverCapabilities() {
         return Optional.empty();
     }
 
+    /** Best-effort проверка: peer объявил канал в handshake capabilities. */
+    default boolean canSendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId) {
+        if (channelId == null) return false;
+        Optional<NetworkCapabilities> caps = peerCapabilities(playerHandle);
+        return caps.isPresent() && caps.get().has(channelId.toString());
+    }
+
+    /** Best-effort проверка: сервер объявил канал в handshake capabilities. */
+    default boolean canSendToServer(@NotNull Identifier channelId) {
+        if (channelId == null) return false;
+        Optional<NetworkCapabilities> caps = serverCapabilities();
+        return caps.isPresent() && caps.get().has(channelId.toString());
+    }
+
     /**
      * Регистрирует типизированный обработчик канала.
-     *
-     * @param channelId логический id канала (не {@code null})
-     * @param codec codec payload (не {@code null})
-     * @param handler обработчик (не {@code null})
-     * @param <T> тип payload
      */
     default <T> void register(@NotNull Identifier channelId,
                               @NotNull PayloadCodec<T> codec,
@@ -192,7 +202,7 @@ public interface NetworkService {
         broadcast(channel.id(), channel.codec(), value);
     }
 
-    /** Отправляет payload по типизированному каналу на сервер. */
+    /** Отправляет payload по типизированному каналу на сервер (client-side). */
     default <T> void sendToServer(@NotNull NetworkChannel<T> channel, @NotNull T value) {
         if (channel == null) throw new IllegalArgumentException("channel must not be null");
         if (!channel.direction().canSendToServer()) {

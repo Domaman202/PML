@@ -336,31 +336,7 @@ final class FoliaMenuService implements MenuService, Listener {
     }
 
     private static ItemStack toStack(MenuItem item) {
-        Material mat = Material.matchMaterial(item.id().toString());
-        if (mat == null) mat = Material.matchMaterial("minecraft:" + item.id().toString());
-        if (mat == null) mat = Material.PAPER;
-        ItemStack stack = new ItemStack(mat, Math.max(1, item.count()));
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            try {
-                meta.displayName(FoliaTexts.toAdventure(item.name()));
-            } catch (Throwable t) {
-                meta.setDisplayName(item.name().toPlain());
-            }
-            if (!item.lore().isEmpty()) {
-                try {
-                    List<Component> lore = new ArrayList<Component>();
-                    for (Text line : item.lore()) lore.add(FoliaTexts.toAdventure(line == null ? Text.empty() : line));
-                    meta.lore(lore);
-                } catch (Throwable t) {
-                    List<String> lore = new ArrayList<String>();
-                    for (Text line : item.lore()) lore.add(line == null ? "" : line.toPlain());
-                    meta.setLore(lore);
-                }
-            }
-            stack.setItemMeta(meta);
-        }
-        return stack;
+        return FoliaInventoryService.toBukkit(item.item());
     }
 
     private static boolean isShift(MenuClick.ClickType t) {

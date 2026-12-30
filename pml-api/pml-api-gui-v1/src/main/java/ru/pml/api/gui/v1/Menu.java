@@ -80,6 +80,14 @@ public final class Menu {
             return this;
         }
 
+        public @NotNull Builder item(int slot, @NotNull ru.pml.api.inventory.v1.ItemStack item) {
+            return item(MenuItem.of(slot, item));
+        }
+
+        public @NotNull Builder item(int slot, @NotNull ru.pml.api.inventory.v1.ItemStack item, @Nullable Consumer<MenuClick> onClick) {
+            return item(MenuItem.of(slot, item, onClick));
+        }
+
         /** Правила переносов/shift-click/drag. */
         public @NotNull Builder rules(@NotNull MenuRules rules) {
             this.rules = Objects.requireNonNull(rules, "rules");

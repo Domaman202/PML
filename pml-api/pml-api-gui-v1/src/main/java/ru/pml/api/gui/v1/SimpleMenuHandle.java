@@ -45,7 +45,7 @@ final class SimpleMenuHandle implements MenuHandle {
     @Override
     public synchronized void setItem(int slot, @NotNull MenuItem item) {
         Objects.requireNonNull(item, "item");
-        items.put(slot, item.slot() == slot ? item : MenuItem.builder(slot).id(item.id()).name(item.name()).lore(item.lore()).count(item.count()).onClick(item.onClick()).build());
+        items.put(Integer.valueOf(slot), item.slot() == slot ? item : MenuItem.of(slot, item.item(), item.onClick()));
         update();
     }
 

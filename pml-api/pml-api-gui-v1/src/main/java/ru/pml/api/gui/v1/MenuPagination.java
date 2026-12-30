@@ -39,11 +39,11 @@ public final class MenuPagination {
         }
         if (p > 0) {
             final int prev = p - 1;
-            b.item(MenuItem.builder(prevSlot).id(prevButton.id()).name(prevButton.name()).lore(prevButton.lore()).count(prevButton.count()).onClick(c -> openPage.accept(prev)).build());
+            b.item(MenuItem.of(prevSlot, prevButton.item(), c -> openPage.accept(prev)));
         }
         if (p + 1 < totalPages) {
             final int next = p + 1;
-            b.item(MenuItem.builder(nextSlot).id(nextButton.id()).name(nextButton.name()).lore(nextButton.lore()).count(nextButton.count()).onClick(c -> openPage.accept(next)).build());
+            b.item(MenuItem.of(nextSlot, nextButton.item(), c -> openPage.accept(next)));
         }
         return b.build();
     }

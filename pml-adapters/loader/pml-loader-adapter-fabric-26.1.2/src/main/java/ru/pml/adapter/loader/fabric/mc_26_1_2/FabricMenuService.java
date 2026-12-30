@@ -68,11 +68,11 @@ final class FabricMenuService implements MenuService {
             SimpleContainer container = session.container;
             for (MenuItem item : m.items().values()) {
                 if (item.slot() < 0 || item.slot() >= m.size()) continue;
-                container.setItem(item.slot(), toStack(item));
+                container.setItem(item.slot(), toStack(item, p.level().registryAccess()));
             }
             if (m.filler() != null) {
                 for (int i = 0; i < container.getContainerSize(); i++) {
-                    if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler()));
+                    if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler(), p.level().registryAccess()));
                 }
             }
             sessions.put(p.getUUID(), session);
@@ -85,7 +85,7 @@ final class FabricMenuService implements MenuService {
                 }
                 @Override public void setItem(int slot, @NotNull MenuItem item) {
                     if (slot < 0 || slot >= container.getContainerSize()) return;
-                    container.setItem(slot, toStack(item));
+                    container.setItem(slot, toStack(item, p.level().registryAccess()));
                     try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
                 }
                 @Override public void clearItem(int slot) {
@@ -175,27 +175,8 @@ final class FabricMenuService implements MenuService {
         }
     }
 
-    private static ItemStack toStack(MenuItem item) {
-        ItemStack stack;
-        try {
-            Identifier id = FabricIdentifiers.toMinecraft(item.id());
-            stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-        } catch (Throwable t) {
-            stack = new ItemStack(Items.PAPER);
-        }
-        if (stack.isEmpty()) stack = new ItemStack(Items.PAPER);
-        stack.setCount(Math.max(1, Math.min(64, item.count())));
-        try {
-            stack.set(DataComponents.CUSTOM_NAME, FabricTexts.toMinecraft(item.name()));
-        } catch (Throwable ignored) {}
-        try {
-            if (!item.lore().isEmpty()) {
-                List<Component> lines = new ArrayList<Component>();
-                for (Text line : item.lore()) lines.add(FabricTexts.toMinecraft(line == null ? Text.empty() : line));
-                stack.set(DataComponents.LORE, new ItemLore(lines));
-            }
-        } catch (Throwable ignored) {}
-        return stack;
+    private static ItemStack toStack(MenuItem item, net.minecraft.core.RegistryAccess registryAccess) {
+        return FabricInventoryService.toMc(item.item(), item.item().count(), registryAccess);
     }
 
     private static ServerPlayer playerHandle(PlayerAudience player) {

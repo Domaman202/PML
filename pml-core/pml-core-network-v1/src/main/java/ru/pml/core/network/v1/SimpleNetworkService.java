@@ -32,6 +32,7 @@ public class SimpleNetworkService implements NetworkService {
         if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         if (handler == null) throw new IllegalArgumentException("handler must not be null");
         handlers.put(channelId, handler);
+        advertiseChannel(channelId);
     }
 
     @Override
@@ -107,6 +108,18 @@ public class SimpleNetworkService implements NetworkService {
     public void setLocalCapabilities(@NotNull NetworkCapabilities localCapabilities) {
         if (localCapabilities == null) throw new IllegalArgumentException("localCapabilities must not be null");
         this.localCapabilities = localCapabilities;
+    }
+
+    /** Adds a channel id to advertised local capabilities (best-effort, for handshake/canSend checks). */
+    public synchronized void advertiseChannel(@NotNull Identifier channelId) {
+        if (channelId == null) return;
+        String cap = channelId.toString();
+        NetworkCapabilities cur = this.localCapabilities;
+        if (cur != null && cur.has(cap)) return;
+        java.util.LinkedHashSet<String> caps = new java.util.LinkedHashSet<String>();
+        if (cur != null) caps.addAll(cur.capabilities());
+        caps.add(cap);
+        this.localCapabilities = NetworkCapabilities.of(cur == null ? NetworkCapabilities.PROTOCOL_VERSION : cur.protocolVersion(), caps);
     }
 
     @Override

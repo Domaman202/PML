@@ -88,9 +88,9 @@ public final class ExampleMod implements UniversalMod {
     }
 
     private static @NotNull String prettyWorld(@NotNull String world) {
-        if ("world".equals(world) || "minecraft:overworld".equals(world)) return "Верхний мир";
-        if ("world_nether".equals(world) || "minecraft:the_nether".equals(world)) return "Незер";
-        if ("world_the_end".equals(world) || "minecraft:the_end".equals(world)) return "Край";
+        if ("world".equals(world) || "minecraft:overworld".equals(world) || "minecraft:world".equals(world)) return "Верхний мир";
+        if ("world_nether".equals(world) || "minecraft:the_nether".equals(world) || "minecraft:world_nether".equals(world)) return "Незер";
+        if ("world_the_end".equals(world) || "minecraft:the_end".equals(world) || "minecraft:world_the_end".equals(world)) return "Край";
         return world;
     }
 
@@ -102,13 +102,17 @@ public final class ExampleMod implements UniversalMod {
 
         registerRuntime(ctx, log);
 
-        // Network demo: typed channel (id + codec + direction).
-        final ru.pml.api.network.v1.NetworkChannel<String> PING =
-                ru.pml.api.network.v1.NetworkChannel.bidirectional(Identifier.of("pml:ping"), Payloads.utf8String());
+        // Network demo: typed + versioned channel (explicit capability check before send).
+        final ru.pml.api.network.v1.NetworkChannel<ru.pml.api.network.v1.Versioned<String>> PING =
+                ru.pml.api.network.v1.NetworkChannel.bidirectional(
+                        Identifier.of("pml:ping"),
+                        Payloads.versioned(1, Payloads.utf8String()));
         ctx.optionalService(NetworkService.class).ifPresent(net -> {
             try {
                 net.register(PING, (msg, payload) ->
-                        Logger.of(ctx).info("[ExampleMod] net ping from " + msg.senderName().orElse("unknown") + " payload=" + payload));
+                        Logger.of(ctx).info("[ExampleMod] net ping v=" + payload.version()
+                                + " from " + msg.senderName().orElse("unknown")
+                                + " payload=" + payload.value()));
             } catch (Throwable t) {
                 log.warn("[ExampleMod] network demo register failed: " + t);
             }
@@ -185,7 +189,12 @@ public final class ExampleMod implements UniversalMod {
                                     }
                                     ctx.optionalService(NetworkService.class).ifPresent(net -> {
                                         try {
-                                            net.sendToPlayer(pa.handle(), PING, "hello:" + name);
+                                            if (net.canSendToPlayer(pa.handle(), PING.id())) {
+                                                net.sendToPlayer(pa.handle(), PING, ru.pml.api.network.v1.Versioned.of(1, "hello:" + name));
+                                            } else {
+                                                pa.sendMessage(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                                        .append(Text.literal("Peer не объявил канал pml:ping (handshake/capabilities)").color(TextColor.YELLOW)));
+                                            }
                                         } catch (Throwable t) {
                                             log.warn("[ExampleMod] network send demo failed: " + t);
                                         }

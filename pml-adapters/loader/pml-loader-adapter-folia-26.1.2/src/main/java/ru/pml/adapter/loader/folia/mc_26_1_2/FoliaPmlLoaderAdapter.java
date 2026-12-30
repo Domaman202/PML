@@ -133,6 +133,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(DisplayService.class, new FoliaDisplayService(plugin))
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)
+                .service(ru.pml.api.registry.v1.RegistryService.class, new ru.pml.core.registry.v1.SimpleRegistryService())
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();

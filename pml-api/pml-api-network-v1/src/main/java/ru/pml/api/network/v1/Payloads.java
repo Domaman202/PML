@@ -248,6 +248,63 @@ public final class Payloads {
         };
     }
 
+    /** Map codec (порядок сохраняется). */
+    public static <K, V> @NotNull PayloadCodec<java.util.Map<K, V>> map(@NotNull final PayloadCodec<K> keyCodec,
+                                                                         @NotNull final PayloadCodec<V> valueCodec) {
+        if (keyCodec == null) throw new IllegalArgumentException("keyCodec must not be null");
+        if (valueCodec == null) throw new IllegalArgumentException("valueCodec must not be null");
+        return new PayloadCodec<java.util.Map<K, V>>() {
+            @Override public byte @NotNull [] encode(@NotNull java.util.Map<K, V> value) {
+                if (value == null) throw new IllegalArgumentException("value must not be null");
+                try {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    DataOutputStream out = new DataOutputStream(baos);
+                    out.writeInt(value.size());
+                    for (java.util.Map.Entry<K, V> e : value.entrySet()) {
+                        byte[] k = keyCodec.encode(e.getKey());
+                        byte[] v = valueCodec.encode(e.getValue());
+                        out.writeInt(k.length); out.write(k);
+                        out.writeInt(v.length); out.write(v);
+                    }
+                    out.flush();
+                    return baos.toByteArray();
+                } catch (RuntimeException e) { throw e; }
+                catch (Exception e) { throw new RuntimeException(e); }
+            }
+            @Override public @NotNull java.util.Map<K, V> decode(byte @NotNull [] payload) {
+                try {
+                    DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
+                    int size = in.readInt();
+                    if (size < 0) throw new IOException("Negative map size: " + size);
+                    java.util.LinkedHashMap<K, V> out = new java.util.LinkedHashMap<K, V>(size);
+                    for (int i = 0; i < size; i++) {
+                        int kl = in.readInt(); if (kl < 0) throw new IOException("Negative key length: " + kl);
+                        byte[] kb = new byte[kl]; in.readFully(kb);
+                        int vl = in.readInt(); if (vl < 0) throw new IOException("Negative value length: " + vl);
+                        byte[] vb = new byte[vl]; in.readFully(vb);
+                        out.put(keyCodec.decode(kb), valueCodec.decode(vb));
+                    }
+                    return out;
+                } catch (RuntimeException e) { throw e; }
+                catch (Exception e) { throw new RuntimeException(e); }
+            }
+        };
+    }
+
+    /** Enum codec по имени (стабильно для wire). */
+    public static <E extends Enum<E>> @NotNull PayloadCodec<E> enumByName(@NotNull final Class<E> type) {
+        if (type == null) throw new IllegalArgumentException("type must not be null");
+        return new PayloadCodec<E>() {
+            @Override public byte @NotNull [] encode(@NotNull E value) {
+                if (value == null) throw new IllegalArgumentException("value must not be null");
+                return utf8(value.name());
+            }
+            @Override public @NotNull E decode(byte @NotNull [] payload) {
+                return Enum.valueOf(type, utf8(payload));
+            }
+        };
+    }
+
     private static byte[] readRemaining(DataInputStream in) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         byte[] buf = new byte[256];

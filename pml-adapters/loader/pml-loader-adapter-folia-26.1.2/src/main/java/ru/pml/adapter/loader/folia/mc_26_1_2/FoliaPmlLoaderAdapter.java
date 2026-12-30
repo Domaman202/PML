@@ -129,7 +129,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(ServerService.class, new FoliaServerService())
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
-                .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService())
+                .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService(schedulerService))
                 .service(DisplayService.class, new FoliaDisplayService(plugin))
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)

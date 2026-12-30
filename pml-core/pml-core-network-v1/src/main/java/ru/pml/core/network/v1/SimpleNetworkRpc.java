@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Envelope (payload-level): [byte kind][long requestId][int len][bytes].</p>
  */
-public final class SimpleNetworkRpc {
+public final class SimpleNetworkRpc implements AutoCloseable {
     private static final byte KIND_REQUEST = 1;
     private static final byte KIND_RESPONSE = 2;
     private static final byte KIND_ERROR = 3;
@@ -142,6 +142,16 @@ public final class SimpleNetworkRpc {
     private void failPending(Envelope env) {
         CompletableFuture<byte[]> f = pending.remove(Long.valueOf(env.requestId));
         if (f != null) f.completeExceptionally(new RuntimeException(PayloadsUtf8.decode(env.payload)));
+    }
+
+    /** Останавливает таймаут-планировщик и завершает ожидающие запросы ошибкой. */
+    @Override
+    public void close() {
+        scheduler.shutdownNow();
+        for (java.util.Map.Entry<Long, CompletableFuture<byte[]>> e : pending.entrySet()) {
+            CompletableFuture<byte[]> f = pending.remove(e.getKey());
+            if (f != null && !f.isDone()) f.completeExceptionally(new IllegalStateException("RPC closed"));
+        }
     }
 
     private void sendEnvelope(NetworkMessage msg, Identifier channel, Envelope env) {

@@ -111,9 +111,16 @@ public class SimpleNetworkService implements NetworkService {
     }
 
     /** Adds a channel id to advertised local capabilities (best-effort, for handshake/canSend checks). */
-    public synchronized void advertiseChannel(@NotNull Identifier channelId) {
+    public void advertiseChannel(@NotNull Identifier channelId) {
         if (channelId == null) return;
-        String cap = channelId.toString();
+        advertiseCapability(channelId.toString());
+    }
+
+    /** Adds a custom capability string to advertised local capabilities. */
+    public synchronized void advertiseCapability(@NotNull String capability) {
+        if (capability == null) return;
+        String cap = capability.trim();
+        if (cap.isEmpty()) return;
         NetworkCapabilities cur = this.localCapabilities;
         if (cur != null && cur.has(cap)) return;
         java.util.LinkedHashSet<String> caps = new java.util.LinkedHashSet<String>();

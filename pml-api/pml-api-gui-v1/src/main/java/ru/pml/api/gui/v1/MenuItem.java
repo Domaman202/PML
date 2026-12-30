@@ -27,6 +27,8 @@ public final class MenuItem {
     public static @NotNull Builder builder(int slot) { return new Builder(slot); }
     public static @NotNull MenuItem of(int slot, @NotNull ItemStack item) { return new MenuItem(slot, item, null); }
     public static @NotNull MenuItem of(int slot, @NotNull ItemStack item, @Nullable Consumer<MenuClick> onClick) { return new MenuItem(slot, item, onClick); }
+    /** Удобный alias для кнопки. */
+    public static @NotNull MenuItem button(int slot, @NotNull ItemStack item, @Nullable Consumer<MenuClick> onClick) { return of(slot, item, onClick); }
 
     public int slot() { return slot; }
     public @NotNull ItemStack item() { return item; }

@@ -88,6 +88,16 @@ public final class Menu {
             return item(MenuItem.of(slot, item, onClick));
         }
 
+        /** Удобный alias для кнопки (item + click). */
+        public @NotNull Builder button(int slot, @NotNull ru.pml.api.inventory.v1.ItemStack item, @Nullable Consumer<MenuClick> onClick) {
+            return item(slot, item, onClick);
+        }
+
+        /** Кнопка из MenuItem (slot берётся из item). */
+        public @NotNull Builder button(@NotNull MenuItem item) {
+            return item(item);
+        }
+
         /** Правила переносов/shift-click/drag. */
         public @NotNull Builder rules(@NotNull MenuRules rules) {
             this.rules = Objects.requireNonNull(rules, "rules");

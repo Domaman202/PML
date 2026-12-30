@@ -11,6 +11,7 @@ import ru.pml.api.base.Identifier;
 import ru.pml.api.inventory.v1.InventoryService;
 import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
+import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.text.v1.Text;
 
 import java.util.ArrayList;
@@ -18,15 +19,23 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Folia/Paper реализация {@link InventoryService}. */
 final class FoliaInventoryService implements InventoryService {
+    private final Scheduler scheduler;
+
+    FoliaInventoryService(@NotNull Scheduler scheduler) {
+        this.scheduler = scheduler;
+    }
 
     @Override
     public @NotNull Optional<PlayerInventory> inventory(@NotNull PlayerAudience player) {
         Player p = playerHandle(player);
         if (p == null) return Optional.empty();
-        return Optional.of(new BukkitPlayerInventory(p.getInventory()));
+        return Optional.of(new BukkitPlayerInventory(p, scheduler));
     }
 
     private static Player playerHandle(PlayerAudience player) {
@@ -35,49 +44,94 @@ final class FoliaInventoryService implements InventoryService {
     }
 
     private static final class BukkitPlayerInventory implements PlayerInventory {
+        private final Player player;
         private final Inventory inv;
-        BukkitPlayerInventory(Inventory inv) { this.inv = inv; }
+        private final Scheduler scheduler;
+        BukkitPlayerInventory(Player player, Scheduler scheduler) { this.player = player; this.inv = player.getInventory(); this.scheduler = scheduler; }
+
+        private boolean owns() {
+            try { return Bukkit.isOwnedByCurrentRegion(player); } catch (Throwable ignored) { return Bukkit.isPrimaryThread(); }
+        }
+
+        private void callSync(Runnable r) {
+            if (owns()) { r.run(); return; }
+            final CompletableFuture<Void> f = new CompletableFuture<Void>();
+            scheduler.runAtEntity(player, () -> {
+                try { r.run(); f.complete(null); }
+                catch (Throwable t) { f.completeExceptionally(t); }
+            });
+            await(f);
+        }
+
+        private <T> T callSync(Callable<T> c, T fallback) {
+            if (owns()) {
+                try { return c.call(); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); }
+            }
+            final CompletableFuture<T> f = new CompletableFuture<T>();
+            scheduler.runAtEntity(player, () -> {
+                try { f.complete(c.call()); }
+                catch (Throwable t) { f.completeExceptionally(t); }
+            });
+            T v = await(f);
+            return v == null ? fallback : v;
+        }
+
+        private static <T> T await(CompletableFuture<T> f) {
+            try { return f.get(5, TimeUnit.SECONDS); }
+            catch (RuntimeException e) { throw e; }
+            catch (Exception e) { throw new RuntimeException("Inventory operation timed out/failed", e); }
+        }
 
         @Override public int size() { return inv.getSize(); }
 
         @Override
-        public @NotNull Optional<ru.pml.api.inventory.v1.ItemStack> get(int slot) {
+        public @NotNull Optional<ru.pml.api.inventory.v1.ItemStack> get(final int slot) {
             if (slot < 0 || slot >= inv.getSize()) return Optional.empty();
-            ItemStack it = inv.getItem(slot);
-            if (it == null || it.getType() == Material.AIR) return Optional.empty();
-            return Optional.of(fromBukkit(it));
+            return callSync(() -> {
+                ItemStack it = inv.getItem(slot);
+                if (it == null || it.getType() == Material.AIR) return Optional.<ru.pml.api.inventory.v1.ItemStack>empty();
+                return Optional.of(fromBukkit(it));
+            }, Optional.<ru.pml.api.inventory.v1.ItemStack>empty());
         }
 
         @Override
-        public void set(int slot, ru.pml.api.inventory.v1.ItemStack stack) {
+        public void set(final int slot, final ru.pml.api.inventory.v1.ItemStack stack) {
             if (slot < 0 || slot >= inv.getSize()) return;
-            inv.setItem(slot, toBukkit(stack));
+            callSync(() -> inv.setItem(slot, toBukkit(stack)));
         }
 
         @Override
-        public boolean add(@NotNull ru.pml.api.inventory.v1.ItemStack stack) {
+        public boolean add(@NotNull final ru.pml.api.inventory.v1.ItemStack stack) {
             if (stack == null) return false;
-            int remaining = Math.max(1, stack.count());
-            boolean anyInserted = false;
-            int max = maxStackSize(stack);
-            while (remaining > 0) {
-                int chunk = Math.min(remaining, max);
-                ItemStack b = toBukkit(stack, chunk);
-                if (b == null) break;
-                Map<Integer, ItemStack> left = inv.addItem(b);
-                int inserted = chunk - (left.isEmpty() ? 0 : left.values().iterator().next().getAmount());
-                if (inserted > 0) anyInserted = true;
-                if (!left.isEmpty()) break;
-                remaining -= chunk;
-            }
-            return anyInserted;
+            return callSync(() -> {
+                int remaining = Math.max(1, stack.count());
+                boolean anyInserted = false;
+                int max = maxStackSize(stack);
+                while (remaining > 0) {
+                    int chunk = Math.min(remaining, max);
+                    ItemStack b = toBukkit(stack, chunk);
+                    if (b == null) break;
+                    Map<Integer, ItemStack> left = inv.addItem(b);
+                    int inserted = chunk - (left.isEmpty() ? 0 : left.values().iterator().next().getAmount());
+                    if (inserted > 0) anyInserted = true;
+                    if (!left.isEmpty()) break;
+                    remaining -= chunk;
+                }
+                return Boolean.valueOf(anyInserted);
+            }, Boolean.FALSE).booleanValue();
         }
 
         @Override
         public @NotNull List<Optional<ru.pml.api.inventory.v1.ItemStack>> contents() {
-            List<Optional<ru.pml.api.inventory.v1.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v1.ItemStack>>(inv.getSize());
-            for (int i = 0; i < inv.getSize(); i++) out.add(get(i));
-            return out;
+            return callSync(() -> {
+                List<Optional<ru.pml.api.inventory.v1.ItemStack>> out = new ArrayList<Optional<ru.pml.api.inventory.v1.ItemStack>>(inv.getSize());
+                for (int i = 0; i < inv.getSize(); i++) {
+                    ItemStack it = inv.getItem(i);
+                    if (it == null || it.getType() == Material.AIR) out.add(Optional.<ru.pml.api.inventory.v1.ItemStack>empty());
+                    else out.add(Optional.of(fromBukkit(it)));
+                }
+                return out;
+            }, java.util.Collections.<Optional<ru.pml.api.inventory.v1.ItemStack>>emptyList());
         }
     }
 

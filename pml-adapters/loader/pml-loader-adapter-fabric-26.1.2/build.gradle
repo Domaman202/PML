@@ -18,6 +18,11 @@ loom {
             configName = "Fabric 26.1.2 Client"
             runDir = "run/client"
         }
+        client2 {
+            client()
+            configName = "Fabric 26.1.2 Client 2"
+            runDir = "run/client2"
+        }
         server {
             server()
             configName = "Fabric 26.1.2 Server"
@@ -61,6 +66,10 @@ dependencies {
     implementation project(':pml-core:pml-core-permission-v1')
     implementation project(':pml-api:pml-api-registry-v1')
     implementation project(':pml-core:pml-core-registry-v1')
+    implementation project(':pml-api:pml-api-data-v1')
+    implementation project(':pml-core:pml-core-data-v1')
+    implementation project(':pml-api:pml-api-capability-v1')
+    implementation project(':pml-core:pml-core-capability-v1')
 }
 
 processResources {
@@ -87,12 +96,16 @@ tasks.register('syncExampleModToRunDirs') {
         }
         copy {
             from(exampleModJar)
+            into(layout.projectDirectory.dir('run/client2/pml-mods'))
+        }
+        copy {
+            from(exampleModJar)
             into(layout.projectDirectory.dir('run/server/pml-mods'))
         }
     }
 }
 
-tasks.matching { it.name == 'runClient' || it.name == 'runServer' }.configureEach {
+tasks.matching { it.name == 'runClient' || it.name == 'runClient2' || it.name == 'runServer' }.configureEach {
     dependsOn('syncExampleModToRunDirs')
 }
 

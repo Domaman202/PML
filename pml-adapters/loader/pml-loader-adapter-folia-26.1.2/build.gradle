@@ -46,6 +46,10 @@ dependencies {
     implementation project(':pml-core:pml-core-permission-v1')
     implementation project(':pml-api:pml-api-registry-v1')
     implementation project(':pml-core:pml-core-registry-v1')
+    implementation project(':pml-api:pml-api-data-v1')
+    implementation project(':pml-core:pml-core-data-v1')
+    implementation project(':pml-api:pml-api-capability-v1')
+    implementation project(':pml-core:pml-core-capability-v1')
 
     // Packet-based sidebar (works on Folia where Bukkit Scoreboard objectives are blocked)
     implementation 'com.github.CatCoderr:ProtocolSidebar:master-SNAPSHOT'
@@ -58,9 +62,14 @@ processResources {
     }
 }
 
+configurations.compileClasspath {
+    attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 25
+    // Folia 1.21.4 plugin remapper (bundled ASM/tooling) cannot read Java 25 classfiles (major 69).
+    options.release = 21
 }
 
 jar {
@@ -68,6 +77,7 @@ jar {
 }
 
 shadowJar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     dependsOn(':pml-loader:pml-loader-agent:shadowJar')
     archiveClassifier.set('')
     // Mixin: keep only our standalone service implementations (avoid LaunchWrapper/ModLauncher entries from deps).

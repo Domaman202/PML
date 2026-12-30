@@ -14,6 +14,9 @@ import ru.pml.api.display.v1.PlayerScoreboards;
 import ru.pml.api.display.v1.ScoreboardState;
 import ru.pml.api.config.v1.ConfigSchema;
 import ru.pml.api.config.v1.ConfigValidation;
+import ru.pml.api.data.v1.DataCodecs;
+import ru.pml.api.data.v1.DataKey;
+import ru.pml.api.data.v1.DataService;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.inventory.v1.InventoryService;
@@ -68,7 +71,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ExampleMod implements UniversalMod {
 
+    private static final class CounterView {
+        final AtomicReference<MenuHandle> handle = new AtomicReference<MenuHandle>();
+        final AtomicReference<Consumer<ru.pml.api.gui.v1.MenuClick>> click = new AtomicReference<Consumer<ru.pml.api.gui.v1.MenuClick>>();
+        volatile int page = 0;
+    }
+
     private final CommandCooldowns helloCooldowns = new CommandCooldowns();
+    private static final DataKey<Integer> GUI_CLICKS = DataKey.of(Identifier.of("pml_example", "gui_clicks"), DataCodecs.int32());
+    private final AtomicInteger guiClicks = new AtomicInteger(Integer.MIN_VALUE); // MIN_VALUE = not loaded
     private volatile BossBar helloBossBar;
     private volatile ScheduledTask helloBossBarTask;
     private final AtomicInteger helloBossBarTick = new AtomicInteger();
@@ -76,6 +87,7 @@ public final class ExampleMod implements UniversalMod {
     private volatile String opPassword = "";
     private final ConcurrentHashMap<UUID, LiveTabList> tabs = new ConcurrentHashMap<UUID, LiveTabList>();
     private final ConcurrentHashMap<UUID, ScheduledTask> tabTasks = new ConcurrentHashMap<UUID, ScheduledTask>();
+    private final ConcurrentHashMap<UUID, CounterView> counterMenus = new ConcurrentHashMap<UUID, CounterView>();
 
     private volatile PlatformContext ctx;
     private volatile ModScope runtimeScope;
@@ -221,17 +233,22 @@ public final class ExampleMod implements UniversalMod {
                                 if (!(p instanceof PlayerAudience)) return;
                                 PlayerAudience pa = (PlayerAudience) p;
                                 ctx.optionalService(MenuService.class).ifPresent(menus -> {
-                                    final AtomicInteger clicks = new AtomicInteger();
+                                    loadGuiClicks();
+                                    final AtomicInteger clicks = guiClicks;
                                     final AtomicReference<MenuHandle> handleRef = new AtomicReference<MenuHandle>();
                                     final AtomicReference<IntConsumer> openPage = new AtomicReference<IntConsumer>();
+                                    final CounterView view = new CounterView();
+                                    view.handle.set(null);
                                     openPage.set(page -> {
-                                        Menu menu = buildGuiPage(page, pa, clicks, handleRef, openPage.get());
+                                        view.page = page;
+                                        Menu menu = buildGuiPage(page, pa, clicks, handleRef, openPage.get(), view);
                                         if (handleRef.get() == null) {
-                                            menus.openMenu(pa, menu).ifPresent(handleRef::set);
+                                            menus.openMenu(pa, menu).ifPresent(h -> { handleRef.set(h); view.handle.set(h); counterMenus.put(pa.uniqueId(), view); });
                                         } else {
                                             // Обновление через handle: переоткрываем актуальную страницу
-                                            handleRef.get().close();
-                                            menus.openMenu(pa, menu).ifPresent(handleRef::set);
+                                            MenuHandle old = handleRef.get();
+                                            if (old != null) old.close();
+                                            menus.openMenu(pa, menu).ifPresent(h -> { handleRef.set(h); view.handle.set(h); counterMenus.put(pa.uniqueId(), view); });
                                         }
                                     });
                                     openPage.get().accept(0);
@@ -481,6 +498,7 @@ public final class ExampleMod implements UniversalMod {
             }
             tabTasks.clear();
             tabs.clear();
+            counterMenus.clear();
             // keep scoreboard states; they will be refreshed on reload/join
         });
     }
@@ -509,11 +527,62 @@ public final class ExampleMod implements UniversalMod {
         }
     }
 
+    private int loadGuiClicks() {
+        int cur = guiClicks.get();
+        if (cur != Integer.MIN_VALUE) return cur;
+        PlatformContext pctx = ctx;
+        int loaded = 0;
+        if (pctx != null) {
+            loaded = pctx.optionalService(DataService.class)
+                    .map(ds -> ds.global().getOrDefault(GUI_CLICKS, Integer.valueOf(0)).intValue())
+                    .orElse(0);
+        }
+        guiClicks.compareAndSet(Integer.MIN_VALUE, loaded);
+        return guiClicks.get();
+    }
+
+    private MenuItem counterItem(int n, CounterView view) {
+        return MenuItem.builder(14)
+                .item("minecraft:emerald")
+                .name(Text.literal("Счётчик").color(TextColor.GREEN))
+                .addLore(Text.literal("Значение: " + n).color(TextColor.GRAY))
+                .addLore(Text.literal("ЛКМ: +1 | Shift+ЛКМ: +10").color(TextColor.DARK_GRAY))
+                .addLore(Text.literal("ПКМ: -1 | Shift+ПКМ: -10").color(TextColor.DARK_GRAY))
+                .onClick(view.click.get())
+                .build();
+    }
+
+    private MenuItem counterInfoItem(int n) {
+        return MenuItem.builder(13).item("minecraft:book").name(Text.literal("Инфо").color(TextColor.YELLOW))
+                .addLore(Text.literal("Страница 2").color(TextColor.GRAY))
+                .addLore(Text.literal("Счётчик на стр.1: " + n).color(TextColor.GRAY))
+                .build();
+    }
+
+    private void broadcastCounter(int n) {
+        for (java.util.Map.Entry<java.util.UUID, CounterView> e : counterMenus.entrySet()) {
+            CounterView v = e.getValue();
+            MenuHandle h = v.handle.get();
+            if (h == null || !h.isOpen()) {
+                counterMenus.remove(e.getKey(), v);
+                continue;
+            }
+            try {
+                if (v.page == 0) {
+                    h.setItem(14, counterItem(n, v));
+                } else if (v.page == 1) {
+                    h.setItem(13, counterInfoItem(n));
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
     private Menu buildGuiPage(int page,
                               PlayerAudience pa,
                               AtomicInteger clicks,
                               AtomicReference<MenuHandle> handleRef,
-                              IntConsumer openPage) {
+                              IntConsumer openPage,
+                              CounterView view) {
         MenuRules rules = MenuRules.builder()
                 .allowPlayerInventoryClicks(false)
                 .allowShiftClick(false)
@@ -528,8 +597,15 @@ public final class ExampleMod implements UniversalMod {
                     .title(Text.literal("PML Пример").color(TextColor.AQUA).bold())
                     .rows(3)
                     .rules(rules)
-                    .onOpen(h -> pa.sendMessage(Text.literal("[ExampleMod] GUI открыт (onOpen)").color(TextColor.DARK_GRAY)))
-                    .onClose(p -> p.sendMessage(Text.literal("[ExampleMod] GUI закрыт (onClose)").color(TextColor.DARK_GRAY)))
+                    .onOpen(h -> {
+                        view.handle.set(h);
+                        counterMenus.put(pa.uniqueId(), view);
+                        pa.sendMessage(Text.literal("[ExampleMod] GUI открыт (onOpen)").color(TextColor.DARK_GRAY));
+                    })
+                    .onClose(p -> {
+                        counterMenus.remove(pa.uniqueId(), view);
+                        p.sendMessage(Text.literal("[ExampleMod] GUI закрыт (onClose)").color(TextColor.DARK_GRAY));
+                    })
                     .onClick(click -> { /* глобальный обработчик слота (демо) */ });
 
             b.item(MenuItem.builder(10)
@@ -569,34 +645,26 @@ public final class ExampleMod implements UniversalMod {
                     })
                     .build());
 
-            final AtomicReference<Consumer<MenuClick>> counterClick = new AtomicReference<Consumer<MenuClick>>();
-            counterClick.set(click -> {
+            view.click.set(click -> {
                 MenuClick.ClickType t = click.type();
                 if (t == MenuClick.ClickType.SHIFT_LEFT) clicks.addAndGet(10);
                 else if (t == MenuClick.ClickType.SHIFT_RIGHT) clicks.addAndGet(-10);
                 else if (t == MenuClick.ClickType.RIGHT) clicks.addAndGet(-1);
                 else clicks.addAndGet(1); // ЛКМ / прочее
                 int n = clicks.get();
-                MenuHandle h = handleRef.get();
-                if (h != null) {
-                    h.setItem(14, MenuItem.builder(14)
-                            .item("minecraft:emerald")
-                            .name(Text.literal("Счётчик").color(TextColor.GREEN))
-                            .addLore(Text.literal("Значение: " + n).color(TextColor.GRAY))
-                            .addLore(Text.literal("ЛКМ: +1 | Shift+ЛКМ: +10").color(TextColor.DARK_GRAY))
-                            .addLore(Text.literal("ПКМ: -1 | Shift+ПКМ: -10").color(TextColor.DARK_GRAY))
-                            .onClick(counterClick.get())
-                            .build());
+                // Persist demo (pml-data-v1): save global counter.
+                PlatformContext pctx = ctx;
+                if (pctx != null) {
+                    pctx.optionalService(DataService.class).ifPresent(ds -> {
+                        try {
+                            ds.global().set(GUI_CLICKS, Integer.valueOf(n));
+                            ds.flush();
+                        } catch (Throwable ignored) {}
+                    });
                 }
+                broadcastCounter(n);
             });
-            b.item(MenuItem.builder(14)
-                    .item("minecraft:emerald")
-                    .name(Text.literal("Счётчик").color(TextColor.GREEN))
-                    .addLore(Text.literal("Значение: " + clicks.get()).color(TextColor.GRAY))
-                    .addLore(Text.literal("ЛКМ: +1 | Shift+ЛКМ: +10").color(TextColor.DARK_GRAY))
-                    .addLore(Text.literal("ПКМ: -1 | Shift+ПКМ: -10").color(TextColor.DARK_GRAY))
-                    .onClick(counterClick.get())
-                    .build());
+            b.item(counterItem(clicks.get(), view));
 
             b.item(MenuItem.builder(16)
                     .item("minecraft:arrow")
@@ -617,11 +685,13 @@ public final class ExampleMod implements UniversalMod {
         Menu.Builder b2 = Menu.builder()
                 .title(Text.literal("PML Пример - стр. 2").color(TextColor.AQUA).bold())
                 .rows(3)
-                .rules(rules);
-        b2.item(MenuItem.builder(13).item("minecraft:book").name(Text.literal("Инфо").color(TextColor.YELLOW))
-                .addLore(Text.literal("Страница 2").color(TextColor.GRAY))
-                .addLore(Text.literal("Счётчик на стр.1: " + clicks.get()).color(TextColor.GRAY))
-                .build());
+                .rules(rules)
+                .onOpen(h -> {
+                    view.handle.set(h);
+                    counterMenus.put(pa.uniqueId(), view);
+                })
+                .onClose(p -> counterMenus.remove(pa.uniqueId(), view));
+        b2.item(counterInfoItem(clicks.get()));
         b2.item(MenuItem.builder(10).item("minecraft:arrow").name(Text.literal("Пред. страница").color(TextColor.AQUA)).onClick(click -> openPage.accept(0)).build());
         b2.item(MenuItem.builder(22).item("minecraft:barrier").name(Text.literal("Закрыть").color(TextColor.RED)).onClick(MenuClick::close).build());
         return b2.build();

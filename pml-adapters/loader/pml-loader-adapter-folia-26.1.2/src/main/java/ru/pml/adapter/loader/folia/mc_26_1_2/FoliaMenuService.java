@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -331,6 +332,16 @@ final class FoliaMenuService implements MenuService, Listener {
         Player p = (Player) event.getPlayer();
         MenuSession session = sessions.get(p.getUniqueId());
         if (session != null && event.getInventory() == session.inventory) {
+            cleanupSession(p.getUniqueId(), session, wrapPlayer(p));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        Player p = event.getPlayer();
+        if (p == null) return;
+        MenuSession session = sessions.get(p.getUniqueId());
+        if (session != null) {
             cleanupSession(p.getUniqueId(), session, wrapPlayer(p));
         }
     }

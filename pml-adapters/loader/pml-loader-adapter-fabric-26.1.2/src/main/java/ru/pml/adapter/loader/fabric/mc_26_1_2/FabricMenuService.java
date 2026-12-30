@@ -18,6 +18,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.gui.v1.Menu;
 import ru.pml.api.gui.v1.MenuClick;
@@ -53,6 +54,20 @@ final class FabricMenuService implements MenuService {
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<UUID, Session>();
     private final Map<UUID, String> lastClicks = new ConcurrentHashMap<UUID, String>();
     private final Map<UUID, Long> lastClickNs = new ConcurrentHashMap<UUID, Long>();
+
+    FabricMenuService() {
+        // Гарантируем cleanup/onClose при дисконнекте игрока (контейнер может не успеть вызвать removed()).
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            try {
+                ServerPlayer p = handler.getPlayer();
+                if (p == null) return;
+                Session s = sessions.get(p.getUUID());
+                if (s != null) {
+                    cleanupSession(p.getUUID(), s, wrapPlayer(p));
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
 
     @Override
     public boolean open(@NotNull PlayerAudience player, @NotNull Menu menu) {

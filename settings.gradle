@@ -67,3 +67,7 @@ include ':pml-adapters:loader:pml-loader-adapter-folia-26.1.2'
 
 // --- Examples ---
 include ':examples:example-mod'
+include ':pml-api:pml-api-data-v1'
+include ':pml-core:pml-core-data-v1'
+include ':pml-api:pml-api-capability-v1'
+include ':pml-core:pml-core-capability-v1'

@@ -75,6 +75,7 @@ public final class FabricPmlLoaderAdapter {
     private volatile @Nullable ClientCommandService clientCommandService;
     private volatile @Nullable net.minecraft.server.MinecraftServer mcServer;
     private volatile @Nullable FabricNetworkService networkService;
+    private volatile @Nullable ru.pml.core.data.v1.FileDataService dataService;
 
     /**
      * @return текущий адаптер (может быть {@code null} до инициализации)
@@ -160,6 +161,8 @@ public final class FabricPmlLoaderAdapter {
                 .service(NetworkService.class, (this.networkService = new FabricNetworkService(() -> this.mcServer)))
                 .service(PermissionService.class, permissionService)
                 .service(ru.pml.api.registry.v1.RegistryService.class, new FabricRegistryService())
+                .service(ru.pml.api.data.v1.DataService.class, (this.dataService = new ru.pml.core.data.v1.FileDataService(configDir.resolve("data"))))
+                .service(ru.pml.api.capability.v1.CapabilityService.class, new ru.pml.core.capability.v1.SimpleCapabilityService())
                 .nativeHandle(FabricLoader.getInstance());
         if (clientCommandService != null) {
             ctxBuilder.service(ClientCommandService.class, clientCommandService);
@@ -377,6 +380,7 @@ public final class FabricPmlLoaderAdapter {
         Logger log = Logger.of(ctx);
         try {
             try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
+            try { if (dataService != null) dataService.flush(); } catch (Throwable ignored) {}
             // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
             log.info("[PML] Shutting down mods...");
             loader.shutdown();

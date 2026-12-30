@@ -60,6 +60,7 @@ public final class FoliaPmlLoaderAdapter {
     private CommandService commandService;
     private FoliaNetworkService networkService;
     private PermissionService permissionService;
+    private ru.pml.core.data.v1.FileDataService dataService;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -134,6 +135,8 @@ public final class FoliaPmlLoaderAdapter {
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)
                 .service(ru.pml.api.registry.v1.RegistryService.class, new FoliaRegistryService())
+                .service(ru.pml.api.data.v1.DataService.class, (this.dataService = new ru.pml.core.data.v1.FileDataService(dataDir.resolve("data"))))
+                .service(ru.pml.api.capability.v1.CapabilityService.class, new ru.pml.core.capability.v1.SimpleCapabilityService())
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
@@ -260,6 +263,7 @@ public final class FoliaPmlLoaderAdapter {
 
     public void onDisable() {
         try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
+        try { if (dataService != null) dataService.flush(); } catch (Throwable ignored) {}
         FoliaNetworkService ns = this.networkService;
         if (ns != null) {
             try { ns.shutdown(); } catch (Throwable ignored) {}

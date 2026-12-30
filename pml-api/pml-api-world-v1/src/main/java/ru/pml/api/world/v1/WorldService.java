@@ -2,6 +2,7 @@ package ru.pml.api.world.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.AnyThread;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
@@ -24,21 +25,21 @@ public interface WorldService {
         return ctx.optionalService(WorldService.class);
     }
 
-    /** Имена/идентификаторы известных миров. */
+    /** Идентификаторы известных миров. */
     @AnyThread
-    @NotNull Collection<String> worlds();
+    @NotNull Collection<Identifier> worlds();
 
-    /** Имя основного мира (если известно). */
+    /** Идентификатор основного мира (если известен). */
     @AnyThread
-    @NotNull Optional<String> defaultWorld();
+    @NotNull Optional<Identifier> defaultWorld();
 
     /** @return {@code true}, если мир существует/загружен. */
     @AnyThread
-    boolean isLoaded(@NotNull String world);
+    boolean isLoaded(@NotNull Identifier world);
 
     /** Точка спавна мира, если доступна. */
     @AnyThread
-    @NotNull Optional<Position> spawn(@NotNull String world);
+    @NotNull Optional<Position> spawn(@NotNull Identifier world);
 
     /** Телепортирует игрока в указанную позицию. */
     @AnyThread

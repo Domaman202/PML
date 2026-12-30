@@ -76,7 +76,7 @@ public final class CommandContext2 implements CommandContext {
         PermissionContext.Builder b = PermissionContext.builder(sender().nativeHandle() != null ? sender().nativeHandle() : sender())
                 .playerName(sender().name());
         if (sender().uniqueId() != null) b.playerId(sender().uniqueId());
-        player().flatMap(PlayerAudience::worldName).ifPresent(b::world);
+        player().flatMap(PlayerAudience::worldName).map(Object::toString).ifPresent(b::world);
         return b.build();
     }
 

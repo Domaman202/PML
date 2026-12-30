@@ -11,6 +11,7 @@ import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.network.v1.NetworkSide;
 import ru.pml.core.network.v1.PmlNetWire;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
@@ -44,8 +45,9 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
     private synchronized void ensureInitialized() {
         if (initialized || plugin == null) return;
 
-        Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL);
-        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL, this);
+        String wire = PmlNetWire.WIRE_CHANNEL.toString();
+        Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, wire);
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, wire, this);
 
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
@@ -66,7 +68,7 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
             @EventHandler(priority = EventPriority.MONITOR)
             public void onChannelRegister(PlayerRegisterChannelEvent event) {
                 try {
-                    if (!PmlNetWire.WIRE_CHANNEL.equals(event.getChannel())) return;
+                    if (!PmlNetWire.WIRE_CHANNEL.toString().equals(event.getChannel())) return;
                     Player p = event.getPlayer();
                     LOG.info("Player registered channel " + event.getChannel() + ": " + p.getName());
                     sendHandshake(p);
@@ -86,28 +88,28 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
     }
 
     @Override
-    public void sendToPlayer(@NotNull Object playerHandle, @NotNull String channelId, byte @NotNull [] payload) {
+    public void sendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId, byte @NotNull [] payload) {
         if (!(playerHandle instanceof Player)) throw new IllegalArgumentException("Expected Bukkit Player handle");
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         ensureInitialized();
-        ((Player) playerHandle).sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL, PmlNetWire.encode(channelId, payload));
+        ((Player) playerHandle).sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL.toString(), PmlNetWire.encode(channelId, payload));
     }
 
     @Override
-    public void broadcast(@NotNull String channelId, byte @NotNull [] payload) {
+    public void broadcast(@NotNull Identifier channelId, byte @NotNull [] payload) {
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         ensureInitialized();
         byte[] wire = PmlNetWire.encode(channelId, payload);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL, wire);
+            p.sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL.toString(), wire);
         }
     }
 
     @Override
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
-        if (!PmlNetWire.WIRE_CHANNEL.equals(channel)) return;
+        if (!PmlNetWire.WIRE_CHANNEL.toString().equals(channel)) return;
         final PmlNetWire.Decoded decoded = PmlNetWire.decode(message);
         String senderName = null;
         UUID senderId = null;
@@ -159,8 +161,8 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
 
     void shutdown() {
         if (plugin == null) return;
-        try { Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL); } catch (Throwable ignored) {}
-        try { Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL, this); } catch (Throwable ignored) {}
+        try { Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString()); } catch (Throwable ignored) {}
+        try { Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString(), this); } catch (Throwable ignored) {}
         initialized = false;
     }
 }

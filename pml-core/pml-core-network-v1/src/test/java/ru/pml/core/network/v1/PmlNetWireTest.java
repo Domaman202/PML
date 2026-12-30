@@ -1,6 +1,7 @@
 package ru.pml.core.network.v1;
 
 import org.junit.jupiter.api.Test;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.network.v1.NetworkMessage;
 import ru.pml.api.network.v1.NetworkSide;
 
@@ -14,9 +15,9 @@ class PmlNetWireTest {
 
     @Test
     void roundTrip() {
-        byte[] wire = PmlNetWire.encode("pml:ping", "hello".getBytes(StandardCharsets.UTF_8));
+        byte[] wire = PmlNetWire.encode(Identifier.of("pml:ping"), "hello".getBytes(StandardCharsets.UTF_8));
         PmlNetWire.Decoded d = PmlNetWire.decode(wire);
-        assertEquals("pml:ping", d.channel());
+        assertEquals(Identifier.of("pml:ping"), d.channel());
         assertEquals("hello", new String(d.payload(), StandardCharsets.UTF_8));
     }
 
@@ -32,18 +33,18 @@ class PmlNetWireTest {
         expected.putInt(payload.length);
         expected.put(payload);
 
-        byte[] wire = PmlNetWire.encode("pml:ping", payload);
+        byte[] wire = PmlNetWire.encode(Identifier.of("pml:ping"), payload);
         assertArrayEquals(expected.array(), wire);
 
         PmlNetWire.Decoded d = PmlNetWire.decode(expected.array());
-        assertEquals("pml:ping", d.channel());
+        assertEquals(Identifier.of("pml:ping"), d.channel());
         assertArrayEquals(payload, d.payload());
     }
 
     @Test
     void decodedMessageCanBeDispatchedToRegisteredHandler() {
         // Simulates Folia inbound path: raw wire bytes -> decode -> dispatchIncoming -> handler.
-        byte[] wire = PmlNetWire.encode("pml:hello", "Steve".getBytes(StandardCharsets.UTF_8));
+        byte[] wire = PmlNetWire.encode(Identifier.of("pml:hello"), "Steve".getBytes(StandardCharsets.UTF_8));
         PmlNetWire.Decoded d = PmlNetWire.decode(wire);
 
         SimpleNetworkService svc = new SimpleNetworkService();
@@ -54,7 +55,7 @@ class PmlNetWireTest {
 
         assertTrue(handled);
         assertNotNull(got.get());
-        assertEquals("pml:hello", got.get().channelId());
+        assertEquals(Identifier.of("pml:hello"), got.get().channelId());
         assertEquals("Steve", new String(got.get().payload(), StandardCharsets.UTF_8));
         assertEquals(NetworkSide.SERVER, got.get().side());
         assertEquals("player1", got.get().senderName().orElse(null));

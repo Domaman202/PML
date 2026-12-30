@@ -1,6 +1,7 @@
 package ru.pml.api.server.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.text.v1.Text;
 
 import java.util.Objects;
@@ -54,11 +55,11 @@ public interface PlayerAudience extends Audience {
     /**
      * Воспроизводит звук игроку. По умолчанию ничего не делает.
      *
-     * @param key    namespaced id звука (например, {@code minecraft:entity.player.levelup})
+     * @param key    id звука (например, {@code minecraft:entity.player.levelup})
      * @param volume громкость
      * @param pitch  высота тона
      */
-    default void playSound(@NotNull String key, float volume, float pitch) {
+    default void playSound(@NotNull Identifier key, float volume, float pitch) {
         Objects.requireNonNull(key, "key");
         // no-op
     }
@@ -71,9 +72,9 @@ public interface PlayerAudience extends Audience {
     }
 
     /**
-     * Имя мира игрока (если доступно).
+     * Идентификатор мира игрока (если доступен).
      */
-    default @NotNull Optional<String> worldName() {
+    default @NotNull Optional<Identifier> worldName() {
         return Optional.empty();
     }
 

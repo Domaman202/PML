@@ -6,6 +6,7 @@ import org.bukkit.World;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
@@ -84,9 +85,9 @@ final class FoliaServerService extends AbstractServerService {
             }
 
             @Override
-            public void playSound(@NotNull String key, float volume, float pitch) {
+            public void playSound(@NotNull Identifier key, float volume, float pitch) {
                 try {
-                    net.kyori.adventure.key.Key k = net.kyori.adventure.key.Key.key(key);
+                    net.kyori.adventure.key.Key k = net.kyori.adventure.key.Key.key(key.toString());
                     p.playSound(net.kyori.adventure.sound.Sound.sound(k, net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch));
                 } catch (Throwable ignored) { }
             }
@@ -96,15 +97,15 @@ final class FoliaServerService extends AbstractServerService {
                 try {
                     Location l = p.getLocation();
                     if (l == null || l.getWorld() == null) return Optional.empty();
-                    return Optional.of(new Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                    return Optional.of(new Position(Identifier.of(l.getWorld().getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
                 } catch (Throwable t) {
                     return Optional.empty();
                 }
             }
 
             @Override
-            public @NotNull Optional<String> worldName() {
-                try { return Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+            public @NotNull Optional<Identifier> worldName() {
+                try { return p.getWorld() == null ? Optional.empty() : Optional.of(Identifier.of(p.getWorld().getName())); }
                 catch (Throwable t) { return Optional.empty(); }
             }
 
@@ -112,7 +113,8 @@ final class FoliaServerService extends AbstractServerService {
             public boolean teleport(@NotNull ru.pml.api.server.v1.Position position) {
                 try {
                     if (position == null) return false;
-                    World w = Bukkit.getWorld(position.world());
+                    World w = Bukkit.getWorld(position.world().toString());
+                    if (w == null) w = Bukkit.getWorld(position.world().path());
                     if (w == null) return false;
                     Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
                     // Folia-safe teleport

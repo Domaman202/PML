@@ -1,6 +1,7 @@
 package ru.pml.core.network.v1;
 
 import org.junit.jupiter.api.Test;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.network.v1.NetworkMessage;
 import ru.pml.api.network.v1.NetworkSide;
 import ru.pml.api.network.v1.PayloadCodec;
@@ -19,26 +20,26 @@ class SimpleNetworkServiceTest {
         SimpleNetworkService net = new SimpleNetworkService();
         AtomicReference<NetworkMessage> seen = new AtomicReference<NetworkMessage>();
 
-        net.register("pml:test", message -> seen.set(message));
+        net.register(Identifier.of("pml:test"), message -> seen.set(message));
 
         byte[] payload = "hello".getBytes(StandardCharsets.UTF_8);
-        boolean handled = net.dispatchIncoming("pml:test", payload, NetworkSide.SERVER);
+        boolean handled = net.dispatchIncoming(Identifier.of("pml:test"), payload, NetworkSide.SERVER);
 
         assertTrue(handled);
         assertNotNull(seen.get());
-        assertEquals("pml:test", seen.get().channelId());
+        assertEquals(Identifier.of("pml:test"), seen.get().channelId());
         assertArrayEquals(payload, seen.get().payload());
         assertEquals(NetworkSide.SERVER, seen.get().side());
         assertFalse(seen.get().senderHandle().isPresent());
         assertFalse(seen.get().senderName().isPresent());
         assertFalse(seen.get().senderUuid().isPresent());
 
-        assertTrue(net.unregister("pml:test"));
-        assertFalse(net.unregister("pml:test"));
+        assertTrue(net.unregister(Identifier.of("pml:test")));
+        assertFalse(net.unregister(Identifier.of("pml:test")));
 
         AtomicReference<NetworkMessage> seen2 = new AtomicReference<NetworkMessage>();
-        net.register("pml:test", seen2::set);
-        assertFalse(net.dispatchIncoming("pml:other", "x".getBytes(StandardCharsets.UTF_8), NetworkSide.CLIENT));
+        net.register(Identifier.of("pml:test"), seen2::set);
+        assertFalse(net.dispatchIncoming(Identifier.of("pml:other"), "x".getBytes(StandardCharsets.UTF_8), NetworkSide.CLIENT));
         assertNull(seen2.get());
     }
 
@@ -46,12 +47,12 @@ class SimpleNetworkServiceTest {
     void dispatchIncomingFullMessage() {
         SimpleNetworkService net = new SimpleNetworkService();
         AtomicReference<NetworkMessage> seen = new AtomicReference<NetworkMessage>();
-        net.register("pml:full", seen::set);
+        net.register(Identifier.of("pml:full"), seen::set);
 
         UUID uuid = UUID.fromString("12345678-1234-1234-1234-123456789abc");
         Object sender = new Object();
         NetworkMessage msg = new SimpleNetworkMessage(
-                "pml:full",
+                Identifier.of("pml:full"),
                 new byte[] {1, 2, 3},
                 sender,
                 "Steve",
@@ -72,13 +73,13 @@ class SimpleNetworkServiceTest {
     void unregisterStopsDispatch() {
         SimpleNetworkService net = new SimpleNetworkService();
         final int[] calls = new int[] {0};
-        net.register("pml:once", m -> calls[0]++);
+        net.register(Identifier.of("pml:once"), m -> calls[0]++);
 
-        assertTrue(net.dispatchIncoming("pml:once", Payloads.empty(), NetworkSide.CLIENT));
+        assertTrue(net.dispatchIncoming(Identifier.of("pml:once"), Payloads.empty(), NetworkSide.CLIENT));
         assertEquals(1, calls[0]);
 
-        assertTrue(net.unregister("pml:once"));
-        assertFalse(net.dispatchIncoming("pml:once", Payloads.empty(), NetworkSide.CLIENT));
+        assertTrue(net.unregister(Identifier.of("pml:once")));
+        assertFalse(net.dispatchIncoming(Identifier.of("pml:once"), Payloads.empty(), NetworkSide.CLIENT));
         assertEquals(1, calls[0]);
     }
 
@@ -102,9 +103,9 @@ class SimpleNetworkServiceTest {
         // round-trip through service dispatch
         SimpleNetworkService net = new SimpleNetworkService();
         AtomicReference<String> seen = new AtomicReference<String>();
-        net.register("pml:chat", msg -> seen.set(utf8.decode(msg.payload())));
+        net.register(Identifier.of("pml:chat"), msg -> seen.set(utf8.decode(msg.payload())));
 
-        assertTrue(net.dispatchIncoming("pml:chat", utf8.encode("ok"), NetworkSide.SERVER));
+        assertTrue(net.dispatchIncoming(Identifier.of("pml:chat"), utf8.encode("ok"), NetworkSide.SERVER));
         assertEquals("ok", seen.get());
     }
 
@@ -116,7 +117,7 @@ class SimpleNetworkServiceTest {
         src[0] = 1;
         assertEquals(9, copy[0]);
 
-        SimpleNetworkMessage msg = SimpleNetworkMessage.incoming("pml:x", copy, NetworkSide.CLIENT);
+        SimpleNetworkMessage msg = SimpleNetworkMessage.incoming(Identifier.of("pml:x"), copy, NetworkSide.CLIENT);
         copy[1] = 7;
         assertEquals(8, msg.payload()[1]);
         byte[] out = msg.payload();
@@ -128,18 +129,18 @@ class SimpleNetworkServiceTest {
     void sendMethodsUnsupportedByBase() {
         SimpleNetworkService net = new SimpleNetworkService();
         assertThrows(UnsupportedOperationException.class,
-                () -> net.sendToPlayer(new Object(), "pml:x", Payloads.empty()));
+                () -> net.sendToPlayer(new Object(), Identifier.of("pml:x"), Payloads.empty()));
         assertThrows(UnsupportedOperationException.class,
-                () -> net.broadcast("pml:x", Payloads.empty()));
+                () -> net.broadcast(Identifier.of("pml:x"), Payloads.empty()));
         assertThrows(UnsupportedOperationException.class,
-                () -> net.sendToServer("pml:x", Payloads.empty()));
+                () -> net.sendToServer(Identifier.of("pml:x"), Payloads.empty()));
     }
 
     @Test
     void registerValidation() {
         SimpleNetworkService net = new SimpleNetworkService();
-        assertThrows(IllegalArgumentException.class, () -> net.register("", m -> { }));
-        assertThrows(IllegalArgumentException.class, () -> net.register("pml:x", null));
-        assertThrows(IllegalArgumentException.class, () -> net.dispatchIncoming(" ", Payloads.empty(), NetworkSide.CLIENT));
+        assertThrows(IllegalArgumentException.class, () -> net.register((Identifier) null, m -> { }));
+        assertThrows(IllegalArgumentException.class, () -> net.register(Identifier.of("pml:x"), null));
+        assertThrows(IllegalArgumentException.class, () -> net.dispatchIncoming((Identifier) null, Payloads.empty(), NetworkSide.CLIENT));
     }
 }

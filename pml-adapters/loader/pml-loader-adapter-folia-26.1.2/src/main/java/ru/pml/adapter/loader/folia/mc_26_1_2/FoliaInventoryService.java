@@ -7,6 +7,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.inventory.v1.InventoryService;
 import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
@@ -116,9 +117,9 @@ final class FoliaInventoryService implements InventoryService {
             try { meta.setUnbreakable(stack.unbreakable()); } catch (Throwable ignored) {}
             // v2: enchants (best-effort by NamespacedKey)
             try {
-                for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
+                for (Map.Entry<Identifier, Integer> e : stack.enchants().entrySet()) {
                     if (e.getKey() == null) continue;
-                    org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.fromString(e.getKey()));
+                    org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.fromString(e.getKey().toString()));
                     if (ench != null) meta.addEnchant(ench, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()), true);
                 }
             } catch (Throwable ignored) {}
@@ -164,7 +165,7 @@ final class FoliaInventoryService implements InventoryService {
                 for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> e : meta.getEnchants().entrySet()) {
                     if (e.getKey() == null) continue;
                     String key = e.getKey().getKey() == null ? null : e.getKey().getKey().toString();
-                    if (key != null) b.enchant(key, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
+                    if (key != null) b.enchant(Identifier.of(key), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
                 }
             } catch (Throwable ignored) {}
 

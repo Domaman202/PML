@@ -25,7 +25,7 @@ public final class ItemStack {
     private final int count;
     private final Text name;
     private final List<Text> lore;
-    private final Map<String, Integer> enchants;
+    private final Map<Identifier, Integer> enchants;
     private final Integer damage;
     private final boolean unbreakable;
 
@@ -34,7 +34,7 @@ public final class ItemStack {
         this.count = b.count;
         this.name = b.name;
         this.lore = Collections.unmodifiableList(new ArrayList<Text>(b.lore));
-        this.enchants = Collections.unmodifiableMap(new LinkedHashMap<String, Integer>(b.enchants));
+        this.enchants = Collections.unmodifiableMap(new LinkedHashMap<Identifier, Integer>(b.enchants));
         this.damage = b.damage;
         this.unbreakable = b.unbreakable;
     }
@@ -53,7 +53,7 @@ public final class ItemStack {
     public @Nullable Text name() { return name; }
     public @NotNull List<Text> lore() { return lore; }
     /** Чары/энчанты: id -> уровень. */
-    public @NotNull Map<String, Integer> enchants() { return enchants; }
+    public @NotNull Map<Identifier, Integer> enchants() { return enchants; }
     /** Повреждение/прочность (durability damage), если применимо. */
     public @Nullable Integer damage() { return damage; }
     public boolean unbreakable() { return unbreakable; }
@@ -88,7 +88,7 @@ public final class ItemStack {
         private int count = 1;
         private Text name;
         private final List<Text> lore = new ArrayList<Text>();
-        private final Map<String, Integer> enchants = new LinkedHashMap<String, Integer>();
+        private final Map<Identifier, Integer> enchants = new LinkedHashMap<Identifier, Integer>();
         private Integer damage;
         private boolean unbreakable;
 
@@ -99,14 +99,14 @@ public final class ItemStack {
         public @NotNull Builder name(@Nullable Text name) { this.name = name; return this; }
         public @NotNull Builder lore(@NotNull List<? extends Text> lore) { this.lore.clear(); if (lore != null) this.lore.addAll(lore); return this; }
         public @NotNull Builder addLore(@NotNull Text line) { this.lore.add(Objects.requireNonNull(line, "line")); return this; }
-        public @NotNull Builder enchant(@NotNull String enchantId, int level) {
-            if (enchantId != null && !enchantId.trim().isEmpty()) enchants.put(enchantId.trim(), Math.max(1, level));
+        public @NotNull Builder enchant(@NotNull Identifier enchantId, int level) {
+            if (enchantId != null) enchants.put(enchantId, Math.max(1, level));
             return this;
         }
-        public @NotNull Builder enchants(@NotNull Map<String, Integer> enchants) {
+        public @NotNull Builder enchants(@NotNull Map<Identifier, Integer> enchants) {
             this.enchants.clear();
             if (enchants != null) {
-                for (Map.Entry<String, Integer> e : enchants.entrySet()) enchant(e.getKey(), e.getValue() == null ? 1 : e.getValue());
+                for (Map.Entry<Identifier, Integer> e : enchants.entrySet()) enchant(e.getKey(), e.getValue() == null ? 1 : e.getValue());
             }
             return this;
         }

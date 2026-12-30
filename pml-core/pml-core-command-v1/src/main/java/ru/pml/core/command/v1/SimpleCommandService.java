@@ -1,6 +1,7 @@
 package ru.pml.core.command.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandContext;
 import ru.pml.api.command.v1.CommandSender;
@@ -432,7 +433,9 @@ public final class SimpleCommandService implements CommandService {
             if (type == CommandArg.Type.WORLD) {
                 WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
                 if (ws == null) return Collections.emptyList();
-                return new ArrayList<String>(ws.worlds());
+                List<String> out = new ArrayList<String>();
+                for (Identifier w : ws.worlds()) out.add(String.valueOf(w));
+                return out;
             }
         } catch (Throwable ignored) {}
         return Collections.emptyList();
@@ -492,7 +495,7 @@ public final class SimpleCommandService implements CommandService {
                 if (ss != null) {
                     Optional<? extends Audience> p = ss.player(sender.uniqueId());
                     if (p != null && p.isPresent() && p.get() instanceof PlayerAudience) {
-                        ((PlayerAudience) p.get()).worldName().ifPresent(b::world);
+                        ((PlayerAudience) p.get()).worldName().map(String::valueOf).ifPresent(b::world);
                     }
                 }
             } catch (Throwable ignored) {}

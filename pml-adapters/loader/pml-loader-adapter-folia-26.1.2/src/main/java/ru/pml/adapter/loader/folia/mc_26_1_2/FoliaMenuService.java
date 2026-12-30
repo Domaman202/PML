@@ -18,6 +18,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.gui.v1.Menu;
 import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
@@ -400,17 +401,18 @@ final class FoliaMenuService implements MenuService, Listener {
                 try {
                     Location l = p.getLocation();
                     if (l == null || l.getWorld() == null) return Optional.empty();
-                    return Optional.of(new Position(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+                    return Optional.of(new Position(Identifier.of(l.getWorld().getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
-            @Override public @NotNull Optional<String> worldName() {
-                try { return Optional.ofNullable(p.getWorld() == null ? null : p.getWorld().getName()); }
+            @Override public @NotNull Optional<Identifier> worldName() {
+                try { return p.getWorld() == null ? Optional.empty() : Optional.of(Identifier.of(p.getWorld().getName())); }
                 catch (Throwable t) { return Optional.empty(); }
             }
             @Override public boolean teleport(@NotNull Position position) {
                 try {
                     if (position == null) return false;
-                    World w = Bukkit.getWorld(position.world());
+                    World w = Bukkit.getWorld(position.world().toString());
+                    if (w == null) w = Bukkit.getWorld(position.world().path());
                     if (w == null) return false;
                     Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
                     try { p.teleportAsync(loc); return true; } catch (Throwable noAsync) { p.teleport(loc); return true; }

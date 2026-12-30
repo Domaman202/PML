@@ -1,6 +1,7 @@
 package ru.pml.example.mod;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.command.v1.CommandArg;
 import ru.pml.api.command.v1.CommandCooldowns;
 import ru.pml.api.command.v1.CommandService;
@@ -103,7 +104,7 @@ public final class ExampleMod implements UniversalMod {
 
         // Network demo: typed channel (id + codec + direction).
         final ru.pml.api.network.v1.NetworkChannel<String> PING =
-                ru.pml.api.network.v1.NetworkChannel.bidirectional("pml:ping", Payloads.utf8String());
+                ru.pml.api.network.v1.NetworkChannel.bidirectional(Identifier.of("pml:ping"), Payloads.utf8String());
         ctx.optionalService(NetworkService.class).ifPresent(net -> {
             try {
                 net.register(PING, (msg, payload) ->
@@ -271,7 +272,7 @@ public final class ExampleMod implements UniversalMod {
             }
 
             // (1) token-based typed args
-            final CommandArg<String> ITEM_ARG = Args.resourceId("item")
+            final CommandArg<Identifier> ITEM_ARG = Args.resourceId("item")
                     .description("ID предмета, например minecraft:diamond")
                     // (3) smarter suggestions helper
                     .suggests(Suggestions.fixed(
@@ -299,12 +300,12 @@ public final class ExampleMod implements UniversalMod {
                         if (!pOpt.isPresent()) return;
                         PlayerAudience pa = pOpt.get();
                         // (1) typed token access
-                        final String item = c.get(ITEM_ARG, "minecraft:stone");
+                        final Identifier item = c.get(ITEM_ARG, Identifier.mc("stone"));
                         final int amount = Math.max(1, c.get(AMOUNT_ARG, 1));
                         Runnable apply = () -> {
                             ItemStack stack = ItemStack.builder(item)
                                     .count(amount)
-                                    .name(Text.literal(item).color(TextColor.AQUA))
+                                    .name(Text.literal(item.toString()).color(TextColor.AQUA))
                                     .addLore(Text.literal("Выдано через PML Inventory v2").color(TextColor.GRAY))
                                     .build();
                             boolean ok = ctx.optionalService(InventoryService.class)
@@ -437,7 +438,7 @@ public final class ExampleMod implements UniversalMod {
                 PlayerAudience pa = (PlayerAudience) audienceOpt.get();
                 pa.sendActionBar(Text.literal("Welcome to PML!").color(TextColor.GOLD));
                 pa.sendTitle(Text.literal("PML").color(TextColor.GREEN).bold(), Text.literal("Hello " + event.playerName()).color(TextColor.WHITE), 5, 40, 5);
-                pa.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
+                pa.playSound(Identifier.of("minecraft:entity.player.levelup"), 1.0f, 1.0f);
                 showUiForPlayer(ctx, pa, event.nativePlayer());
             };
 
@@ -545,7 +546,7 @@ public final class ExampleMod implements UniversalMod {
                                 Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                         .append(Text.literal("Позиция").color(TextColor.AQUA).bold())
                                         .append(Text.literal(" » ").color(TextColor.DARK_GRAY))
-                                        .append(Text.literal(prettyWorld(pos.world())).color(TextColor.GOLD))
+                                        .append(Text.literal(prettyWorld(pos.world().toString())).color(TextColor.GOLD))
                                         .append(Text.literal(" x=").color(TextColor.GRAY))
                                         .append(Text.literal(String.format("%.1f", pos.x())).color(TextColor.WHITE))
                                         .append(Text.literal(" y=").color(TextColor.GRAY))
@@ -627,7 +628,7 @@ public final class ExampleMod implements UniversalMod {
                 tabs.put(pa.uniqueId(), tab);
                 Runnable updateTab = () -> {
                     pa.position().ifPresent(pos -> tab.setFooter(Text.literal("world: ").color(TextColor.GRAY)
-                            .append(Text.literal(prettyWorld(pos.world())).color(TextColor.WHITE))
+                            .append(Text.literal(prettyWorld(pos.world().toString())).color(TextColor.WHITE))
                             .append(Text.literal("  x=" + (int) pos.x() + " y=" + (int) pos.y() + " z=" + (int) pos.z()).color(TextColor.DARK_GRAY))));
                 };
                 updateTab.run();

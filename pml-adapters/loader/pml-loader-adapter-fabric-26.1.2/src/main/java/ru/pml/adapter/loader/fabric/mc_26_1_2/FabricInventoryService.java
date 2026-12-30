@@ -127,10 +127,9 @@ final class FabricInventoryService implements InventoryService {
                         var reg = registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
                         net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
                                 new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
-                        for (Map.Entry<String, Integer> e : stack.enchants().entrySet()) {
-                            if (e.getKey() == null || e.getKey().trim().isEmpty()) continue;
-                            Identifier eid = Identifier.tryParse(e.getKey().trim());
-                            if (eid == null) eid = Identifier.tryParse("minecraft:" + e.getKey().trim().toLowerCase(Locale.ROOT));
+                        for (Map.Entry<ru.pml.api.base.Identifier, Integer> e : stack.enchants().entrySet()) {
+                            if (e.getKey() == null) continue;
+                            Identifier eid = Identifier.tryParse(e.getKey().toString());
                             if (eid == null) continue;
                             Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
                                     reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
@@ -193,7 +192,7 @@ final class FabricInventoryService implements InventoryService {
                         if (key == null || "null".equals(key) || key.trim().isEmpty()) {
                             try { key = String.valueOf(holder.getRegisteredName()); } catch (Throwable ignored2) {}
                         }
-                        if (key != null && !"null".equals(key) && !key.trim().isEmpty()) b.enchant(key, Math.max(1, lvl));
+                        if (key != null && !"null".equals(key) && !key.trim().isEmpty()) b.enchant(ru.pml.api.base.Identifier.of(key), Math.max(1, lvl));
                     } catch (Throwable ignoredEntry) {}
                 }
             }
@@ -206,7 +205,7 @@ final class FabricInventoryService implements InventoryService {
                     net.minecraft.nbt.CompoundTag ench = tag.getCompound("pml_enchants").orElse(null);
                     if (ench != null) {
                         for (String k : ench.keySet()) {
-                            try { b.enchant(k, Math.max(1, ench.getInt(k).orElse(1))); } catch (Throwable ignored2) {}
+                            try { b.enchant(ru.pml.api.base.Identifier.of(k), Math.max(1, ench.getInt(k).orElse(1))); } catch (Throwable ignored2) {}
                         }
                     }
                 }

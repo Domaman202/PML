@@ -92,9 +92,9 @@ final class FabricServerService extends AbstractServerService {
             }
 
             @Override
-            public void playSound(@NotNull String key, float volume, float pitch) {
+            public void playSound(@NotNull ru.pml.api.base.Identifier key, float volume, float pitch) {
                 try {
-                    net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(key);
+                    net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(key.toString());
                     net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
                     p.playSound(ev, volume, pitch);
                 } catch (Throwable ignored) { }
@@ -104,7 +104,7 @@ final class FabricServerService extends AbstractServerService {
             public @NotNull Optional<ru.pml.api.server.v1.Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    String world = String.valueOf(level.dimension().identifier());
+                    ru.pml.api.base.Identifier world = ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier()));
                     return Optional.of(new ru.pml.api.server.v1.Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) {
                     return Optional.empty();
@@ -112,10 +112,10 @@ final class FabricServerService extends AbstractServerService {
             }
 
             @Override
-            public @NotNull Optional<String> worldName() {
+            public @NotNull Optional<ru.pml.api.base.Identifier> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return Optional.of(String.valueOf(level.dimension().identifier()));
+                    return Optional.of(ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier())));
                 } catch (Throwable t) {
                     return Optional.empty();
                 }

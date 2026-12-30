@@ -2,6 +2,7 @@ package ru.pml.api.network.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
@@ -35,14 +36,14 @@ public interface NetworkService {
     /**
      * Registers a handler for a logical channel (replaces existing).
      */
-    void register(@NotNull String channelId, @NotNull NetworkHandler handler);
+    void register(@NotNull Identifier channelId, @NotNull NetworkHandler handler);
 
     /**
      * Unregisters a channel handler.
      *
      * @return {@code true} if a handler was removed
      */
-    boolean unregister(@NotNull String channelId);
+    boolean unregister(@NotNull Identifier channelId);
 
     /**
      * Sends a payload to a specific player (server-side).
@@ -51,17 +52,17 @@ public interface NetworkService {
      * @param channelId    logical channel id
      * @param payload      raw payload
      */
-    void sendToPlayer(@NotNull Object playerHandle, @NotNull String channelId, byte @NotNull [] payload);
+    void sendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId, byte @NotNull [] payload);
 
     /**
      * Broadcasts a payload to connected players (server-side).
      */
-    void broadcast(@NotNull String channelId, byte @NotNull [] payload);
+    void broadcast(@NotNull Identifier channelId, byte @NotNull [] payload);
 
     /**
      * Sends a payload to the server (client-side).
      */
-    default void sendToServer(@NotNull String channelId, byte @NotNull [] payload) {
+    default void sendToServer(@NotNull Identifier channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("sendToServer is not supported on this side/implementation");
     }
 
@@ -101,7 +102,7 @@ public interface NetworkService {
      * @param handler обработчик (не {@code null})
      * @param <T> тип payload
      */
-    default <T> void register(@NotNull String channelId,
+    default <T> void register(@NotNull Identifier channelId,
                               @NotNull PayloadCodec<T> codec,
                               @NotNull TypedNetworkHandler<T> handler) {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
@@ -122,7 +123,7 @@ public interface NetworkService {
      * Отправляет типизированный payload игроку.
      */
     default <T> void sendToPlayer(@NotNull Object playerHandle,
-                                  @NotNull String channelId,
+                                  @NotNull Identifier channelId,
                                   @NotNull PayloadCodec<T> codec,
                                   @NotNull T value) {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
@@ -138,7 +139,7 @@ public interface NetworkService {
     /**
      * Отправляет типизированный payload всем игрокам.
      */
-    default <T> void broadcast(@NotNull String channelId,
+    default <T> void broadcast(@NotNull Identifier channelId,
                                @NotNull PayloadCodec<T> codec,
                                @NotNull T value) {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
@@ -154,7 +155,7 @@ public interface NetworkService {
     /**
      * Отправляет типизированный payload на сервер (client-side).
      */
-    default <T> void sendToServer(@NotNull String channelId,
+    default <T> void sendToServer(@NotNull Identifier channelId,
                                   @NotNull PayloadCodec<T> codec,
                                   @NotNull T value) {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");

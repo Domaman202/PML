@@ -2,7 +2,7 @@ package ru.pml.api.command.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
+import ru.pml.api.base.Identifier;
 import ru.pml.api.permission.v1.PermissionDefault;
 import java.util.UUID;
 
@@ -231,8 +231,8 @@ public final class CommandArg<T> {
     }
 
     /** Создаёт аргумент мира. */
-    public static @NotNull CommandArg<String> world(@NotNull String name) {
-        return new CommandArg<String>(name, "", true, false, Type.WORLD, null, null);
+    public static @NotNull CommandArg<Identifier> world(@NotNull String name) {
+        return new CommandArg<Identifier>(name, "", true, false, Type.WORLD, null, null);
     }
 
     /**
@@ -256,8 +256,8 @@ public final class CommandArg<T> {
     }
 
     /** Создаёт обязательный аргумент идентификатора ресурса (namespace:path). */
-    public static @NotNull CommandArg<String> resourceId(@NotNull String name) {
-        return new CommandArg<String>(name, "", true, false, Type.RESOURCE_ID, null, null);
+    public static @NotNull CommandArg<Identifier> resourceId(@NotNull String name) {
+        return new CommandArg<Identifier>(name, "", true, false, Type.RESOURCE_ID, null, null);
     }
 
     /** Создаёт аргумент позиции (один токен; для контекстных подсказок координат). */
@@ -478,16 +478,20 @@ public final class CommandArg<T> {
                 }
                 return ParseResult.error("ожидалось одно из: " + joinChoices(choices));
             }
-            case PLAYER:
-            case WORLD: {
+            case PLAYER: {
                 String v = value.trim();
                 if (v.isEmpty()) return ParseResult.error("ожидалось значение (" + type.displayName() + ")");
                 return ParseResult.ok(v);
             }
+            case WORLD:
             case RESOURCE_ID: {
                 String v = value.trim();
-                if (v.isEmpty()) return ParseResult.error("ожидался идентификатор ресурса (namespace:path)");
-                return ParseResult.ok(v);
+                if (v.isEmpty()) return ParseResult.error("ожидался идентификатор (" + type.displayName() + ")");
+                try {
+                    return ParseResult.ok(Identifier.of(v));
+                } catch (Throwable t) {
+                    return ParseResult.error("неверный идентификатор: " + v);
+                }
             }
             case POSITION: {
                 String v = value.trim();

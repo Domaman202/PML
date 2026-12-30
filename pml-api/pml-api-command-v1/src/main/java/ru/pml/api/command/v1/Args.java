@@ -1,6 +1,7 @@
 package ru.pml.api.command.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.command.v1.CommandArg;
 
 import java.util.UUID;
@@ -21,8 +22,8 @@ public final class Args {
     public static @NotNull CommandArg<Boolean> bool(@NotNull String name) { return CommandArg.bool(name); }
     public static @NotNull CommandArg<UUID> uuid(@NotNull String name) { return CommandArg.uuid(name); }
     public static @NotNull CommandArg<String> player(@NotNull String name) { return CommandArg.player(name); }
-    public static @NotNull CommandArg<String> world(@NotNull String name) { return CommandArg.world(name); }
-    public static @NotNull CommandArg<String> resourceId(@NotNull String name) { return CommandArg.resourceId(name); }
+    public static @NotNull CommandArg<Identifier> world(@NotNull String name) { return CommandArg.world(name); }
+    public static @NotNull CommandArg<Identifier> resourceId(@NotNull String name) { return CommandArg.resourceId(name); }
     public static @NotNull CommandArg<String> position(@NotNull String name) { return CommandArg.position(name); }
     public static @NotNull CommandArg<Position3> blockPos(@NotNull String name) { return CommandArg.blockPos(name); }
     public static @NotNull CommandArg<Position3> vec3(@NotNull String name) { return CommandArg.vec3(name); }

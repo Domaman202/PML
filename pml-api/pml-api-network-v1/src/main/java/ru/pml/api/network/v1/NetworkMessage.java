@@ -2,6 +2,7 @@ package ru.pml.api.network.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 
 import java.util.Optional;
@@ -14,7 +15,7 @@ import java.util.UUID;
 public interface NetworkMessage {
 
     /** @return logical channel id */
-    @NotNull String channelId();
+    @NotNull Identifier channelId();
 
     /** @return raw payload bytes (never {@code null}) */
     byte @NotNull [] payload();

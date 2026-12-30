@@ -1,6 +1,7 @@
 package ru.pml.core.server.v1;
 
 import org.junit.jupiter.api.Test;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.server.v1.Audience;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.text.v1.Text;
@@ -131,7 +132,7 @@ class AbstractServerServiceTest {
         assertDoesNotThrow(new org.junit.jupiter.api.function.Executable() {
             @Override
             public void execute() {
-                player.playSound("minecraft:entity.player.levelup", 1.0f, 1.0f);
+                player.playSound(Identifier.of("minecraft:entity.player.levelup"), 1.0f, 1.0f);
             }
         });
 
@@ -183,7 +184,7 @@ class AbstractServerServiceTest {
 
         player.sendTitle(Text.literal("T"), Text.literal("S"), 1, 2, 3);
         player.kick(Text.literal("reason"));
-        player.playSound("minecraft:block.note_block.pling", 0.5f, 2.0f);
+        player.playSound(Identifier.of("minecraft:block.note_block.pling"), 0.5f, 2.0f);
 
         assertEquals(Arrays.asList("T", "S"), messages);
     }

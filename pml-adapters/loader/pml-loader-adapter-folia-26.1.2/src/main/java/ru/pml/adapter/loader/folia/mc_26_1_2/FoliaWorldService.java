@@ -3,8 +3,8 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
@@ -25,30 +25,30 @@ final class FoliaWorldService implements WorldService {
     }
 
     @Override
-    public @NotNull Collection<String> worlds() {
-        List<String> out = new ArrayList<String>();
-        for (World w : Bukkit.getWorlds()) out.add(w.getName());
+    public @NotNull Collection<Identifier> worlds() {
+        List<Identifier> out = new ArrayList<Identifier>();
+        for (World w : Bukkit.getWorlds()) out.add(Identifier.of(w.getName()));
         return Collections.unmodifiableList(out);
     }
 
     @Override
-    public @NotNull Optional<String> defaultWorld() {
+    public @NotNull Optional<Identifier> defaultWorld() {
         List<World> worlds = Bukkit.getWorlds();
         if (worlds.isEmpty()) return Optional.empty();
-        return Optional.ofNullable(worlds.get(0).getName());
+        return Optional.of(Identifier.of(worlds.get(0).getName()));
     }
 
     @Override
-    public boolean isLoaded(@NotNull String world) {
-        return Bukkit.getWorld(world) != null;
+    public boolean isLoaded(@NotNull Identifier world) {
+        return resolve(world) != null;
     }
 
     @Override
-    public @NotNull Optional<Position> spawn(@NotNull String world) {
-        World w = Bukkit.getWorld(world);
+    public @NotNull Optional<Position> spawn(@NotNull Identifier world) {
+        World w = resolve(world);
         if (w == null) return Optional.empty();
         Location s = w.getSpawnLocation();
-        return Optional.of(new Position(w.getName(), s.getX(), s.getY(), s.getZ(), s.getYaw(), s.getPitch()));
+        return Optional.of(new Position(Identifier.of(w.getName()), s.getX(), s.getY(), s.getZ(), s.getYaw(), s.getPitch()));
     }
 
     @Override
@@ -58,7 +58,7 @@ final class FoliaWorldService implements WorldService {
 
     @Override
     public void runAt(@NotNull Position position, @NotNull Runnable task) {
-        World w = Bukkit.getWorld(position.world());
+        World w = resolve(position.world());
         if (w != null) {
             scheduler.runAt(w, (int) Math.floor(position.x()), (int) Math.floor(position.z()), task);
             return;
@@ -68,8 +68,15 @@ final class FoliaWorldService implements WorldService {
 
     @Override
     public boolean isOwnedByCurrentRegion(@NotNull Position position) {
-        World w = Bukkit.getWorld(position.world());
+        World w = resolve(position.world());
         if (w == null) return false;
         return scheduler.isOwnedByCurrentRegion(w, (int) Math.floor(position.x()), (int) Math.floor(position.z()));
+    }
+
+    private static World resolve(Identifier world) {
+        if (world == null) return null;
+        World w = Bukkit.getWorld(world.toString());
+        if (w == null) w = Bukkit.getWorld(world.path());
+        return w;
     }
 }

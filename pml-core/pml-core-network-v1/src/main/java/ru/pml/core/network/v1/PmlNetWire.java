@@ -1,6 +1,7 @@
 package ru.pml.core.network.v1;
 
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,17 +16,17 @@ import java.nio.charset.StandardCharsets;
  * <p>Format: [int channelUtf8Len][channelUtf8Bytes][int payloadLen][payloadBytes].</p>
  */
 public final class PmlNetWire {
-    public static final String WIRE_CHANNEL = "pml:net";
+    public static final Identifier WIRE_CHANNEL = Identifier.of("pml:net");
     /** Internal logical channel used for PML network handshake/capabilities exchange. */
-    public static final String HANDSHAKE_CHANNEL = "pml:handshake";
+    public static final Identifier HANDSHAKE_CHANNEL = Identifier.of("pml:handshake");
 
     private PmlNetWire() {}
 
-    public static byte @NotNull [] encode(@NotNull String channelId, byte @NotNull [] payload) {
-        if (channelId == null || channelId.trim().isEmpty()) throw new IllegalArgumentException("channelId must not be blank");
+    public static byte @NotNull [] encode(@NotNull Identifier channelId, byte @NotNull [] payload) {
+        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
         try {
-            byte[] ch = channelId.getBytes(StandardCharsets.UTF_8);
+            byte[] ch = channelId.toString().getBytes(StandardCharsets.UTF_8);
             ByteArrayOutputStream baos = new ByteArrayOutputStream(ch.length + payload.length + 8);
             DataOutputStream out = new DataOutputStream(baos);
             out.writeInt(ch.length);
@@ -51,22 +52,22 @@ public final class PmlNetWire {
             if (len < 0) throw new IOException("Negative payload length: " + len);
             byte[] payload = new byte[len];
             in.readFully(payload);
-            return new Decoded(new String(ch, StandardCharsets.UTF_8), payload);
+            return new Decoded(Identifier.of(new String(ch, StandardCharsets.UTF_8)), payload);
         } catch (IOException e) {
             throw new RuntimeException("Failed to decode PML network payload", e);
         }
     }
 
     public static final class Decoded {
-        private final String channel;
+        private final Identifier channel;
         private final byte[] payload;
 
-        public Decoded(@NotNull String channel, byte @NotNull [] payload) {
+        public Decoded(@NotNull Identifier channel, byte @NotNull [] payload) {
             this.channel = channel;
             this.payload = payload;
         }
 
-        public @NotNull String channel() { return channel; }
+        public @NotNull Identifier channel() { return channel; }
         public byte @NotNull [] payload() { return payload; }
     }
 }

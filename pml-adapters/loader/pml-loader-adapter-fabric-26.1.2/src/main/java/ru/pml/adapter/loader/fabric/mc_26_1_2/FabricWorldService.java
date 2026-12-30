@@ -5,6 +5,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelData;
 import org.jetbrains.annotations.NotNull;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
@@ -28,40 +29,40 @@ final class FabricWorldService implements WorldService {
     }
 
     @Override
-    public @NotNull Collection<String> worlds() {
+    public @NotNull Collection<Identifier> worlds() {
         MinecraftServer srv = server.get();
         if (srv == null) return Collections.emptyList();
-        List<String> out = new ArrayList<String>();
+        List<Identifier> out = new ArrayList<Identifier>();
         for (ServerLevel level : srv.getAllLevels()) {
-            out.add(String.valueOf(level.dimension().identifier()));
+            out.add(idOf(level));
         }
         return Collections.unmodifiableList(out);
     }
 
     @Override
-    public @NotNull Optional<String> defaultWorld() {
+    public @NotNull Optional<Identifier> defaultWorld() {
         MinecraftServer srv = server.get();
         if (srv == null) return Optional.empty();
         ServerLevel overworld = srv.overworld();
         if (overworld == null) return Optional.empty();
-        return Optional.of(String.valueOf(overworld.dimension().identifier()));
+        return Optional.of(idOf(overworld));
     }
 
     @Override
-    public boolean isLoaded(@NotNull String world) {
+    public boolean isLoaded(@NotNull Identifier world) {
         return findLevel(world).isPresent();
     }
 
     @Override
-    public @NotNull Optional<Position> spawn(@NotNull String world) {
+    public @NotNull Optional<Position> spawn(@NotNull Identifier world) {
         ServerLevel level = findLevel(world).orElse(null);
         if (level == null) return Optional.empty();
         try {
             LevelData.RespawnData respawn = level.getRespawnData();
             BlockPos pos = respawn.pos();
-            return Optional.of(new Position(String.valueOf(level.dimension().identifier()), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, respawn.yaw(), respawn.pitch()));
+            return Optional.of(new Position(idOf(level), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, respawn.yaw(), respawn.pitch()));
         } catch (Throwable t) {
-            return Optional.of(new Position(String.valueOf(level.dimension().identifier()), 0.5, 64.0, 0.5, 0f, 0f));
+            return Optional.of(new Position(idOf(level), 0.5, 64.0, 0.5, 0f, 0f));
         }
     }
 
@@ -81,12 +82,16 @@ final class FabricWorldService implements WorldService {
         return scheduler.isMainThread();
     }
 
-    private Optional<ServerLevel> findLevel(String world) {
+    private Optional<ServerLevel> findLevel(Identifier world) {
         MinecraftServer srv = server.get();
         if (srv == null || world == null) return Optional.empty();
         for (ServerLevel level : srv.getAllLevels()) {
-            if (world.equals(String.valueOf(level.dimension().identifier()))) return Optional.of(level);
+            if (world.toString().equals(String.valueOf(level.dimension().identifier()))) return Optional.of(level);
         }
         return Optional.empty();
+    }
+
+    private static Identifier idOf(ServerLevel level) {
+        return Identifier.of(String.valueOf(level.dimension().identifier()));
     }
 }

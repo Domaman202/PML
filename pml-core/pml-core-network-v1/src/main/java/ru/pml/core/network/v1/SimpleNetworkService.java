@@ -2,6 +2,7 @@ package ru.pml.core.network.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.network.v1.NetworkCapabilities;
 import ru.pml.api.network.v1.NetworkHandler;
 import ru.pml.api.network.v1.NetworkMessage;
@@ -20,39 +21,37 @@ import ru.pml.loader.api.Logger;
  */
 public class SimpleNetworkService implements NetworkService {
 
-    private final Map<String, NetworkHandler> handlers = new ConcurrentHashMap<String, NetworkHandler>();
+    private final Map<Identifier, NetworkHandler> handlers = new ConcurrentHashMap<Identifier, NetworkHandler>();
     private volatile NetworkCapabilities localCapabilities = NetworkCapabilities.of("pml:core");
     private final Map<UUID, NetworkCapabilities> peerCapabilitiesByUuid = new ConcurrentHashMap<UUID, NetworkCapabilities>();
     private final Map<Integer, NetworkCapabilities> peerCapabilitiesByHandle = new ConcurrentHashMap<Integer, NetworkCapabilities>();
     private volatile NetworkCapabilities serverCapabilities;
 
     @Override
-    public void register(@NotNull String channelId, @NotNull NetworkHandler handler) {
-        String id = normalize(channelId);
+    public void register(@NotNull Identifier channelId, @NotNull NetworkHandler handler) {
+        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         if (handler == null) throw new IllegalArgumentException("handler must not be null");
-        handlers.put(id, handler);
+        handlers.put(channelId, handler);
     }
 
     @Override
-    public boolean unregister(@NotNull String channelId) {
+    public boolean unregister(@NotNull Identifier channelId) {
         if (channelId == null) return false;
-        String id = channelId.trim();
-        if (id.isEmpty()) return false;
-        return handlers.remove(id) != null;
+        return handlers.remove(channelId) != null;
     }
 
     @Override
-    public void sendToPlayer(@NotNull Object playerHandle, @NotNull String channelId, byte @NotNull [] payload) {
+    public void sendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("sendToPlayer is not supported by SimpleNetworkService");
     }
 
     @Override
-    public void broadcast(@NotNull String channelId, byte @NotNull [] payload) {
+    public void broadcast(@NotNull Identifier channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("broadcast is not supported by SimpleNetworkService");
     }
 
     @Override
-    public void sendToServer(@NotNull String channelId, byte @NotNull [] payload) {
+    public void sendToServer(@NotNull Identifier channelId, byte @NotNull [] payload) {
         throw new UnsupportedOperationException("sendToServer is not supported by SimpleNetworkService");
     }
 
@@ -66,11 +65,11 @@ public class SimpleNetworkService implements NetworkService {
      */
     public boolean dispatchIncoming(@NotNull NetworkMessage message) {
         if (message == null) throw new IllegalArgumentException("message must not be null");
-        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(normalize(message.channelId()))) {
+        if (PmlNetWire.HANDSHAKE_CHANNEL.equals(message.channelId())) {
             handleHandshake(message);
             return true;
         }
-        NetworkHandler handler = handlers.get(normalize(message.channelId()));
+        NetworkHandler handler = handlers.get(message.channelId());
         if (handler == null) return false;
         try {
             handler.onMessage(message);
@@ -85,16 +84,16 @@ public class SimpleNetworkService implements NetworkService {
     /**
      * Convenience dispatch helper for tests/local use.
      */
-    public boolean dispatchIncoming(@NotNull String channelId,
+    public boolean dispatchIncoming(@NotNull Identifier channelId,
                                     byte @NotNull [] payload,
                                     @NotNull NetworkSide side) {
         return dispatchIncoming(SimpleNetworkMessage.incoming(channelId, payload, side));
     }
 
     /** @return registered handler for channel, or {@code null} */
-    public NetworkHandler handler(@NotNull String channelId) {
+    public NetworkHandler handler(@NotNull Identifier channelId) {
         if (channelId == null) return null;
-        return handlers.get(channelId.trim());
+        return handlers.get(channelId);
     }
 
     @Override
@@ -168,12 +167,5 @@ public class SimpleNetworkService implements NetworkService {
         UUID uuid = message.senderUuid().isPresent() ? (UUID) message.senderUuid().get() : null;
         if (sender != null) peerCapabilitiesByHandle.put(System.identityHashCode(sender), caps);
         if (uuid != null) peerCapabilitiesByUuid.put(uuid, caps);
-    }
-
-    protected static @NotNull String normalize(@NotNull String channelId) {
-        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
-        String id = channelId.trim();
-        if (id.isEmpty()) throw new IllegalArgumentException("channelId must not be empty");
-        return id;
     }
 }

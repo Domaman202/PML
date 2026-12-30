@@ -2,6 +2,7 @@ package ru.pml.core.network.v1;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.network.v1.NetworkMessage;
 import ru.pml.api.network.v1.NetworkSide;
 
@@ -14,22 +15,20 @@ import java.util.UUID;
  */
 public final class SimpleNetworkMessage implements NetworkMessage {
 
-    private final String channelId;
+    private final Identifier channelId;
     private final byte[] payload;
     private final Object senderHandle;
     private final String senderName;
     private final UUID senderUuid;
     private final NetworkSide side;
 
-    public SimpleNetworkMessage(@NotNull String channelId,
+    public SimpleNetworkMessage(@NotNull Identifier channelId,
                                 byte @NotNull [] payload,
                                 @Nullable Object senderHandle,
                                 @Nullable String senderName,
                                 @Nullable UUID senderUuid,
                                 @NotNull NetworkSide side) {
-        if (channelId == null || channelId.trim().isEmpty()) {
-            throw new IllegalArgumentException("channelId must not be null/empty");
-        }
+        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
         if (payload == null) throw new IllegalArgumentException("payload must not be null");
         if (side == null) throw new IllegalArgumentException("side must not be null");
         this.channelId = channelId;
@@ -40,14 +39,14 @@ public final class SimpleNetworkMessage implements NetworkMessage {
         this.side = side;
     }
 
-    public static @NotNull SimpleNetworkMessage incoming(@NotNull String channelId,
+    public static @NotNull SimpleNetworkMessage incoming(@NotNull Identifier channelId,
                                                          byte @NotNull [] payload,
                                                          @NotNull NetworkSide side) {
         return new SimpleNetworkMessage(channelId, payload, null, null, null, side);
     }
 
     @Override
-    public @NotNull String channelId() {
+    public @NotNull Identifier channelId() {
         return channelId;
     }
 

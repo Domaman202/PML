@@ -215,14 +215,14 @@ final class FabricMenuService implements MenuService {
             @Override public @NotNull Optional<Position> position() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    String world = String.valueOf(level.dimension().identifier());
+                    ru.pml.api.base.Identifier world = ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier()));
                     return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
                 } catch (Throwable t) { return Optional.empty(); }
             }
-            @Override public @NotNull Optional<String> worldName() {
+            @Override public @NotNull Optional<ru.pml.api.base.Identifier> worldName() {
                 try {
                     net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return Optional.of(String.valueOf(level.dimension().identifier()));
+                    return Optional.of(ru.pml.api.base.Identifier.of(String.valueOf(level.dimension().identifier())));
                 } catch (Throwable t) { return Optional.empty(); }
             }
             @Override public boolean isOperator() {

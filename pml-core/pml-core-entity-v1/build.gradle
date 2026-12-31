@@ -2,6 +2,8 @@
  * Entity/Player core helpers.
  */
 dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     api project(':pml-api:pml-api-base')
     api project(':pml-api:pml-api-entity-v1')
     api project(':pml-api:pml-api-server-v1')
@@ -10,4 +12,9 @@ dependencies {
     api project(':pml-api:pml-api-inventory-v1')
     api project(':pml-api:pml-api-text-v1')
     api project(':pml-loader:pml-loader-api')
+}
+
+
+test {
+    useJUnitPlatform()
 }

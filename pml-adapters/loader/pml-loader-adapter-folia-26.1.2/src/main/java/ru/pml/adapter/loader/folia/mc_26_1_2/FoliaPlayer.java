@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
 import ru.pml.api.entity.v1.GameMode;
@@ -18,9 +19,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
+    private final Plugin plugin;
     private final Player p;
-    FoliaPlayer(Player p) { this.p = p; }
-    static ru.pml.api.entity.v1.Player wrap(Player p) { return new FoliaPlayer(p); }
+    FoliaPlayer(Plugin plugin, Player p) { this.plugin = plugin; this.p = p; }
+    static ru.pml.api.entity.v1.Player wrap(Plugin plugin, Player p) { return new FoliaPlayer(plugin, p); }
+
+    private void runOnEntity(Runnable r) {
+        try {
+            p.getScheduler().execute(plugin, r, null, 0L);
+            return;
+        } catch (Throwable ignored) {}
+        try { Bukkit.getScheduler().runTask(plugin, r); } catch (Throwable t) { try { r.run(); } catch (Throwable ignored2) {} }
+    }
 
     @Override public @NotNull UUID uniqueId() { return p.getUniqueId(); }
     @Override public @NotNull String name() { return p.getName(); }
@@ -55,7 +65,7 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
 
     @Override
     public void kick(@NotNull Text reason) {
-        try { p.kick(FoliaTexts.toAdventure(reason == null ? Text.empty() : reason)); } catch (Throwable ignored) {}
+        runOnEntity(() -> { try { p.kick(FoliaTexts.toAdventure(reason == null ? Text.empty() : reason)); } catch (Throwable ignored) {} });
     }
 
     @Override
@@ -105,9 +115,9 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
 
     @Override public double health() { try { return p.getHealth(); } catch (Throwable t) { return 0; } }
     @Override public double maxHealth() { try { if (p.getAttribute(Attribute.MAX_HEALTH) != null) return p.getAttribute(Attribute.MAX_HEALTH).getValue(); return 20; } catch (Throwable t) { return 20; } }
-    @Override public void health(double value) { try { p.setHealth(Math.max(0, Math.min(maxHealth(), value))); } catch (Throwable ignored) {} }
-    @Override public void damage(double amount) { try { p.damage(Math.max(0, amount)); } catch (Throwable ignored) {} }
-    @Override public void heal(double amount) { try { p.setHealth(Math.min(maxHealth(), p.getHealth() + Math.max(0, amount))); } catch (Throwable ignored) {} }
+    @Override public void health(double value) { final double v=value; runOnEntity(() -> { try { p.setHealth(Math.max(0, Math.min(maxHealth(), v))); } catch (Throwable ignored) {} }); }
+    @Override public void damage(double amount) { final double a=amount; runOnEntity(() -> { try { p.damage(Math.max(0, a)); } catch (Throwable ignored) {} }); }
+    @Override public void heal(double amount) { final double a=amount; runOnEntity(() -> { try { p.setHealth(Math.min(maxHealth(), p.getHealth() + Math.max(0, a))); } catch (Throwable ignored) {} }); }
     @Override public boolean isDead() { try { return p.isDead(); } catch (Throwable t) { return false; } }
 
     @Override
@@ -125,32 +135,36 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
 
     @Override
     public void gameMode(@NotNull GameMode mode) {
-        try {
-            if (mode == null) mode = GameMode.SURVIVAL;
-            switch (mode) {
-                case CREATIVE: p.setGameMode(org.bukkit.GameMode.CREATIVE); break;
-                case ADVENTURE: p.setGameMode(org.bukkit.GameMode.ADVENTURE); break;
-                case SPECTATOR: p.setGameMode(org.bukkit.GameMode.SPECTATOR); break;
-                case SURVIVAL:
-                default: p.setGameMode(org.bukkit.GameMode.SURVIVAL); break;
-            }
-        } catch (Throwable ignored) {}
+        final GameMode gm = (mode == null ? GameMode.SURVIVAL : mode);
+        runOnEntity(() -> {
+            try {
+                switch (gm) {
+                    case CREATIVE: p.setGameMode(org.bukkit.GameMode.CREATIVE); break;
+                    case ADVENTURE: p.setGameMode(org.bukkit.GameMode.ADVENTURE); break;
+                    case SPECTATOR: p.setGameMode(org.bukkit.GameMode.SPECTATOR); break;
+                    case SURVIVAL:
+                    default: p.setGameMode(org.bukkit.GameMode.SURVIVAL); break;
+                }
+            } catch (Throwable ignored) {}
+        });
     }
 
     @Override public int foodLevel() { try { return p.getFoodLevel(); } catch (Throwable t) { return 20; } }
-    @Override public void foodLevel(int value) { try { p.setFoodLevel(Math.max(0, Math.min(20, value))); } catch (Throwable ignored) {} }
+    @Override public void foodLevel(int value) { final int v=value; runOnEntity(() -> { try { p.setFoodLevel(Math.max(0, Math.min(20, v))); } catch (Throwable ignored) {} }); }
     @Override public float saturation() { try { return p.getSaturation(); } catch (Throwable t) { return 0f; } }
-    @Override public void saturation(float value) { try { p.setSaturation(Math.max(0f, value)); } catch (Throwable ignored) {} }
+    @Override public void saturation(float value) { final float v=value; runOnEntity(() -> { try { p.setSaturation(Math.max(0f, v)); } catch (Throwable ignored) {} }); }
     @Override public int experienceLevel() { try { return p.getLevel(); } catch (Throwable t) { return 0; } }
-    @Override public void experienceLevel(int value) { try { p.setLevel(Math.max(0, value)); } catch (Throwable ignored) {} }
+    @Override public void experienceLevel(int value) { final int v=value; runOnEntity(() -> { try { p.setLevel(Math.max(0, v)); } catch (Throwable ignored) {} }); }
 
     @Override
     public boolean giveItem(@NotNull ItemStack stack) {
         try {
             org.bukkit.inventory.ItemStack it = FoliaInventoryService.toNative(stack);
             if (it == null) return false;
-            java.util.Map<Integer, org.bukkit.inventory.ItemStack> left = p.getInventory().addItem(it);
-            return left == null || left.isEmpty();
+            runOnEntity(() -> {
+                try { p.getInventory().addItem(it); } catch (Throwable ignored) {}
+            });
+            return true; // best-effort: scheduled on entity thread
         } catch (Throwable t) { return false; }
     }
 
@@ -167,12 +181,12 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
     public void setEquipment(@NotNull EquipmentSlot slot, ItemStack stack) {
         try {
             org.bukkit.inventory.ItemStack it = (stack == null) ? null : FoliaInventoryService.toNative(stack);
-            setEquipmentBukkit(slot, it);
+            runOnEntity(() -> { try { setEquipmentBukkit(slot, it); } catch (Throwable ignored) {} });
         } catch (Throwable ignored) {}
     }
 
     @Override
-    public void closeInventory() { try { p.closeInventory(); } catch (Throwable ignored) {} }
+    public void closeInventory() { runOnEntity(() -> { try { p.closeInventory(); } catch (Throwable ignored) {} }); }
 
     @Override public boolean isOperator() { try { return p.isOp(); } catch (Throwable t) { return false; } }
     @Override public void setOperator(boolean value) { try { p.setOp(value); } catch (Throwable ignored) {} }

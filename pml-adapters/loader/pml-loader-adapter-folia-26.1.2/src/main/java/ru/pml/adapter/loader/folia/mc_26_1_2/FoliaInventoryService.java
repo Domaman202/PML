@@ -8,7 +8,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
-import ru.pml.api.inventory.v1.InventoryService;
+import ru.pml.core.inventory.v1.AbstractInventoryService;
 import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.scheduler.v1.Scheduler;
@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /** Folia/Paper реализация {@link InventoryService}. */
-final class FoliaInventoryService implements InventoryService {
+final class FoliaInventoryService extends AbstractInventoryService {
     private final Scheduler scheduler;
 
     FoliaInventoryService(@NotNull Scheduler scheduler) {

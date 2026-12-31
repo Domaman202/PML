@@ -16,6 +16,13 @@ import org.bukkit.event.server.ServerCommandEvent;
 import ru.pml.api.lifecycle.v1.CommandEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.PlayerEvents;
+import ru.pml.api.lifecycle.v1.EntityEvents;
+import ru.pml.api.lifecycle.v1.WorldEvents;
+import ru.pml.api.base.Identifier;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import ru.pml.loader.api.PlatformContext;
 
 final class FoliaPmlEventBridge implements Listener {
@@ -125,5 +132,55 @@ final class FoliaPmlEventBridge implements Listener {
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
         bus().post(new PlayerEvents.Respawn(context, player.getUniqueId(), player.getName(), player));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        try {
+            Player p = event.getPlayer();
+            Identifier worldId = Identifier.of(event.getBlock().getWorld().getName());
+            Identifier blockId = Identifier.of(event.getBlock().getType().getKey().toString());
+            WorldEvents.BlockBreak pml = new WorldEvents.BlockBreak(context, worldId,
+                    event.getBlock().getX(), event.getBlock().getY(), event.getBlock().getZ(),
+                    blockId, p == null ? null : p.getUniqueId(), p);
+            bus().post(pml);
+            if (pml.isCancelled()) event.setCancelled(true);
+        } catch (Throwable ignored) {}
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        try {
+            Player p = event.getPlayer();
+            Identifier worldId = Identifier.of(event.getBlock().getWorld().getName());
+            Identifier blockId = Identifier.of(event.getBlock().getType().getKey().toString());
+            WorldEvents.BlockPlace pml = new WorldEvents.BlockPlace(context, worldId,
+                    event.getBlock().getX(), event.getBlock().getY(), event.getBlock().getZ(),
+                    blockId, p == null ? null : p.getUniqueId(), p);
+            bus().post(pml);
+            if (pml.isCancelled()) event.setCancelled(true);
+        } catch (Throwable ignored) {}
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        try {
+            org.bukkit.entity.Entity e = event.getEntity();
+            if (e instanceof Player) return;
+            Identifier worldId = Identifier.of(e.getWorld().getName());
+            Identifier typeId = Identifier.of(e.getType().getKey().toString());
+            bus().post(new EntityEvents.Spawn(context, e.getUniqueId(), typeId, worldId, e));
+        } catch (Throwable ignored) {}
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntityDeath(EntityDeathEvent event) {
+        try {
+            org.bukkit.entity.Entity e = event.getEntity();
+            if (e instanceof Player) return;
+            Identifier worldId = Identifier.of(e.getWorld().getName());
+            Identifier typeId = Identifier.of(e.getType().getKey().toString());
+            bus().post(new EntityEvents.Remove(context, e.getUniqueId(), typeId, worldId, e));
+        } catch (Throwable ignored) {}
     }
 }

@@ -65,7 +65,11 @@ final class FoliaWorldService extends AbstractWorldService {
         try {
             Player p = Bukkit.getPlayer(player.uniqueId());
             if (p == null) return false;
-            return FoliaPlayer.wrap(p).teleport(position);
+            World w = resolve(position.world());
+            if (w == null) return false;
+            Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+            p.teleportAsync(loc);
+            return true;
         } catch (Throwable t) {
             return false;
         }

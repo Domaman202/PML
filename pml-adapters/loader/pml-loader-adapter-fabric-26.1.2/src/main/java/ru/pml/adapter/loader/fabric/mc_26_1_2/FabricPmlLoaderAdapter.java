@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -21,6 +23,8 @@ import ru.pml.api.lifecycle.v1.EventBus;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.PlayerEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
+import ru.pml.api.lifecycle.v1.WorldEvents;
+import ru.pml.api.lifecycle.v1.EntityEvents;
 import ru.pml.api.mixin.v1.MixinService;
 import ru.pml.api.mixin.v1.MixinSpec;
 import ru.pml.api.permission.v1.PermissionDecision;
@@ -296,6 +300,64 @@ public final class FabricPmlLoaderAdapter {
                 log.error("[PML] Player quit event dispatch failed", t);
             }
         });
+
+        // Player death/respawn (best-effort)
+        try {
+            ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+                try {
+                    eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
+                } catch (Throwable t) {
+                    log.error("[PML] Player respawn event dispatch failed", t);
+                }
+            });
+        } catch (Throwable ignored) {}
+
+        // Block break (cancellable)
+        try {
+            PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+                try {
+                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(((net.minecraft.server.level.ServerLevel) world).dimension().identifier());
+                    ru.pml.api.base.Identifier blockId;
+                    try { blockId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())); }
+                    catch (Throwable ex) { blockId = ru.pml.api.base.Identifier.mc("unknown"); }
+                    WorldEvents.BlockBreak ev = new WorldEvents.BlockBreak(ctx, worldId, pos.getX(), pos.getY(), pos.getZ(), blockId, player.getUUID(), player);
+                    eventBus.post(ev);
+                    return !ev.isCancelled();
+                } catch (Throwable t) {
+                    log.error("[PML] Block break event dispatch failed", t);
+                    return true;
+                }
+            });
+        } catch (Throwable t) {
+            log.warn("[PML] Failed to register block break hook: " + t);
+        }
+
+        // Entity load/unload (best-effort)
+        try {
+            ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+                try {
+                    if (entity instanceof ServerPlayer) return;
+                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+                    ru.pml.api.base.Identifier typeId;
+                    try { typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())); }
+                    catch (Throwable ex) { typeId = ru.pml.api.base.Identifier.mc("unknown"); }
+                    eventBus.post(new EntityEvents.Spawn(ctx, entity.getUUID(), typeId, worldId, entity));
+                } catch (Throwable ignored) {}
+            });
+            ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+                try {
+                    if (entity instanceof ServerPlayer) return;
+                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+                    ru.pml.api.base.Identifier typeId;
+                    try { typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())); }
+                    catch (Throwable ex) { typeId = ru.pml.api.base.Identifier.mc("unknown"); }
+                    eventBus.post(new EntityEvents.Remove(ctx, entity.getUUID(), typeId, worldId, entity));
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable t) {
+            log.warn("[PML] Failed to register entity lifecycle hooks: " + t);
+        }
+
 
         // Chat (cancellable). Uses Fabric message API; mapped names may vary by MC version.
         try {

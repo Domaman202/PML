@@ -126,6 +126,27 @@ public final class Text {
         return toPlain();
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Text)) return false;
+        Text other = (Text) o;
+        return type == other.type
+                && Objects.equals(text, other.text)
+                && Objects.equals(args, other.args)
+                && Objects.equals(color, other.color)
+                && Objects.equals(decorations, other.decorations)
+                && Objects.equals(click, other.click)
+                && Objects.equals(hover, other.hover)
+                && Objects.equals(insertion, other.insertion)
+                && Objects.equals(children, other.children);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(type, text, args, color, decorations, click, hover, insertion, children);
+    }
+
     public Builder toBuilder() {
         Builder b = new Builder(type, text);
         b.args = args.isEmpty() ? null : new ArrayList<Object>(args);

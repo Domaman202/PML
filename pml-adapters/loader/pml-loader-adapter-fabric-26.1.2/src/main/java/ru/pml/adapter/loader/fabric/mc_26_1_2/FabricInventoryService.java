@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
-import ru.pml.api.inventory.v1.InventoryService;
+import ru.pml.core.inventory.v1.AbstractInventoryService;
 import ru.pml.api.inventory.v1.PlayerInventory;
 import ru.pml.api.server.v1.PlayerAudience;
 
@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Fabric реализация {@link InventoryService}. */
-final class FabricInventoryService implements InventoryService {
+final class FabricInventoryService extends AbstractInventoryService {
 
     @Override
     public @NotNull Optional<PlayerInventory> inventory(@NotNull PlayerAudience player) {

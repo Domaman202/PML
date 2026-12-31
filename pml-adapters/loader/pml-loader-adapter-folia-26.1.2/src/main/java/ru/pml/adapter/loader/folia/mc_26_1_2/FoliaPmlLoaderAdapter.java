@@ -8,6 +8,11 @@ import ru.pml.api.command.v1.CommandService;
 import ru.pml.api.command.v1.CommandSpec;
 import ru.pml.api.config.v1.ConfigFactory;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.data.v1.DataService;
+import ru.pml.api.capability.v1.CapabilityService;
+import ru.pml.core.data.v1.FileDataService;
+import ru.pml.core.capability.v1.SimpleCapabilityService;
+import ru.pml.loader.api.Logger;
 import ru.pml.api.lifecycle.v1.LifecycleEvents;
 import ru.pml.api.lifecycle.v1.ServerEvents;
 import ru.pml.api.mixin.v1.MixinService;
@@ -60,7 +65,7 @@ public final class FoliaPmlLoaderAdapter {
     private CommandService commandService;
     private FoliaNetworkService networkService;
     private PermissionService permissionService;
-    private ru.pml.core.data.v1.FileDataService dataService;
+    private FileDataService dataService;
 
     public void onEnable(JavaPlugin plugin) {
         Side side = Side.SERVER;
@@ -127,7 +132,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
-                .service(ServerService.class, new FoliaServerService())
+                .service(ServerService.class, new FoliaServerService(plugin))
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
                 .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService(schedulerService))
@@ -135,10 +140,10 @@ public final class FoliaPmlLoaderAdapter {
                 .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
                 .service(PermissionService.class, permissionService)
                 .service(ru.pml.api.registry.v1.RegistryService.class, new FoliaRegistryService())
-                .service(ru.pml.api.data.v1.DataService.class, (this.dataService = new ru.pml.core.data.v1.FileDataService(dataDir.resolve("data"))))
-                .service(ru.pml.api.capability.v1.CapabilityService.class, new ru.pml.core.capability.v1.SimpleCapabilityService())
+                .service(DataService.class, (this.dataService = new FileDataService(dataDir.resolve("data"))))
+                .service(CapabilityService.class, new SimpleCapabilityService())
                 .service(ru.pml.api.item.v1.ItemService.class, new FoliaItemService())
-                .service(ru.pml.api.entity.v1.EntityService.class, new FoliaEntityService())
+                .service(ru.pml.api.entity.v1.EntityService.class, new FoliaEntityService(plugin))
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
@@ -303,9 +308,9 @@ public final class FoliaPmlLoaderAdapter {
             try {
                 // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
                 loader.shutdown();
-                ru.pml.loader.api.Logger.get("PML").info("Folia loader adapter shutdown complete");
+                Logger.get("PML").info("Folia loader adapter shutdown complete");
             } catch (Throwable t) {
-                ru.pml.loader.api.Logger.get("PML").warn("shutdown error: " + t);
+                Logger.get("PML").warn("shutdown error: " + t);
             }
             this.modLoader = null;
         }

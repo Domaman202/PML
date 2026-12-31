@@ -5,7 +5,6 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
 import ru.pml.api.entity.v1.GameMode;
@@ -19,17 +18,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
-    private final Plugin plugin;
     private final Player p;
-    FoliaPlayer(Plugin plugin, Player p) { this.plugin = plugin; this.p = p; }
-    static ru.pml.api.entity.v1.Player wrap(Plugin plugin, Player p) { return new FoliaPlayer(plugin, p); }
+    FoliaPlayer(Player p) { this.p = p; }
+    static ru.pml.api.entity.v1.Player wrap(Player p) { return new FoliaPlayer(p); }
 
     private void runOnEntity(Runnable r) {
         try {
-            p.getScheduler().execute(plugin, r, null, 0L);
+            p.getScheduler().execute(FoliaPmlLoaderAdapter.plugin(), r, null, 0L);
             return;
         } catch (Throwable ignored) {}
-        try { Bukkit.getScheduler().runTask(plugin, r); } catch (Throwable t) { try { r.run(); } catch (Throwable ignored2) {} }
+        try { Bukkit.getScheduler().runTask(FoliaPmlLoaderAdapter.plugin(), r); } catch (Throwable t) { try { r.run(); } catch (Throwable ignored2) {} }
     }
 
     @Override public @NotNull UUID uniqueId() { return p.getUniqueId(); }

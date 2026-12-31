@@ -2,13 +2,12 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.plugin.Plugin;
 
 final class FoliaLivingEntity extends FoliaEntity implements ru.pml.api.entity.v1.LivingEntity {
     private final LivingEntity living;
 
-    FoliaLivingEntity(Plugin plugin, LivingEntity living) {
-        super(plugin, living);
+    FoliaLivingEntity(LivingEntity living) {
+        super(living);
         this.living = living;
     }
 

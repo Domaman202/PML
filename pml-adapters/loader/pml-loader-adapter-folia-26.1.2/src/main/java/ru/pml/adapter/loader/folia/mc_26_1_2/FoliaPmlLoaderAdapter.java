@@ -58,6 +58,8 @@ import java.util.Optional;
  */
 public final class FoliaPmlLoaderAdapter {
 
+    private static volatile JavaPlugin plugin;
+
     private ModLoader modLoader;
     private PlatformContext context;
     private FoliaSchedulerBridge scheduler;
@@ -67,7 +69,14 @@ public final class FoliaPmlLoaderAdapter {
     private PermissionService permissionService;
     private FileDataService dataService;
 
+    public static JavaPlugin plugin() {
+        JavaPlugin p = plugin;
+        if (p == null) throw new IllegalStateException("FoliaPmlLoaderAdapter is not initialized");
+        return p;
+    }
+
     public void onEnable(JavaPlugin plugin) {
+        FoliaPmlLoaderAdapter.plugin = plugin;
         Side side = Side.SERVER;
         Path dataDir = plugin.getDataFolder().toPath();
         Path configDir = dataDir.resolve("config");
@@ -132,7 +141,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
-                .service(ServerService.class, new FoliaServerService(plugin))
+                .service(ServerService.class, new FoliaServerService())
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
                 .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
                 .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService(schedulerService))
@@ -143,7 +152,7 @@ public final class FoliaPmlLoaderAdapter {
                 .service(DataService.class, (this.dataService = new FileDataService(dataDir.resolve("data"))))
                 .service(CapabilityService.class, new SimpleCapabilityService())
                 .service(ru.pml.api.item.v1.ItemService.class, new FoliaItemService())
-                .service(ru.pml.api.entity.v1.EntityService.class, new FoliaEntityService(plugin))
+                .service(ru.pml.api.entity.v1.EntityService.class, new FoliaEntityService())
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();

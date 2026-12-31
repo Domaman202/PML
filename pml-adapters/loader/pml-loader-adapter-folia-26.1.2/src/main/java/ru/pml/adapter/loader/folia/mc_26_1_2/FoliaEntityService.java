@@ -5,7 +5,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.entity.v1.Entity;
 import ru.pml.core.entity.v1.AbstractEntityService;
-import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,16 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 final class FoliaEntityService extends AbstractEntityService {
-    private final Plugin plugin;
-
-    FoliaEntityService(Plugin plugin) {
-        this.plugin = plugin;
-    }
     @Override
     public @NotNull Collection<? extends ru.pml.api.entity.v1.Player> onlinePlayers() {
         try {
             List<ru.pml.api.entity.v1.Player> out = new ArrayList<ru.pml.api.entity.v1.Player>();
-            for (Player p : Bukkit.getOnlinePlayers()) out.add(FoliaPlayer.wrap(plugin, p));
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(FoliaPlayer.wrap(p));
             return out;
         } catch (Throwable t) {
             return Collections.emptyList();
@@ -38,7 +32,7 @@ final class FoliaEntityService extends AbstractEntityService {
         try {
             org.bukkit.entity.Entity e = Bukkit.getEntity(uuid);
             if (e != null) {
-                ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(plugin, e);
+                ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
                 if (wrapped != null) return Optional.of(wrapped);
             }
         } catch (Throwable ignored) {}

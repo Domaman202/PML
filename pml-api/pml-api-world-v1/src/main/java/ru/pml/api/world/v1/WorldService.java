@@ -76,4 +76,12 @@ public interface WorldService {
     /** Спавнит предмет в мире (best-effort). */
     @AnyThread
     boolean dropItem(@NotNull Position position, @NotNull ItemStack stack);
+
+    /** Текущая погода мира (best-effort). */
+    @AnyThread
+    @NotNull WeatherType weather(@NotNull Identifier world);
+
+    /** Устанавливает погоду мира (best-effort). */
+    @AnyThread
+    void weather(@NotNull Identifier world, @NotNull WeatherType weather);
 }

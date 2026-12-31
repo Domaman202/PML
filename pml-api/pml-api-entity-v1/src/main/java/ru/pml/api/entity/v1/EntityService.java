@@ -60,6 +60,12 @@ public interface EntityService {
         return out;
     }
 
+    /** Спавнит сущность по типу в позиции (best-effort). */
+    @AnyThread
+    default @NotNull Optional<Entity> spawn(@NotNull Identifier entityType, @NotNull ru.pml.api.server.v1.Position position) {
+        return Optional.empty();
+    }
+
     /** Количество онлайн-игроков. */
     @AnyThread
     default int onlineCount() {

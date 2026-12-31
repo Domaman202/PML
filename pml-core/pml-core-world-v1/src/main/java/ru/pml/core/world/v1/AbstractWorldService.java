@@ -66,4 +66,16 @@ public abstract class AbstractWorldService implements WorldService {
         Objects.requireNonNull(stack, "stack");
         return false;
     }
+
+    @Override
+    public @NotNull ru.pml.api.world.v1.WeatherType weather(@NotNull Identifier world) {
+        Objects.requireNonNull(world, "world");
+        return ru.pml.api.world.v1.WeatherType.CLEAR;
+    }
+
+    @Override
+    public void weather(@NotNull Identifier world, @NotNull ru.pml.api.world.v1.WeatherType weather) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(weather, "weather");
+    }
 }

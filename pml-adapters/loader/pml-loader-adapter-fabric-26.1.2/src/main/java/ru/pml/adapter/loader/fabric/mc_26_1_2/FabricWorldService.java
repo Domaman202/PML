@@ -153,6 +153,37 @@ final class FabricWorldService extends AbstractWorldService {
         }
     }
 
+    @Override
+    public @NotNull ru.pml.api.world.v1.WeatherType weather(@NotNull Identifier world) {
+        ServerLevel level = level(world);
+        if (level == null) return ru.pml.api.world.v1.WeatherType.CLEAR;
+        try {
+            if (level.isThundering()) return ru.pml.api.world.v1.WeatherType.THUNDER;
+            if (level.isRaining()) return ru.pml.api.world.v1.WeatherType.RAIN;
+        } catch (Throwable ignored) {}
+        return ru.pml.api.world.v1.WeatherType.CLEAR;
+    }
+
+    @Override
+    public void weather(@NotNull Identifier world, @NotNull ru.pml.api.world.v1.WeatherType weather) {
+        ServerLevel level = level(world);
+        if (level == null || weather == null) return;
+        try {
+            int clear = (weather == ru.pml.api.world.v1.WeatherType.CLEAR) ? 6000 : 0;
+            int rain = (weather == ru.pml.api.world.v1.WeatherType.CLEAR) ? 0 : 6000;
+            boolean raining = weather != ru.pml.api.world.v1.WeatherType.CLEAR;
+            boolean thundering = weather == ru.pml.api.world.v1.WeatherType.THUNDER;
+            try {
+                level.getClass().getMethod("setWeatherParameters", int.class, int.class, boolean.class, boolean.class)
+                        .invoke(level, clear, rain, raining, thundering);
+            } catch (NoSuchMethodException e) {
+                // fallback: try individual setters
+                try { level.getClass().getMethod("setRaining", boolean.class).invoke(level, raining); } catch (Throwable ignored) {}
+                try { level.getClass().getMethod("setThundering", boolean.class).invoke(level, thundering); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private ServerLevel level(Identifier world) {
         MinecraftServer s = server.get();
         if (s == null || world == null) return null;

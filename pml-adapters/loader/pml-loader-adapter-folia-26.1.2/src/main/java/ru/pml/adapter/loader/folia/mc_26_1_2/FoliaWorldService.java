@@ -159,6 +159,33 @@ final class FoliaWorldService extends AbstractWorldService {
         }
     }
 
+    @Override
+    public @NotNull ru.pml.api.world.v1.WeatherType weather(@NotNull Identifier world) {
+        World w = resolve(world);
+        if (w == null) return ru.pml.api.world.v1.WeatherType.CLEAR;
+        try {
+            if (w.hasStorm() && w.isThundering()) return ru.pml.api.world.v1.WeatherType.THUNDER;
+            if (w.hasStorm()) return ru.pml.api.world.v1.WeatherType.RAIN;
+        } catch (Throwable ignored) {}
+        return ru.pml.api.world.v1.WeatherType.CLEAR;
+    }
+
+    @Override
+    public void weather(@NotNull Identifier world, @NotNull ru.pml.api.world.v1.WeatherType weather) {
+        World w = resolve(world);
+        if (w == null || weather == null) return;
+        try {
+            switch (weather) {
+                case CLEAR:
+                    w.setStorm(false); w.setThundering(false); break;
+                case RAIN:
+                    w.setStorm(true); w.setThundering(false); break;
+                case THUNDER:
+                    w.setStorm(true); w.setThundering(true); break;
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private static World resolve(Identifier world) {
         if (world == null) return null;
         World w = Bukkit.getWorld(world.toString());

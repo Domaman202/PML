@@ -350,7 +350,7 @@ final class FoliaMenuService implements MenuService, Listener {
     }
 
     private static ItemStack toStack(MenuItem item) {
-        return FoliaInventoryService.toBukkit(item.item());
+        return FoliaInventoryService.toNative(item.item());
     }
 
     private static boolean isShift(MenuClick.ClickType t) {

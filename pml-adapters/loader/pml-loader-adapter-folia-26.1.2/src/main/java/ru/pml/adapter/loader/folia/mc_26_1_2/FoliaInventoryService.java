@@ -90,14 +90,14 @@ final class FoliaInventoryService implements InventoryService {
             return callSync(() -> {
                 ItemStack it = inv.getItem(slot);
                 if (it == null || it.getType() == Material.AIR) return Optional.<ru.pml.api.inventory.v1.ItemStack>empty();
-                return Optional.of(fromBukkit(it));
+                return Optional.of(fromNative(it));
             }, Optional.<ru.pml.api.inventory.v1.ItemStack>empty());
         }
 
         @Override
         public void set(final int slot, final ru.pml.api.inventory.v1.ItemStack stack) {
             if (slot < 0 || slot >= inv.getSize()) return;
-            callSync(() -> inv.setItem(slot, toBukkit(stack)));
+            callSync(() -> inv.setItem(slot, toNative(stack)));
         }
 
         @Override
@@ -109,7 +109,7 @@ final class FoliaInventoryService implements InventoryService {
                 int max = maxStackSize(stack);
                 while (remaining > 0) {
                     int chunk = Math.min(remaining, max);
-                    ItemStack b = toBukkit(stack, chunk);
+                    ItemStack b = toNative(stack, chunk);
                     if (b == null) break;
                     Map<Integer, ItemStack> left = inv.addItem(b);
                     int inserted = chunk - (left.isEmpty() ? 0 : left.values().iterator().next().getAmount());
@@ -128,18 +128,18 @@ final class FoliaInventoryService implements InventoryService {
                 for (int i = 0; i < inv.getSize(); i++) {
                     ItemStack it = inv.getItem(i);
                     if (it == null || it.getType() == Material.AIR) out.add(Optional.<ru.pml.api.inventory.v1.ItemStack>empty());
-                    else out.add(Optional.of(fromBukkit(it)));
+                    else out.add(Optional.of(fromNative(it)));
                 }
                 return out;
             }, java.util.Collections.<Optional<ru.pml.api.inventory.v1.ItemStack>>emptyList());
         }
     }
 
-    static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack) {
-        return toBukkit(stack, stack == null ? 1 : stack.count());
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack) {
+        return toNative(stack, stack == null ? 1 : stack.count());
     }
 
-    static ItemStack toBukkit(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
         if (stack == null) return null;
         Material mat = Material.matchMaterial(stack.id().toString());
         if (mat == null) mat = Material.matchMaterial("minecraft:" + stack.id().toString());
@@ -183,7 +183,7 @@ final class FoliaInventoryService implements InventoryService {
         return it;
     }
 
-    static ru.pml.api.inventory.v1.ItemStack fromBukkit(ItemStack it) {
+    static ru.pml.api.inventory.v1.ItemStack fromNative(ItemStack it) {
         String id = "minecraft:stone";
         try {
             if (it.getType().getKey() != null) id = it.getType().getKey().toString();

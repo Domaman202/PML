@@ -46,13 +46,13 @@ final class FabricInventoryService implements InventoryService {
             if (slot < 0 || slot >= size()) return Optional.empty();
             ItemStack it = player.getInventory().getItem(slot);
             if (it == null || it.isEmpty()) return Optional.empty();
-            return Optional.of(fromMc(it));
+            return Optional.of(fromNative(it));
         }
 
         @Override
         public void set(int slot, ru.pml.api.inventory.v1.ItemStack stack) {
             if (slot < 0 || slot >= size()) return;
-            player.getInventory().setItem(slot, toMc(stack, player.level().registryAccess()));
+            player.getInventory().setItem(slot, toNative(stack, player.level().registryAccess()));
             player.containerMenu.broadcastChanges();
         }
 
@@ -63,7 +63,7 @@ final class FabricInventoryService implements InventoryService {
             boolean anyInserted = false;
             while (remaining > 0) {
                 int chunk = Math.min(remaining, maxStackSize(stack));
-                ItemStack mc = toMc(stack, chunk, player.level().registryAccess());
+                ItemStack mc = toNative(stack, chunk, player.level().registryAccess());
                 if (mc.isEmpty()) break;
                 int before = mc.getCount();
                 player.getInventory().add(mc);
@@ -84,19 +84,19 @@ final class FabricInventoryService implements InventoryService {
         }
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack) {
-        return toMc(stack, stack == null ? 1 : stack.count(), null);
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack) {
+        return toNative(stack, stack == null ? 1 : stack.count(), null);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
-        return toMc(stack, amount, null);
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack, int amount) {
+        return toNative(stack, amount, null);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
-        return toMc(stack, stack == null ? 1 : stack.count(), registryAccess);
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack, net.minecraft.core.RegistryAccess registryAccess) {
+        return toNative(stack, stack == null ? 1 : stack.count(), registryAccess);
     }
 
-    static ItemStack toMc(ru.pml.api.inventory.v1.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
+    static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
         if (stack == null) return ItemStack.EMPTY;
         ItemStack out;
         try {
@@ -159,7 +159,7 @@ final class FabricInventoryService implements InventoryService {
         return out;
     }
 
-    static ru.pml.api.inventory.v1.ItemStack fromMc(ItemStack it) {
+    static ru.pml.api.inventory.v1.ItemStack fromNative(ItemStack it) {
         ru.pml.api.base.Identifier id = ru.pml.api.base.Identifier.mc("stone");
         try {
             id = FabricIdentifiers.fromMinecraft(BuiltInRegistries.ITEM.getKey(it.getItem()));

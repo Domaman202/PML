@@ -20,6 +20,10 @@ import ru.pml.api.data.v1.DataService;
 import ru.pml.api.gui.v1.MenuHandle;
 import ru.pml.api.gui.v1.MenuRules;
 import ru.pml.api.inventory.v1.InventoryService;
+import ru.pml.api.entity.v1.EntityService;
+import ru.pml.api.entity.v1.Player;
+import ru.pml.api.item.v1.EquipmentSlot;
+import ru.pml.api.item.v1.ItemService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -317,6 +321,48 @@ public final class ExampleMod implements UniversalMod {
                     .optional()
                     .description("Количество (от 1)");
 
+            CommandSpec me = CommandSpec.builder("me")
+                    .description("Показать данные игрока (демо Entity/Player API v1)")
+                    .playerOnly()
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        Optional<EntityService> esOpt = ctx.optionalService(EntityService.class);
+                        if (!esOpt.isPresent()) {
+                            c.reply(Text.literal("[ExampleMod] EntityService недоступен").color(TextColor.RED));
+                            return;
+                        }
+                        Optional<Player> plOpt = esOpt.get().player(pa.uniqueId());
+                        if (!plOpt.isPresent()) {
+                            c.reply(Text.literal("[ExampleMod] Игрок не найден в EntityService").color(TextColor.RED));
+                            return;
+                        }
+                        Player pl = plOpt.get();
+                        c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
+                                .append(Text.literal(pl.name()).color(TextColor.AQUA))
+                                .append(Text.literal(" hp=").color(TextColor.GRAY)).append(Text.literal(String.format("%.1f/%.1f", pl.health(), pl.maxHealth())).color(TextColor.WHITE))
+                                .append(Text.literal(" food=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(pl.foodLevel())).color(TextColor.WHITE))
+                                .append(Text.literal(" gm=").color(TextColor.GRAY)).append(Text.literal(pl.gameMode().name()).color(TextColor.WHITE)));
+                        pl.position().ifPresent(pos -> c.reply(Text.literal("  world=").color(TextColor.GRAY)
+                                .append(Text.literal(pos.world().toString()).color(TextColor.GOLD))
+                                .append(Text.literal(" xyz=").color(TextColor.GRAY))
+                                .append(Text.literal(String.format("%.1f %.1f %.1f", pos.x(), pos.y(), pos.z())).color(TextColor.WHITE))));
+                        // Demo Item/Entity integration: show held item via ItemService when possible.
+                        ctx.optionalService(ItemService.class).ifPresent(isvc -> {
+                            pl.getEquipment(EquipmentSlot.MAIN_HAND).ifPresent(it -> {
+                                c.reply(Text.literal("  hand=").color(TextColor.GRAY)
+                                        .append(isvc.displayName(it).color(TextColor.WHITE))
+                                        .append(Text.literal(" (" + it.id() + " x" + it.count() + ")").color(TextColor.DARK_GRAY)));
+                            });
+                        });
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", me)) {
+                log.info("[ExampleMod] Зарегистрирована подкоманда /pml me");
+            }
+
             CommandSpec give = CommandSpec.builder("give")
                     .description("Выдать себе предмет (демо Inventory/Command API v2)")
                     .permission("pml.example.give")
@@ -334,16 +380,19 @@ public final class ExampleMod implements UniversalMod {
                         final int amount = Math.max(1, c.get(AMOUNT_ARG, 1));
                         Runnable apply = () -> {
                             ItemStack stack = ItemStack.builder(item)
-                                    .count(amount)
+                                    .count(Math.max(1, amount))
                                     .name(Text.literal(item.toString()).color(TextColor.AQUA))
-                                    .addLore(Text.literal("Выдано через PML Inventory v2").color(TextColor.GRAY))
+                                    .addLore(Text.literal("Выдано через PML Item/Entity API").color(TextColor.GRAY))
                                     .build();
-                            boolean ok = ctx.optionalService(InventoryService.class)
-                                    .map(inv -> inv.give(pa, stack))
-                                    .orElse(false);
+                            boolean ok = ctx.optionalService(EntityService.class)
+                                    .flatMap(es -> es.player(pa.uniqueId()))
+                                    .map(pl -> pl.giveItem(stack))
+                                    .orElseGet(() -> ctx.optionalService(InventoryService.class).map(inv -> inv.give(pa, stack)).orElse(false));
+                            Text shown = ctx.optionalService(ItemService.class).map(is -> is.displayName(stack)).orElse(Text.literal(item.toString()));
                             c.reply(Text.literal("[ExampleMod] ").color(TextColor.DARK_GRAY)
                                     .append(Text.literal(ok ? "Выдано " : "Не удалось выдать ").color(ok ? TextColor.GREEN : TextColor.RED))
-                                    .append(Text.literal(amount + "x " + item).color(TextColor.WHITE)));
+                                    .append(Text.literal(amount + "x ").color(TextColor.WHITE))
+                                    .append(shown.color(TextColor.WHITE)));
                             PlayerScoreboards sb = scoreboards;
                             if (sb == null) {
                                 sb = ctx.optionalService(DisplayService.class)

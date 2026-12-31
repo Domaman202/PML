@@ -193,7 +193,7 @@ final class FabricMenuService implements MenuService {
     }
 
     private static ItemStack toStack(MenuItem item, net.minecraft.core.RegistryAccess registryAccess) {
-        return FabricInventoryService.toMc(item.item(), item.item().count(), registryAccess);
+        return FabricInventoryService.toNative(item.item(), item.item().count(), registryAccess);
     }
 
     private static ServerPlayer playerHandle(PlayerAudience player) {

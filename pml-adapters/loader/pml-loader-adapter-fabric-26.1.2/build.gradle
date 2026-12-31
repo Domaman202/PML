@@ -70,6 +70,10 @@ dependencies {
     implementation project(':pml-core:pml-core-data-v1')
     implementation project(':pml-api:pml-api-capability-v1')
     implementation project(':pml-core:pml-core-capability-v1')
+    implementation project(':pml-api:pml-api-entity-v1')
+    implementation project(':pml-core:pml-core-entity-v1')
+    implementation project(':pml-api:pml-api-item-v1')
+    implementation project(':pml-core:pml-core-item-v1')
 }
 
 processResources {

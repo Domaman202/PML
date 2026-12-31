@@ -163,6 +163,8 @@ public final class FabricPmlLoaderAdapter {
                 .service(ru.pml.api.registry.v1.RegistryService.class, new FabricRegistryService())
                 .service(ru.pml.api.data.v1.DataService.class, (this.dataService = new ru.pml.core.data.v1.FileDataService(configDir.resolve("data"))))
                 .service(ru.pml.api.capability.v1.CapabilityService.class, new ru.pml.core.capability.v1.SimpleCapabilityService())
+                .service(ru.pml.api.item.v1.ItemService.class, new FabricItemService())
+                .service(ru.pml.api.entity.v1.EntityService.class, new FabricEntityService(() -> this.mcServer))
                 .nativeHandle(FabricLoader.getInstance());
         if (clientCommandService != null) {
             ctxBuilder.service(ClientCommandService.class, clientCommandService);

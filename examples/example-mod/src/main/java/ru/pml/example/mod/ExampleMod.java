@@ -39,6 +39,9 @@ import ru.pml.api.display.v1.LiveTabList;
 import ru.pml.api.display.v1.LiveSidebar;
 import ru.pml.api.lifecycle.v1.ConfigEvents;
 import ru.pml.api.lifecycle.v1.EventBus;
+import ru.pml.api.lifecycle.v1.EntityEvents;
+import ru.pml.api.lifecycle.v1.PlayerEvents;
+import ru.pml.api.lifecycle.v1.WorldEvents;
 import ru.pml.api.lifecycle.v1.ModScope;
 import ru.pml.api.scheduler.v1.ScheduledTask;
 import ru.pml.api.scheduler.v1.Scheduler;
@@ -68,6 +71,7 @@ import ru.pml.api.gui.v1.MenuClick;
 import ru.pml.api.gui.v1.MenuItem;
 import ru.pml.api.gui.v1.MenuService;
 import ru.pml.api.world.v1.WorldService;
+import ru.pml.api.world.v1.WeatherType;
 import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.PlatformContext;
 import ru.pml.loader.api.UniversalMod;
@@ -100,6 +104,15 @@ public final class ExampleMod implements UniversalMod {
     private volatile PlatformContext ctx;
     private volatile ModScope runtimeScope;
     private volatile PlayerScoreboards scoreboards;
+
+    // Event demo counters
+    private final java.util.concurrent.atomic.AtomicInteger evJoin = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evQuit = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evChat = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evBlockBreak = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evBlockPlace = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evEntitySpawn = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger evEntityRemove = new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * Создаёт пример мода.
@@ -145,6 +158,18 @@ public final class ExampleMod implements UniversalMod {
         });
 
         ctx.optionalService(CommandService.class).ifPresent(commands -> {
+            // --- Event demo subscriptions ---
+            ctx.optionalService(EventBus.class).ifPresent(bus -> {
+                bus.subscribe(PlayerEvents.Join.class, e -> evJoin.incrementAndGet());
+                bus.subscribe(PlayerEvents.Quit.class, e -> evQuit.incrementAndGet());
+                bus.subscribe(PlayerEvents.Chat.class, e -> evChat.incrementAndGet());
+                bus.subscribe(WorldEvents.BlockBreak.class, e -> evBlockBreak.incrementAndGet());
+                bus.subscribe(WorldEvents.BlockPlace.class, e -> evBlockPlace.incrementAndGet());
+                bus.subscribe(EntityEvents.Spawn.class, e -> evEntitySpawn.incrementAndGet());
+                bus.subscribe(EntityEvents.Remove.class, e -> evEntityRemove.incrementAndGet());
+                log.info("[ExampleMod] Event demo listeners registered");
+            });
+
             CommandSpec hello = CommandSpec.builder("hello")
                     .description("Пример подкоманды PML-мода")
                     .permission("pml.example.hello")
@@ -362,6 +387,152 @@ public final class ExampleMod implements UniversalMod {
             if (commands.registerSubcommand("pml", me)) {
                 log.info("[ExampleMod] Зарегистрирована подкоманда /pml me");
             }
+
+            // --- /pml world (demo WorldService) ---
+            final CommandArg<String> WORLD_ACTION = Args.string("action")
+                    .suggests(Suggestions.fixed("info", "time", "weather"))
+                    .description("info|time|weather");
+            final CommandArg<String> WORLD_VALUE = Args.string("value").optional().description("значение");
+            CommandSpec world = CommandSpec.builder("world")
+                    .description("Демо World API v1 (info/time/weather)")
+                    .playerOnly()
+                    .arg(WORLD_ACTION).arg(WORLD_VALUE)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        String action = c.get(WORLD_ACTION, "info").toLowerCase(java.util.Locale.ROOT);
+                        String value = c.get(WORLD_VALUE, "");
+                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
+                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
+                        ru.pml.api.server.v1.Position pos = posOpt.get();
+                        if ("time".equals(action)) {
+                            if (value != null && !value.isEmpty()) {
+                                try { ws.time(pos.world(), Long.parseLong(value)); c.reply(Text.literal("[ExampleMod] Время установлено: " + value).color(TextColor.GREEN)); }
+                                catch (Throwable t) { c.reply(Text.literal("[ExampleMod] Некорректное время").color(TextColor.RED)); }
+                            } else {
+                                c.reply(Text.literal("[ExampleMod] Время мира: " + ws.time(pos.world())).color(TextColor.GOLD));
+                            }
+                            return;
+                        }
+                        if ("weather".equals(action)) {
+                            if (value != null && !value.isEmpty()) {
+                                try {
+                                    WeatherType wt = WeatherType.valueOf(value.toUpperCase(java.util.Locale.ROOT));
+                                    ws.weather(pos.world(), wt);
+                                    c.reply(Text.literal("[ExampleMod] Погода установлена: " + wt.name()).color(TextColor.GREEN));
+                                } catch (Throwable t) {
+                                    c.reply(Text.literal("[ExampleMod] Используй: clear|rain|thunder").color(TextColor.RED));
+                                }
+                            } else {
+                                c.reply(Text.literal("[ExampleMod] Погода: " + ws.weather(pos.world()).name()).color(TextColor.GOLD));
+                            }
+                            return;
+                        }
+                        // info
+                        c.reply(Text.literal("[ExampleMod] world=").color(TextColor.GRAY)
+                                .append(Text.literal(pos.world().toString()).color(TextColor.AQUA))
+                                .append(Text.literal(" time=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(ws.time(pos.world()))).color(TextColor.WHITE))
+                                .append(Text.literal(" weather=").color(TextColor.GRAY)).append(Text.literal(ws.weather(pos.world()).name()).color(TextColor.WHITE)));
+                        ws.blockIdAt(pos).ifPresent(b -> c.reply(Text.literal("  blockAtFeet=").color(TextColor.GRAY).append(Text.literal(b.toString()).color(TextColor.WHITE))));
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", world)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml world");
+
+            // --- /pml block (demo get/set) ---
+            final CommandArg<String> BLOCK_ACTION = Args.string("action").suggests(Suggestions.fixed("get", "set")).description("get|set");
+            final CommandArg<Identifier> BLOCK_ID = Args.resourceId("block").optional().description("ID блока");
+            CommandSpec block = CommandSpec.builder("block")
+                    .description("Демо World API v1 (get/set block)")
+                    .playerOnly()
+                    .arg(BLOCK_ACTION).arg(BLOCK_ID)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
+                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
+                        ru.pml.api.server.v1.Position feet = posOpt.get();
+                        ru.pml.api.server.v1.Position under = new ru.pml.api.server.v1.Position(feet.world(), Math.floor(feet.x()), Math.floor(feet.y()) - 1, Math.floor(feet.z()), feet.yaw(), feet.pitch());
+                        String action = c.get(BLOCK_ACTION, "get").toLowerCase(java.util.Locale.ROOT);
+                        if ("set".equals(action)) {
+                            Identifier bid = c.get(BLOCK_ID, null);
+                            if (bid == null) { c.reply(Text.literal("[ExampleMod] Укажи blockId").color(TextColor.RED)); return; }
+                            boolean ok = ws.setBlock(under, bid);
+                            c.reply(Text.literal("[ExampleMod] setBlock " + bid + ": " + ok).color(ok ? TextColor.GREEN : TextColor.RED));
+                        } else {
+                            Identifier bid = ws.blockIdAt(under).orElse(Identifier.mc("air"));
+                            c.reply(Text.literal("[ExampleMod] block under: " + bid).color(TextColor.GOLD));
+                        }
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", block)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml block");
+
+            // --- /pml spawn (demo EntityService.spawn) ---
+            final CommandArg<Identifier> ENTITY_TYPE = Args.resourceId("type").suggests(Suggestions.fixed("minecraft:zombie","minecraft:cow","minecraft:pig","minecraft:armor_stand")).description("Тип сущности");
+            CommandSpec spawn = CommandSpec.builder("spawn")
+                    .description("Демо EntityService.spawn")
+                    .playerOnly()
+                    .arg(ENTITY_TYPE)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        EntityService es = ctx.optionalService(EntityService.class).orElse(null);
+                        if (es == null) { c.reply(Text.literal("[ExampleMod] EntityService недоступен").color(TextColor.RED)); return; }
+                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
+                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
+                        Identifier type = c.get(ENTITY_TYPE, Identifier.mc("pig"));
+                        Optional<ru.pml.api.entity.v1.Entity> eOpt = es.spawn(type, posOpt.get());
+                        c.reply(Text.literal("[ExampleMod] spawn " + type + ": " + (eOpt.isPresent() ? "ok" : "fail")).color(eOpt.isPresent() ? TextColor.GREEN : TextColor.RED));
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", spawn)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml spawn");
+
+            // --- /pml drop (demo WorldService.dropItem) ---
+            CommandSpec drop = CommandSpec.builder("drop")
+                    .description("Демо WorldService.dropItem")
+                    .playerOnly()
+                    .arg(ITEM_ARG).arg(AMOUNT_ARG)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
+                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
+                        Identifier item = c.get(ITEM_ARG, Identifier.mc("stone"));
+                        int amount = Math.max(1, c.get(AMOUNT_ARG, 1));
+                        boolean ok = ws.dropItem(posOpt.get(), ItemStack.of(item, amount));
+                        c.reply(Text.literal("[ExampleMod] drop " + item + " x" + amount + ": " + ok).color(ok ? TextColor.GREEN : TextColor.RED));
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", drop)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml drop");
+
+            // --- /pml events (demo counters) ---
+            CommandSpec events = CommandSpec.builder("events")
+                    .description("Показать счётчики событий (demo EventBus)")
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        c.reply(Text.literal("[ExampleMod] events").color(TextColor.GOLD)
+                                .append(Text.literal(" join=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(evJoin.get())).color(TextColor.WHITE))
+                                .append(Text.literal(" quit=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(evQuit.get())).color(TextColor.WHITE))
+                                .append(Text.literal(" chat=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(evChat.get())).color(TextColor.WHITE))
+                                .append(Text.literal(" block+/-=").color(TextColor.GRAY)).append(Text.literal(evBlockPlace.get()+"/"+evBlockBreak.get()).color(TextColor.WHITE))
+                                .append(Text.literal(" entity+/-=").color(TextColor.GRAY)).append(Text.literal(evEntitySpawn.get()+"/"+evEntityRemove.get()).color(TextColor.WHITE)));
+                    })
+                    .build();
+            if (commands.registerSubcommand("pml", events)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml events");
+
 
             CommandSpec give = CommandSpec.builder("give")
                     .description("Выдать себе предмет (демо Inventory/Command API v2)")

@@ -35,7 +35,19 @@ final class FabricEntityService extends AbstractEntityService {
 
     @Override
     public @NotNull Optional<Entity> entity(@NotNull UUID uuid) {
-        // Non-player entity wrappers are not implemented yet; support players explicitly.
-        return super.entity(uuid);
+        Optional<Player> p = player(uuid);
+        if (p.isPresent()) return Optional.<Entity>of(p.get());
+        MinecraftServer s = server.get();
+        if (s == null) return Optional.empty();
+        try {
+            for (net.minecraft.server.level.ServerLevel level : s.getAllLevels()) {
+                net.minecraft.world.entity.Entity e = level.getEntity(uuid);
+                if (e != null) {
+                    ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
+                    if (wrapped != null) return Optional.of(wrapped);
+                }
+            }
+        } catch (Throwable ignored) {}
+        return Optional.empty();
     }
 }

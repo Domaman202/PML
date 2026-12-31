@@ -60,6 +60,8 @@ include ':pml-core:pml-core-text-v1'
 include ':pml-core:pml-core-server-v1'
 include ':pml-core:pml-core-network-v1'
 include ':pml-core:pml-core-display-v1'
+include ':pml-core:pml-core-world-v1'
+include ':pml-core:pml-core-inventory-v1'
 
 // --- Adapters (loader) ---
 include ':pml-adapters:loader:pml-loader-adapter-fabric-26.1.2'

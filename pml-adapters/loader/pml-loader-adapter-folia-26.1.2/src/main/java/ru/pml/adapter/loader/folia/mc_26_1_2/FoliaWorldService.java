@@ -3,61 +3,78 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
-import ru.pml.api.scheduler.v1.Scheduler;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
-import ru.pml.api.world.v1.WorldService;
+import ru.pml.core.world.v1.AbstractWorldService;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
-/** Реализация {@link ru.pml.api.world.v1.WorldService} для Folia/Paper. */
-final class FoliaWorldService implements WorldService {
-    private final Scheduler scheduler;
+final class FoliaWorldService extends AbstractWorldService {
+    private final FoliaSchedulerService scheduler;
 
-    FoliaWorldService(@NotNull Scheduler scheduler) {
+    FoliaWorldService(FoliaSchedulerService scheduler) {
         this.scheduler = scheduler;
     }
 
     @Override
     public @NotNull Collection<Identifier> worlds() {
-        List<Identifier> out = new ArrayList<Identifier>();
-        for (World w : Bukkit.getWorlds()) out.add(Identifier.of(w.getName()));
-        return Collections.unmodifiableList(out);
+        try {
+            List<Identifier> out = new ArrayList<Identifier>();
+            for (World w : Bukkit.getWorlds()) out.add(Identifier.of(w.getName()));
+            return out;
+        } catch (Throwable t) {
+            return Collections.emptyList();
+        }
     }
 
     @Override
     public @NotNull Optional<Identifier> defaultWorld() {
-        List<World> worlds = Bukkit.getWorlds();
-        if (worlds.isEmpty()) return Optional.empty();
-        return Optional.of(Identifier.of(worlds.get(0).getName()));
-    }
-
-    @Override
-    public boolean isLoaded(@NotNull Identifier world) {
-        return resolve(world) != null;
+        try {
+            List<World> worlds = Bukkit.getWorlds();
+            if (worlds == null || worlds.isEmpty()) return Optional.empty();
+            return Optional.of(Identifier.of(worlds.get(0).getName()));
+        } catch (Throwable t) {
+            return super.defaultWorld();
+        }
     }
 
     @Override
     public @NotNull Optional<Position> spawn(@NotNull Identifier world) {
         World w = resolve(world);
         if (w == null) return Optional.empty();
-        Location s = w.getSpawnLocation();
-        return Optional.of(new Position(Identifier.of(w.getName()), s.getX(), s.getY(), s.getZ(), s.getYaw(), s.getPitch()));
+        try {
+            Location l = w.getSpawnLocation();
+            return Optional.of(new Position(world, l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
     }
 
     @Override
     public boolean teleport(@NotNull PlayerAudience player, @NotNull Position position) {
-        return player.teleport(position);
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(position, "position");
+        try {
+            Player p = Bukkit.getPlayer(player.uniqueId());
+            if (p == null) return false;
+            return FoliaPlayer.wrap(p).teleport(position);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     @Override
     public void runAt(@NotNull Position position, @NotNull Runnable task) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(task, "task");
         World w = resolve(position.world());
         if (w != null) {
             scheduler.runAt(w, (int) Math.floor(position.x()), (int) Math.floor(position.z()), task);
@@ -68,8 +85,9 @@ final class FoliaWorldService implements WorldService {
 
     @Override
     public boolean isOwnedByCurrentRegion(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
         World w = resolve(position.world());
-        if (w == null) return false;
+        if (w == null) return scheduler.isMainThread();
         return scheduler.isOwnedByCurrentRegion(w, (int) Math.floor(position.x()), (int) Math.floor(position.z()));
     }
 

@@ -1,0 +1,9 @@
+/*
+ * World core helpers.
+ */
+dependencies {
+    api project(':pml-api:pml-api-base')
+    api project(':pml-api:pml-api-world-v1')
+    api project(':pml-api:pml-api-server-v1')
+    api project(':pml-loader:pml-loader-api')
+}

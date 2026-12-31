@@ -27,7 +27,15 @@ final class FoliaEntityService extends AbstractEntityService {
 
     @Override
     public @NotNull Optional<Entity> entity(@NotNull UUID uuid) {
-        // Non-player entity wrappers are not implemented yet; support players explicitly.
-        return super.entity(uuid);
+        Optional<ru.pml.api.entity.v1.Player> p = player(uuid);
+        if (p.isPresent()) return Optional.<Entity>of(p.get());
+        try {
+            org.bukkit.entity.Entity e = Bukkit.getEntity(uuid);
+            if (e != null) {
+                ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
+                if (wrapped != null) return Optional.of(wrapped);
+            }
+        } catch (Throwable ignored) {}
+        return Optional.empty();
     }
 }

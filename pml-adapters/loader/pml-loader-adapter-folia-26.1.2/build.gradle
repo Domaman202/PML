@@ -54,6 +54,9 @@ dependencies {
     implementation project(':pml-core:pml-core-entity-v1')
     implementation project(':pml-api:pml-api-item-v1')
     implementation project(':pml-core:pml-core-item-v1')
+    implementation project(':pml-api:pml-api-world-v1')
+    implementation project(':pml-core:pml-core-world-v1')
+    implementation project(':pml-core:pml-core-inventory-v1')
 
     // Packet-based sidebar (works on Folia where Bukkit Scoreboard objectives are blocked)
     implementation 'com.github.CatCoderr:ProtocolSidebar:master-SNAPSHOT'

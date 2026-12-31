@@ -2,10 +2,15 @@ package ru.pml.api.entity.v1;
 
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.AnyThread;
+import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
+import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.loader.api.PlatformContext;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +40,25 @@ public interface EntityService {
     /** Найти сущность по UUID (включая игроков, если поддерживается). */
     @AnyThread
     @NotNull Optional<Entity> entity(@NotNull UUID uuid);
+
+    /** Найти игрока по переносимому PlayerAudience (best-effort). */
+    @AnyThread
+    default @NotNull Optional<Player> player(@NotNull PlayerAudience audience) {
+        if (audience == null) return Optional.empty();
+        return player(audience.uniqueId());
+    }
+
+    /** Игроки в указанном мире (best-effort). */
+    @AnyThread
+    default @NotNull Collection<? extends Player> players(@NotNull Identifier worldId) {
+        if (worldId == null) return Collections.emptyList();
+        List<Player> out = new ArrayList<Player>();
+        for (Player p : onlinePlayers()) {
+            Optional<Identifier> wid = p.worldId();
+            if (wid.isPresent() && worldId.equals(wid.get())) out.add(p);
+        }
+        return out;
+    }
 
     /** Количество онлайн-игроков. */
     @AnyThread

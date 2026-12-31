@@ -2,6 +2,7 @@
  * World core helpers.
  */
 dependencies {
+    api project(':pml-api:pml-api-inventory-v1')
     api project(':pml-api:pml-api-base')
     api project(':pml-api:pml-api-world-v1')
     api project(':pml-api:pml-api-server-v1')

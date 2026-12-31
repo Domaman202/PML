@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
+import ru.pml.api.inventory.v1.ItemStack;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.loader.api.PlatformContext;
@@ -55,4 +56,24 @@ public interface WorldService {
     /** @return {@code true}, если текущий поток владеет регионом этой позиции. */
     @AnyThread
     boolean isOwnedByCurrentRegion(@NotNull Position position);
+
+    /** Возвращает идентификатор блока в позиции (best-effort). */
+    @AnyThread
+    @NotNull Optional<Identifier> blockIdAt(@NotNull Position position);
+
+    /** Устанавливает блок по идентификатору (best-effort). @return true если операция применена. */
+    @AnyThread
+    boolean setBlock(@NotNull Position position, @NotNull Identifier blockId);
+
+    /** Возвращает игровое время мира (ticks, best-effort). */
+    @AnyThread
+    long time(@NotNull Identifier world);
+
+    /** Устанавливает игровое время мира (best-effort). */
+    @AnyThread
+    void time(@NotNull Identifier world, long value);
+
+    /** Спавнит предмет в мире (best-effort). */
+    @AnyThread
+    boolean dropItem(@NotNull Position position, @NotNull ItemStack stack);
 }

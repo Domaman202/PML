@@ -2,7 +2,9 @@ package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
@@ -93,6 +95,68 @@ final class FoliaWorldService extends AbstractWorldService {
         World w = resolve(position.world());
         if (w == null) return scheduler.isMainThread();
         return scheduler.isOwnedByCurrentRegion(w, (int) Math.floor(position.x()), (int) Math.floor(position.z()));
+    }
+
+    @Override
+    public @NotNull Optional<Identifier> blockIdAt(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
+        World w = resolve(position.world());
+        if (w == null) return Optional.empty();
+        try {
+            Block b = w.getBlockAt((int) Math.floor(position.x()), (int) Math.floor(position.y()), (int) Math.floor(position.z()));
+            return Optional.of(Identifier.of(b.getType().getKey().toString()));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public boolean setBlock(@NotNull Position position, @NotNull Identifier blockId) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(blockId, "blockId");
+        World w = resolve(position.world());
+        if (w == null) return false;
+        try {
+            Material mat = Material.matchMaterial(blockId.toString());
+            if (mat == null) mat = Material.matchMaterial("minecraft:" + blockId.path());
+            if (mat == null || !mat.isBlock()) return false;
+            Block b = w.getBlockAt((int) Math.floor(position.x()), (int) Math.floor(position.y()), (int) Math.floor(position.z()));
+            b.setType(mat, false);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    public long time(@NotNull Identifier world) {
+        World w = resolve(world);
+        if (w == null) return 0L;
+        try { return w.getTime(); } catch (Throwable t) { return 0L; }
+    }
+
+    @Override
+    public void time(@NotNull Identifier world, long value) {
+        World w = resolve(world);
+        if (w == null) return;
+        try { w.setTime(value); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public boolean dropItem(@NotNull Position position, @NotNull ru.pml.api.inventory.v1.ItemStack stack) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(stack, "stack");
+        World w = resolve(position.world());
+        if (w == null) return false;
+        try {
+            org.bukkit.inventory.ItemStack it = FoliaInventoryService.toNative(stack);
+            if (it == null) return false;
+            Location loc = new Location(w, position.x(), position.y(), position.z());
+            w.dropItemNaturally(loc, it);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static World resolve(Identifier world) {

@@ -1,8 +1,12 @@
 package ru.pml.adapter.loader.fabric.mc_26_1_2;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
 import ru.pml.api.server.v1.PlayerAudience;
@@ -48,7 +52,7 @@ final class FabricWorldService extends AbstractWorldService {
         ServerLevel level = level(world);
         if (level == null) return Optional.empty();
         try {
-            net.minecraft.core.BlockPos p = level.getRespawnData().pos();
+            BlockPos p = level.getRespawnData().pos();
             return Optional.of(new Position(world, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, 0f));
         } catch (Throwable t) {
             return Optional.empty();
@@ -71,7 +75,6 @@ final class FabricWorldService extends AbstractWorldService {
     public void runAt(@NotNull Position position, @NotNull Runnable task) {
         Objects.requireNonNull(position, "position");
         Objects.requireNonNull(task, "task");
-        // Fabric server is single-threaded; run on server thread.
         scheduler.runGlobal(task);
     }
 
@@ -79,6 +82,75 @@ final class FabricWorldService extends AbstractWorldService {
     public boolean isOwnedByCurrentRegion(@NotNull Position position) {
         Objects.requireNonNull(position, "position");
         return scheduler.isMainThread();
+    }
+
+    @Override
+    public @NotNull Optional<Identifier> blockIdAt(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
+        ServerLevel level = level(position.world());
+        if (level == null) return Optional.empty();
+        try {
+            BlockPos pos = new BlockPos((int) Math.floor(position.x()), (int) Math.floor(position.y()), (int) Math.floor(position.z()));
+            net.minecraft.world.level.block.Block block = level.getBlockState(pos).getBlock();
+            return Optional.of(FabricIdentifiers.fromMinecraft(BuiltInRegistries.BLOCK.getKey(block)));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public boolean setBlock(@NotNull Position position, @NotNull Identifier blockId) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(blockId, "blockId");
+        ServerLevel level = level(position.world());
+        if (level == null) return false;
+        try {
+            net.minecraft.world.level.block.Block block = BuiltInRegistries.BLOCK.getValue(FabricIdentifiers.toMinecraft(blockId));
+            if (block == null) return false;
+            BlockPos pos = new BlockPos((int) Math.floor(position.x()), (int) Math.floor(position.y()), (int) Math.floor(position.z()));
+            return level.setBlock(pos, block.defaultBlockState(), 3);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    public long time(@NotNull Identifier world) {
+        ServerLevel level = level(world);
+        if (level == null) return 0L;
+        try {
+            Object o = level.getClass().getMethod("getDayTime").invoke(level);
+            if (o instanceof Number) return ((Number) o).longValue();
+        } catch (Throwable ignored) {}
+        try {
+            Object o = level.getClass().getMethod("dayTime").invoke(level);
+            if (o instanceof Number) return ((Number) o).longValue();
+        } catch (Throwable ignored) {}
+        return 0L;
+    }
+
+    @Override
+    public void time(@NotNull Identifier world, long value) {
+        ServerLevel level = level(world);
+        if (level == null) return;
+        try { level.getClass().getMethod("setDayTime", long.class).invoke(level, value); return; } catch (Throwable ignored) {}
+        try { level.getClass().getMethod("setTimeOfDay", long.class).invoke(level, value); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public boolean dropItem(@NotNull Position position, @NotNull ru.pml.api.inventory.v1.ItemStack stack) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(stack, "stack");
+        ServerLevel level = level(position.world());
+        if (level == null) return false;
+        try {
+            ItemStack mc = FabricInventoryService.toNative(stack, level.registryAccess());
+            if (mc.isEmpty()) return false;
+            ItemEntity entity = new ItemEntity(level, position.x(), position.y(), position.z(), mc);
+            return level.addFreshEntity(entity);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private ServerLevel level(Identifier world) {

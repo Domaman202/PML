@@ -35,4 +35,35 @@ public abstract class AbstractWorldService implements WorldService {
         Objects.requireNonNull(world, "world");
         return Optional.empty();
     }
+
+    @Override
+    public @NotNull Optional<Identifier> blockIdAt(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
+        return Optional.empty();
+    }
+
+    @Override
+    public boolean setBlock(@NotNull Position position, @NotNull Identifier blockId) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(blockId, "blockId");
+        return false;
+    }
+
+    @Override
+    public long time(@NotNull Identifier world) {
+        Objects.requireNonNull(world, "world");
+        return 0L;
+    }
+
+    @Override
+    public void time(@NotNull Identifier world, long value) {
+        Objects.requireNonNull(world, "world");
+    }
+
+    @Override
+    public boolean dropItem(@NotNull Position position, @NotNull ru.pml.api.inventory.v1.ItemStack stack) {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(stack, "stack");
+        return false;
+    }
 }

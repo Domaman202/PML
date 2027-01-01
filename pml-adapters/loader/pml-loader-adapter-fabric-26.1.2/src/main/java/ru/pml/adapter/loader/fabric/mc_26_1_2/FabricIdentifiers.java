@@ -10,7 +10,11 @@ import java.lang.invoke.MethodType;
 
 final class FabricIdentifiers {
     static {
-        Identifiers.initToNative(Identifier.class, lookupConverter());
+        try {
+            Identifiers.initToNative(Identifier.class, lookupConverter());
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
 
     private FabricIdentifiers() {}
@@ -23,16 +27,12 @@ final class FabricIdentifiers {
         return Identifiers.fromNative(id);
     }
 
-    private static MethodHandle lookupConverter() {
-        try {
-            return MethodHandles.lookup().findStatic(
-                    FabricIdentifiers.class,
-                    "toNativeId",
-                    MethodType.methodType(Identifier.class, ru.pml.api.base.Identifier.class)
-            );
-        } catch (Throwable t) {
-            throw new IllegalStateException("Failed to init Fabric Identifier converter", t);
-        }
+    private static MethodHandle lookupConverter() throws Exception {
+        return MethodHandles.lookup().findStatic(
+                FabricIdentifiers.class,
+                "toNativeId",
+                MethodType.methodType(Identifier.class, ru.pml.api.base.Identifier.class)
+        );
     }
 
     private static Identifier toNativeId(ru.pml.api.base.Identifier id) {

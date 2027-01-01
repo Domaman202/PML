@@ -98,11 +98,7 @@ final class FabricClientCommandBridge {
         if (child.playerOnly()) b.playerOnly();
         if (child.consoleOnly()) b.consoleOnly();
         for (CommandSpec gc : child.children()) b.then(gc);
-        try {
-            for (CommandArg arg : child.args()) b.arg(arg);
-        } catch (Throwable t) {
-            Logger.get("PML").warn("Failed to attach arg to alias node " + alias, t);
-        }
+        for (CommandArg arg : child.args()) b.arg(arg);
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
     }

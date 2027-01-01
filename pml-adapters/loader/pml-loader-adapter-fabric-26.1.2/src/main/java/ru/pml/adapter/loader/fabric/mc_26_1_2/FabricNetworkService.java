@@ -57,7 +57,7 @@ final class FabricNetworkService extends SimpleNetworkService {
         this.server = server;
     }
 
-    synchronized void initServerSide() {
+    synchronized void initServerSide() throws Exception {
         if (serverInitialized) return;
         serverInitialized = true;
         registerPayloadTypes();
@@ -75,20 +75,16 @@ final class FabricNetworkService extends SimpleNetworkService {
                 }
             });
         });
-        try {
-            net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-                try { sendHandshakeToPlayer(handler.player); } catch (IllegalArgumentException | IllegalStateException ignored) {}
-            });
-            net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-                clearPeerCapabilities(handler.player, handler.player.getUUID());
-            });
-        } catch (Throwable t) {
-            Logger.get("NET").info("Fabric handshake hooks not fully registered: " + t);
-        }
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            sendHandshakeToPlayer(handler.player);
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            clearPeerCapabilities(handler.player, handler.player.getUUID());
+        });
         Logger.get("NET").info("Fabric server network initialized (wire=" + PmlNetWire.WIRE_CHANNEL + ")");
     }
 
-    synchronized void initClientSide() {
+    synchronized void initClientSide() throws Exception {
         if (clientInitialized) return;
         clientInitialized = true;
         registerPayloadTypes();
@@ -97,8 +93,8 @@ final class FabricNetworkService extends SimpleNetworkService {
     }
 
     private static synchronized void registerPayloadTypes() {
-        try { PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC); } catch (Throwable ignored) {}
-        try { PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC); } catch (Throwable ignored) {}
+        PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
     }
 
     private void sendHandshakeToPlayer(@NotNull ServerPlayer player) {
@@ -180,17 +176,13 @@ final class FabricNetworkService extends SimpleNetworkService {
                     }
                 });
             });
-            try {
-                net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-                    try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
-                });
-                net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-                    // Clear cached server caps on disconnect; next JOIN/handshake refreshes them.
-                    try { service.clearServerCapabilities(); } catch (Throwable ignored) {}
-                });
-            } catch (Throwable t) {
-                Logger.get("NET").info("Fabric client handshake hooks not fully registered: " + t);
-            }
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+                sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload()));
+            });
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+                // Clear cached server caps on disconnect; next JOIN/handshake refreshes them.
+                service.clearServerCapabilities();
+            });
         }
 
         static void sendToServer(PmlNetPayload payload) {

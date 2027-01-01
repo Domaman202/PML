@@ -37,25 +37,21 @@ final class FabricEntityService extends AbstractEntityService {
     public @NotNull Optional<Entity> spawn(@NotNull ru.pml.api.base.Identifier entityType, @NotNull ru.pml.api.server.v1.Position position) {
         MinecraftServer s = server.get();
         if (s == null || entityType == null || position == null) return Optional.empty();
-        try {
-            net.minecraft.server.level.ServerLevel level = null;
-            for (net.minecraft.server.level.ServerLevel l : s.getAllLevels()) {
-                if (FabricIdentifiers.fromMinecraft(l.dimension().identifier()).equals(position.world())) { level = l; break; }
-            }
-            if (level == null) return Optional.empty();
-            net.minecraft.world.entity.EntityType<?> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(FabricIdentifiers.toMinecraft(entityType));
-            if (type == null) return Optional.empty();
-            net.minecraft.world.entity.Entity e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-            if (e == null) return Optional.empty();
-            e.setPos(position.x(), position.y(), position.z());
-            e.setYRot(position.yaw());
-            e.setXRot(position.pitch());
-            level.addFreshEntity(e);
-            ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
-            return Optional.ofNullable(wrapped != null ? wrapped : new FabricEntity(e));
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return Optional.empty();
+        net.minecraft.server.level.ServerLevel level = null;
+        for (net.minecraft.server.level.ServerLevel l : s.getAllLevels()) {
+            if (FabricIdentifiers.fromMinecraft(l.dimension().identifier()).equals(position.world())) { level = l; break; }
         }
+        if (level == null) return Optional.empty();
+        net.minecraft.world.entity.EntityType<?> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(FabricIdentifiers.toMinecraft(entityType));
+        if (type == null) return Optional.empty();
+        net.minecraft.world.entity.Entity e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (e == null) return Optional.empty();
+        e.setPos(position.x(), position.y(), position.z());
+        e.setYRot(position.yaw());
+        e.setXRot(position.pitch());
+        level.addFreshEntity(e);
+        ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
+        return Optional.ofNullable(wrapped != null ? wrapped : new FabricEntity(e));
     }
 
     @Override

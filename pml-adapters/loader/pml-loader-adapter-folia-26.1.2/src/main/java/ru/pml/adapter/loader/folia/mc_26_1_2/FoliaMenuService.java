@@ -40,37 +40,24 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Folia/Paper реализация {@link MenuService} на базе Bukkit inventory.
- */
-final class FoliaMenuService implements MenuService, Listener {
-    private final Plugin plugin;
-    private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<UUID, MenuSession>();
-    private final Map<UUID, String> lastClicks = new ConcurrentHashMap<UUID, String>();
-    private final Map<UUID, Long> lastClickNs = new ConcurrentHashMap<UUID, Long>();
-
+/** Folia-специфичная реализация меню. Использует GlobalRegionScheduler для планирования задач. */
+class FoliaMenuService extends BukkitMenuService {
     FoliaMenuService(@NotNull Plugin plugin) {
-        this.plugin = plugin;
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-    }
-
-    @Override
-    public boolean open(@NotNull PlayerAudience player, @NotNull Menu menu) {
-        return openMenu(player, menu).isPresent();
+        super(plugin);
     }
 
     @Override
     public @NotNull Optional<MenuHandle> openMenu(@NotNull PlayerAudience player, @NotNull Menu menu) {
         final Player p = playerHandle(player);
         final Menu m = menu;
-        final MenuSession session = new MenuSession(m, null);
+        final FoliaMenuSession session = new FoliaMenuSession(m, null);
         MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
-                FoliaCompat.runOnPlayer(plugin, p, () -> { p.updateInventory(); });
+                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> { p.updateInventory(); });
             }
             @Override public void setItem(int slot, @NotNull MenuItem item) {
-                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
                     MenuSession s = sessions.get(p.getUniqueId());
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
@@ -79,7 +66,7 @@ final class FoliaMenuService implements MenuService, Listener {
                 });
             }
             @Override public void clearItem(int slot) {
-                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
                     MenuSession s = sessions.get(p.getUniqueId());
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
@@ -106,7 +93,7 @@ final class FoliaMenuService implements MenuService, Listener {
             return () -> running.set(false);
         });
         session.handle = handle;
-        FoliaCompat.runOnPlayer(plugin, p, () -> {
+        Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
             Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
             for (MenuItem item : m.items().values()) {
                 if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
@@ -117,7 +104,7 @@ final class FoliaMenuService implements MenuService, Listener {
                     if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
                 }
             }
-            MenuSession real = new MenuSession(m, inv);
+            FoliaMenuSession real = new FoliaMenuSession(m, inv);
             real.handle = handle;
             sessions.put(p.getUniqueId(), real);
             p.openInventory(inv);
@@ -133,12 +120,12 @@ final class FoliaMenuService implements MenuService, Listener {
         final CompletableFuture<Optional<MenuHandle>> fut = new CompletableFuture<Optional<MenuHandle>>();
         final Player p = playerHandle(player);
         final Menu m = menu;
-        final MenuSession session = new MenuSession(m, null);
+        final FoliaMenuSession session = new FoliaMenuSession(m, null);
         MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
-            @Override public void update() { FoliaCompat.runOnPlayer(plugin, p, () -> { p.updateInventory(); }); }
+            @Override public void update() { Bukkit.getGlobalRegionScheduler().execute(plugin, () -> { p.updateInventory(); }); }
             @Override public void setItem(int slot, @NotNull MenuItem item) {
-                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
                     MenuSession s = sessions.get(p.getUniqueId());
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
@@ -147,7 +134,7 @@ final class FoliaMenuService implements MenuService, Listener {
                 });
             }
             @Override public void clearItem(int slot) {
-                FoliaCompat.runOnPlayer(plugin, p, () -> {
+                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
                     MenuSession s = sessions.get(p.getUniqueId());
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
@@ -174,7 +161,7 @@ final class FoliaMenuService implements MenuService, Listener {
             return () -> running.set(false);
         });
         session.handle = handle;
-        FoliaCompat.runOnPlayer(plugin, p, () -> {
+        Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
             Inventory inv = Bukkit.createInventory(p, m.size(), FoliaTexts.toAdventure(m.title()));
             for (MenuItem item : m.items().values()) {
                 if (item.slot() < 0 || item.slot() >= inv.getSize()) continue;
@@ -185,7 +172,7 @@ final class FoliaMenuService implements MenuService, Listener {
                     if (inv.getItem(i) == null) inv.setItem(i, toStack(m.filler()));
                 }
             }
-            MenuSession real = new MenuSession(m, inv);
+            FoliaMenuSession real = new FoliaMenuSession(m, inv);
             real.handle = handle;
             sessions.put(p.getUniqueId(), real);
             p.openInventory(inv);
@@ -202,162 +189,20 @@ final class FoliaMenuService implements MenuService, Listener {
         final Player p = playerHandle(player);
         MenuSession session = sessions.get(p.getUniqueId());
         cleanupSession(p.getUniqueId(), session, player);
-        FoliaCompat.runOnPlayer(plugin, p, p::closeInventory);
+        Bukkit.getGlobalRegionScheduler().execute(plugin, p::closeInventory);
     }
 
-    private void cleanupSession(UUID uuid, MenuSession expected, PlayerAudience audience) {
-        if (uuid == null) return;
-        MenuSession cur = sessions.get(uuid);
-        if (expected != null && cur != expected) return;
-        MenuSession s = expected != null ? (sessions.remove(uuid, expected) ? expected : null) : sessions.remove(uuid);
-        if (s == null || !s.closed.compareAndSet(false, true)) return;
-        lastClicks.remove(uuid);
-        lastClickNs.remove(uuid);
-        SimplePagedMenuHandle h = s.handle;
-        if (h != null) h.stopRefresh();
-        if (s.menu != null && s.menu.onClose() != null && audience != null) {
-            s.menu.onClose().accept(audience);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player p = (Player) event.getWhoClicked();
-        MenuSession session = sessions.get(p.getUniqueId());
-        if (session == null) return;
-        if (event.getView().getTopInventory() != session.inventory) return;
-
-        int raw = event.getRawSlot();
-        int topSize = session.inventory.getSize();
-        MenuClick.ClickType type = mapClick(event);
-        boolean isTop = raw >= 0 && raw < topSize;
-        MenuRules rules = session.menu.rules();
-
-        // Правила переноса/shift-click.
-        InventoryAction action = event.getAction();
-        if (action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD) {
-            if (isTop || !rules.allowPlayerInventoryClicks() || !rules.allowItemMove() || !rules.allowShiftClick()) event.setCancelled(true);
-        }
-        if (action == InventoryAction.COLLECT_TO_CURSOR && (!rules.allowItemMove() || !rules.allowPlayerInventoryClicks())) {
-            event.setCancelled(true);
-        }
-        if (isTop) {
-            if (!rules.allowItemMove()) event.setCancelled(true);
-            if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) event.setCancelled(true);
-        } else {
-            if (!rules.allowPlayerInventoryClicks()) {
-                if (isShift(type) || action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.COLLECT_TO_CURSOR) {
-                    event.setCancelled(true);
-                }
-            } else if (isShift(type) && (!rules.allowShiftClick() || !rules.allowItemMove())) {
-                event.setCancelled(true);
-            }
-        }
-        if (isTop && !rules.allowItemMove()) event.setCancelled(true);
-
-        if (!isTop) return;
-        if ((!rules.allowedSlots().isEmpty() && !rules.allowedSlots().contains(Integer.valueOf(raw))) || !rules.slotPolicy().allow(raw, type)) {
-            return;
-        }
-        String key = String.valueOf(raw);
-        long now = System.nanoTime();
-        String prev = lastClicks.get(p.getUniqueId());
-        Long prevAt = lastClickNs.get(p.getUniqueId());
-        if (key.equals(prev) && prevAt != null && (now - prevAt.longValue()) < 100_000_000L) {
-            return;
-        }
-        lastClicks.put(p.getUniqueId(), key);
-        lastClickNs.put(p.getUniqueId(), Long.valueOf(now));
-
-        MenuItem item = session.menu.items().get(Integer.valueOf(raw));
-        PlayerAudience audience = wrapPlayer(p);
-        MenuClick click = new MenuClick() {
-            @Override public @NotNull PlayerAudience player() { return audience; }
-            @Override public int slot() { return raw; }
-            @Override public @NotNull ClickType type() { return type; }
-            @Override public void close() { FoliaMenuService.this.close(audience); }
-        };
-        if (session.menu.globalClick() != null) session.menu.globalClick().accept(click);
-        if (item != null && item.onClick() != null) item.onClick().accept(click);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player p = (Player) event.getWhoClicked();
-        MenuSession session = sessions.get(p.getUniqueId());
-        if (session == null) return;
-        if (event.getView().getTopInventory() != session.inventory) return;
-        MenuRules rules = session.menu.rules();
-        for (int slot : event.getRawSlots()) {
-            if (slot >= 0 && slot < session.inventory.getSize()) {
-                if (!rules.allowDrag() || !rules.allowItemMove()) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onClose(InventoryCloseEvent event) {
-        if (!(event.getPlayer() instanceof Player)) return;
-        Player p = (Player) event.getPlayer();
-        MenuSession session = sessions.get(p.getUniqueId());
-        if (session != null && event.getInventory() == session.inventory) {
-            cleanupSession(p.getUniqueId(), session, wrapPlayer(p));
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onQuit(PlayerQuitEvent event) {
-        Player p = event.getPlayer();
-        if (p == null) return;
-        MenuSession session = sessions.get(p.getUniqueId());
-        if (session != null) {
-            cleanupSession(p.getUniqueId(), session, wrapPlayer(p));
-        }
-    }
-
-    private static ItemStack toStack(MenuItem item) {
-        return FoliaInventoryService.toNative(item.item());
-    }
-
-    private static boolean isShift(MenuClick.ClickType t) {
-        return t == MenuClick.ClickType.SHIFT_LEFT || t == MenuClick.ClickType.SHIFT_RIGHT;
-    }
-
-    private static MenuClick.ClickType mapClick(InventoryClickEvent e) {
-        switch (e.getClick()) {
-            case LEFT: return MenuClick.ClickType.LEFT;
-            case RIGHT: return MenuClick.ClickType.RIGHT;
-            case SHIFT_LEFT: return MenuClick.ClickType.SHIFT_LEFT;
-            case SHIFT_RIGHT: return MenuClick.ClickType.SHIFT_RIGHT;
-            case MIDDLE: return MenuClick.ClickType.MIDDLE;
-            case DROP:
-            case CONTROL_DROP: return MenuClick.ClickType.DROP;
-            case NUMBER_KEY: return MenuClick.ClickType.NUMBER_KEY;
-            default: return MenuClick.ClickType.OTHER;
-        }
-    }
-
-    private static Player playerHandle(PlayerAudience player) {
-        Object h = player.handle();
-        if (h instanceof Player) return (Player) h;
-        throw new IllegalArgumentException("Folia PlayerAudience handle is not a Bukkit Player");
-    }
-
-    private PlayerAudience wrapPlayer(final Player p) {
+    @Override
+    protected PlayerAudience wrapPlayer(final Player p) {
         return new PlayerAudience() {
             @Override public void sendMessage(String message) { p.sendMessage(message == null ? "" : message); }
             @Override public void sendMessage(Text message) { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
             @Override public UUID uniqueId() { return p.getUniqueId(); }
             @Override public String name() { return p.getName(); }
             @Override public Object handle() { return p; }
-            @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }
+            @Override public void closeInventory() { Bukkit.getGlobalRegionScheduler().execute(plugin, p::closeInventory); }
             @Override public boolean isOperator() { return p.isOp(); }
-            @Override public void setOperator(boolean value) { FoliaCompat.runOnPlayer(plugin, p, () -> p.setOp(value)); }
+            @Override public void setOperator(boolean value) { Bukkit.getGlobalRegionScheduler().execute(plugin, () -> p.setOp(value)); }
             @Override public @NotNull Optional<Position> position() {
                 Location l = p.getLocation();
                 if (l == null || l.getWorld() == null) return Optional.empty();
@@ -378,11 +223,7 @@ final class FoliaMenuService implements MenuService, Listener {
         };
     }
 
-    private static final class MenuSession {
-        final Menu menu;
-        final Inventory inventory;
-        final AtomicBoolean closed = new AtomicBoolean(false);
-        volatile SimplePagedMenuHandle handle;
-        MenuSession(Menu menu, Inventory inventory) { this.menu = menu; this.inventory = inventory; }
+    static class FoliaMenuSession extends MenuSession {
+        FoliaMenuSession(Menu menu, Inventory inventory) { super(menu, inventory); }
     }
 }

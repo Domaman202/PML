@@ -5,7 +5,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
-/** Небольшие утилиты совместимости Folia/Paper/Bukkit. */
+/** Утилиты совместимости Folia/Paper/Bukkit с автоматическим fallback. */
 final class FoliaCompat {
 
     private FoliaCompat() {}
@@ -14,7 +14,13 @@ final class FoliaCompat {
      * Выполняет задачу на scheduler'е игрока (Folia) или на основном Bukkit scheduler'е.
      */
     static void runOnPlayer(@NotNull Plugin plugin, @NotNull Player player, @NotNull Runnable task) {
-        FoliaPlayerSchedulerCompat.execute(plugin, player, task);
+        try {
+            FoliaPlayerSchedulerCompat.execute(plugin, player, task);
+            return;
+        } catch (Throwable ignored) {
+            // Folia API недоступно (Paper/Bukkit без Folia) - fallback на Bukkit scheduler.
+        }
+        BukkitCompat.runOnPlayer(plugin, player, task);
     }
 
     /**
@@ -22,6 +28,12 @@ final class FoliaCompat {
      */
     static void runOnPlayerLater(@NotNull Plugin plugin, @NotNull Player player, @NotNull Runnable task, long delayTicks) {
         long delay = Math.max(1L, delayTicks);
-        FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
+        try {
+            FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
+            return;
+        } catch (Throwable ignored) {
+            // Folia API недоступно - fallback на Bukkit scheduler.
+        }
+        BukkitCompat.runOnPlayerLater(plugin, player, task, delay);
     }
 }

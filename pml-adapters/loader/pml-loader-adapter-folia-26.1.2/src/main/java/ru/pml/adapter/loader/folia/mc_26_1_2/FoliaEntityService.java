@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-final class FoliaEntityService extends AbstractEntityService {
+/** Folia-специфичная реализация EntityService. Использует FoliaPlayer и FoliaEntity обёртки. */
+class FoliaEntityService extends BukkitEntityService {
     @Override
     public @NotNull Collection<? extends ru.pml.api.entity.v1.Player> onlinePlayers() {
         List<ru.pml.api.entity.v1.Player> out = new ArrayList<ru.pml.api.entity.v1.Player>();
@@ -22,20 +23,16 @@ final class FoliaEntityService extends AbstractEntityService {
 
     @Override
     public @NotNull Optional<Entity> spawn(@NotNull ru.pml.api.base.Identifier entityType, @NotNull ru.pml.api.server.v1.Position position) {
-        if (entityType == null || position == null) return Optional.empty();
-        org.bukkit.World w = Bukkit.getWorld(position.world().toString());
-        if (w == null) w = Bukkit.getWorld(position.world().path());
-        if (w == null) return Optional.empty();
-        org.bukkit.entity.EntityType type = org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(entityType.toString()));
-        if (type == null) {
-            type = org.bukkit.entity.EntityType.valueOf(entityType.path().toUpperCase(java.util.Locale.ROOT));
+        Optional<Entity> result = super.spawn(entityType, position);
+        // Перезаписываем сущность с Folia-обёрткой вместо BukkitEntity
+        if (result.isPresent()) {
+            org.bukkit.entity.Entity e = Bukkit.getEntity(((ru.pml.api.entity.v1.Entity) result.get()).uniqueId());
+            if (e != null && !(e instanceof Player)) {
+                ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
+                if (wrapped != null) return Optional.of(wrapped);
+            }
         }
-        if (type == null) return Optional.empty();
-        org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-        org.bukkit.entity.Entity e = w.spawnEntity(loc, type);
-        if (e == null) return Optional.empty();
-        ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
-        return Optional.ofNullable(wrapped != null ? wrapped : new FoliaEntity(e));
+        return result;
     }
 
     @Override

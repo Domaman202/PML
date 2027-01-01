@@ -53,7 +53,7 @@ import java.util.Optional;
  * Minimal PML loader adapter for Folia/Paper 26.1.2.
  *
  * <p>Provides PML bootstrap, mod discovery/load lifecycle, mixin bootstrap hook,
- * Folia scheduler bridge/service, EventBus wiring and command dispatch.</p>
+ * scheduler bridge/service, EventBus wiring and command dispatch.</p>
  */
 public final class FoliaPmlLoaderAdapter {
 
@@ -64,9 +64,10 @@ public final class FoliaPmlLoaderAdapter {
     private FoliaSchedulerBridge scheduler;
     private FoliaSchedulerService schedulerService;
     private CommandService commandService;
-    private FoliaNetworkService networkService;
+    private Object networkService; // BukkitNetworkService or FoliaNetworkService
     private PermissionService permissionService;
     private FileDataService dataService;
+    private boolean isFolia;
 
     public static JavaPlugin plugin() {
         JavaPlugin p = plugin;
@@ -80,6 +81,9 @@ public final class FoliaPmlLoaderAdapter {
         Path dataDir = plugin.getDataFolder().toPath();
         Path configDir = dataDir.resolve("config");
         Files.createDirectories(configDir);
+
+        // Определяем, Folia сервер или обычный Paper/Bukkit
+        isFolia = detectFolia();
 
         Logger log = new Logger() {
             @Override
@@ -118,8 +122,37 @@ public final class FoliaPmlLoaderAdapter {
         this.schedulerService = schedulerService;
         this.commandService = commandService;
         this.permissionService = permissionService;
+
+        // Выбираем сервисы в зависимости от типа сервера
+        ru.pml.api.gui.v1.MenuService menuService;
+        ru.pml.api.inventory.v1.InventoryService inventoryService;
+        ru.pml.api.entity.v1.EntityService entityService;
+        NetworkService networkService;
+        ServerService serverService;
+        DisplayService displayService;
+
+        if (isFolia) {
+            menuService = new FoliaMenuService(plugin);
+            inventoryService = new FoliaInventoryService(schedulerService);
+            entityService = new FoliaEntityService();
+            networkService = new FoliaNetworkService(plugin);
+            serverService = new FoliaServerService();
+            displayService = new FoliaDisplayService(plugin);
+            log.info("[PML] Running on Folia - using Folia-specific services");
+        } else {
+            menuService = new BukkitMenuService(plugin);
+            inventoryService = new BukkitInventoryService(schedulerService);
+            entityService = new BukkitEntityService();
+            networkService = new BukkitNetworkService(plugin);
+            serverService = new FoliaServerService();
+            displayService = new FoliaDisplayService(plugin);
+            log.info("[PML] Running on Paper/Bukkit - using Bukkit-compatible services");
+        }
+
+        this.networkService = networkService;
+
         PlatformContext ctx = new ContextBuilder()
-                .platform("folia")
+                .platform(isFolia ? "folia" : "paper")
                 .mcVersion("26.1.2")
                 .side(side)
                 .capabilities(Capabilities.builder()
@@ -128,7 +161,7 @@ public final class FoliaPmlLoaderAdapter {
                         .registerEntities(false)
                         .registerRecipes(false)
                         .clientRendering(false)
-                        .regionScheduler(true)
+                        .regionScheduler(isFolia)
                         .bytecodeTransform(mixinService.supported())
                         .build())
                 .service(ConfigFactory.class, new FileConfigFactory(configDir, eventBus))
@@ -136,25 +169,25 @@ public final class FoliaPmlLoaderAdapter {
                 .service(EventBus.class, eventBus)
                 .service(Scheduler.class, schedulerService)
                 .service(CommandService.class, commandService)
-                .service(ServerService.class, new FoliaServerService())
+                .service(ServerService.class, serverService)
                 .service(ru.pml.api.world.v1.WorldService.class, new FoliaWorldService(schedulerService))
-                .service(ru.pml.api.gui.v1.MenuService.class, new FoliaMenuService(plugin))
-                .service(ru.pml.api.inventory.v1.InventoryService.class, new FoliaInventoryService(schedulerService))
-                .service(DisplayService.class, new FoliaDisplayService(plugin))
-                .service(NetworkService.class, (this.networkService = new FoliaNetworkService(plugin)))
+                .service(ru.pml.api.gui.v1.MenuService.class, menuService)
+                .service(ru.pml.api.inventory.v1.InventoryService.class, inventoryService)
+                .service(DisplayService.class, displayService)
+                .service(NetworkService.class, networkService)
                 .service(PermissionService.class, permissionService)
                 .service(ru.pml.api.registry.v1.RegistryService.class, new FoliaRegistryService())
                 .service(DataService.class, (this.dataService = new FileDataService(dataDir.resolve("data"))))
                 .service(CapabilityService.class, new SimpleCapabilityService())
                 .service(ru.pml.api.item.v1.ItemService.class, new FoliaItemService())
-                .service(ru.pml.api.entity.v1.EntityService.class, new FoliaEntityService())
+                .service(ru.pml.api.entity.v1.EntityService.class, entityService)
                 .service(FoliaSchedulerBridge.class, scheduler)
                 .nativeHandle(plugin)
                 .build();
         this.context = ctx;
         simpleCommandService.setPlatformContext(ctx);
 
-        log.info("[PML] Folia loader adapter bootstrap (platform=folia, mc=26.1.2, side=SERVER)");
+        log.info("[PML] Loader adapter bootstrap (platform=" + (isFolia ? "folia" : "paper") + ", mc=26.1.2, side=SERVER)");
         log.info("[PML] data dir: " + dataDir.toAbsolutePath());
         log.info("[PML] config dir: " + configDir.toAbsolutePath());
 
@@ -177,7 +210,7 @@ public final class FoliaPmlLoaderAdapter {
         log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
         log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
 
-        // Global tick event (Folia global region). Region-local ticks are intentionally not emitted.
+        // Global tick event.
         final EventBus bus = eventBus;
         final PlatformContext tickCtx = ctx;
         schedulerService.runGlobalRepeating(1L, 1L, () -> bus.post(new ServerEvents.Tick(tickCtx, schedulerService.currentTick())));
@@ -189,6 +222,15 @@ public final class FoliaPmlLoaderAdapter {
         // Lifecycle server events (Started/Ready).
         bus.post(new ServerEvents.Started(ctx));
         bus.post(new ServerEvents.Ready(ctx));
+    }
+
+    private static boolean detectFolia() {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 
     private static void registerBuiltinMixinConfigEarly(Logger log) throws Exception {
@@ -236,9 +278,12 @@ public final class FoliaPmlLoaderAdapter {
     public void onDisable() throws Exception {
         if (permissionService != null) permissionService.saveState();
         if (dataService != null) dataService.flush();
-        FoliaNetworkService ns = this.networkService;
-        if (ns != null) {
-            ns.shutdown();
+        if (networkService != null) {
+            if (networkService instanceof FoliaNetworkService) {
+                ((FoliaNetworkService) networkService).shutdown();
+            } else if (networkService instanceof BukkitNetworkService) {
+                ((BukkitNetworkService) networkService).shutdown();
+            }
             this.networkService = null;
         }
         FoliaSchedulerBridge scheduler = this.scheduler;
@@ -260,7 +305,7 @@ public final class FoliaPmlLoaderAdapter {
         if (loader != null) {
             // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
             loader.shutdown();
-            Logger.get("PML").info("Folia loader adapter shutdown complete");
+            Logger.get("PML").info("Loader adapter shutdown complete");
             this.modLoader = null;
         }
         if (bus != null && ctx != null) {

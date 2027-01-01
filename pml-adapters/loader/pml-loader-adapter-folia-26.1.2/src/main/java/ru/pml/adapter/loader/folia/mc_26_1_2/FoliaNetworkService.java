@@ -20,82 +20,14 @@ import ru.pml.core.network.v1.SimpleNetworkService;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Транспорт PML networking для Folia/Paper.
- *
- * <p>Использует Bukkit plugin messaging на канале {@code pml:net} с wire-форматом
- * {@link PmlNetWire}, совместимым с Fabric-адаптером.</p>
- */
-final class FoliaNetworkService extends SimpleNetworkService implements PluginMessageListener {
-
-    private static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("NET/FOLIA");
-    private final Plugin plugin;
-    private volatile boolean initialized;
-
+/** Folia-специфичная реализация сети. Использует региональный планировщик Folia для выполнения задач. */
+class FoliaNetworkService extends BukkitNetworkService {
     FoliaNetworkService(Plugin plugin) {
-        this.plugin = plugin;
-        ensureInitialized();
+        super(plugin);
     }
 
-    /** Конструктор для тестов/ smoke: без регистрации Bukkit-каналов. */
     FoliaNetworkService() {
-        this.plugin = null;
-    }
-
-    private synchronized void ensureInitialized() {
-        if (initialized || plugin == null) return;
-
-        String wire = PmlNetWire.WIRE_CHANNEL.toString();
-        Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, wire);
-        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, wire, this);
-
-        Bukkit.getPluginManager().registerEvents(new Listener() {
-            @EventHandler(priority = EventPriority.MONITOR)
-            public void onJoin(PlayerJoinEvent event) {
-                final Player p = event.getPlayer();
-                LOG.info("Player joined: " + p.getName());
-                // Delay: plugin messages/custom payloads can be dropped if sent too early in join.
-                FoliaCompat.runOnPlayerLater(plugin, p, () -> {
-                    sendHandshake(p);
-                }, 20L);
-            }
-
-            @EventHandler(priority = EventPriority.MONITOR)
-            public void onChannelRegister(PlayerRegisterChannelEvent event) {
-                if (!PmlNetWire.WIRE_CHANNEL.toString().equals(event.getChannel())) return;
-                Player p = event.getPlayer();
-                LOG.info("Player registered channel " + event.getChannel() + ": " + p.getName());
-                sendHandshake(p);
-            }
-
-            @EventHandler(priority = EventPriority.MONITOR)
-            public void onQuit(PlayerQuitEvent event) {
-                clearPeerCapabilities(event.getPlayer(), event.getPlayer().getUniqueId());
-            }
-        }, plugin);
-
-        initialized = true;
-        LOG.info("Network initialized (transport=bukkit-plugin-messaging, wire=" + PmlNetWire.WIRE_CHANNEL + ")");
-    }
-
-    @Override
-    public void sendToPlayer(@NotNull Object playerHandle, @NotNull Identifier channelId, byte @NotNull [] payload) {
-        if (!(playerHandle instanceof Player)) throw new IllegalArgumentException("Expected Bukkit Player handle");
-        if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
-        ensureInitialized();
-        ((Player) playerHandle).sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL.toString(), PmlNetWire.encode(channelId, payload));
-    }
-
-    @Override
-    public void broadcast(@NotNull Identifier channelId, byte @NotNull [] payload) {
-        if (payload == null) throw new IllegalArgumentException("payload must not be null");
-        if (channelId == null) throw new IllegalArgumentException("channelId must not be null");
-        ensureInitialized();
-        byte[] wire = PmlNetWire.encode(channelId, payload);
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendPluginMessage(plugin, PmlNetWire.WIRE_CHANNEL.toString(), wire);
-        }
+        super();
     }
 
     @Override
@@ -119,29 +51,5 @@ final class FoliaNetworkService extends SimpleNetworkService implements PluginMe
             return;
         }
         Bukkit.getGlobalRegionScheduler().execute(plugin, work);
-    }
-
-    private void sendHandshake(@NotNull Player player) {
-        if (player == null || plugin == null) return;
-        LOG.info("Sending handshake to " + player.getName());
-        sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
-        LOG.info("Handshake sent to " + player.getName());
-    }
-
-    @Override
-    public @NotNull Optional<ru.pml.api.network.v1.NetworkCapabilities> peerCapabilities(@NotNull Object playerHandle) {
-        if (playerHandle instanceof Player) {
-            UUID id = ((Player) playerHandle).getUniqueId();
-            Optional<ru.pml.api.network.v1.NetworkCapabilities> byUuid = super.peerCapabilities(id);
-            if (byUuid.isPresent()) return byUuid;
-        }
-        return super.peerCapabilities(playerHandle);
-    }
-
-    void shutdown() {
-        if (plugin == null) return;
-        Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString());
-        Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString(), this);
-        initialized = false;
     }
 }

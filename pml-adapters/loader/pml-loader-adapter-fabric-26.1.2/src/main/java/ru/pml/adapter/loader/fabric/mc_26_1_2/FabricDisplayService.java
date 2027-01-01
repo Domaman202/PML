@@ -39,27 +39,26 @@ final class FabricDisplayService implements DisplayService {
     @Override
     public void setSidebar(@NotNull PlayerAudience player, @NotNull Sidebar sidebar) {
         ServerPlayer p = player(player);
-        try {
-            // Remove previous objective first to avoid "objective already exists" on client.
-            net.minecraft.world.scores.Scoreboard sbRemove = new net.minecraft.world.scores.Scoreboard();
-            net.minecraft.world.scores.Objective old = sbRemove.addObjective(
-                    "pmlsb",
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
-                    net.minecraft.network.chat.Component.empty(),
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
-                    true,
-                    null
-            );
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(old, 1));
+        // Remove previous objective first to avoid "objective already exists" on client.
+        net.minecraft.world.scores.Scoreboard sbRemove = new net.minecraft.world.scores.Scoreboard();
+        net.minecraft.world.scores.Objective old = sbRemove.addObjective(
+                "pmlsb",
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                net.minecraft.network.chat.Component.empty(),
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                true,
+                null
+        );
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(old, 1));
 
-            net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
-            net.minecraft.world.scores.Objective obj = sb.addObjective(
-                    "pmlsb",
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
-                    FabricTexts.toMinecraft(sidebar.title() == null ? Text.empty() : sidebar.title()),
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
-                    true,
-                    null
+        net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
+        net.minecraft.world.scores.Objective obj = sb.addObjective(
+                "pmlsb",
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                FabricTexts.toMinecraft(sidebar.title() == null ? Text.empty() : sidebar.title()),
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                true,
+                null
             );
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(obj, 0));
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(net.minecraft.world.scores.DisplaySlot.SIDEBAR, obj));
@@ -79,28 +78,21 @@ final class FabricDisplayService implements DisplayService {
                         Optional.empty()
                 ));
             }
-        } catch (Throwable t) {
-            // Не спамим чат: логируем и оставляем UI без обновления.
-            try { ru.pml.loader.api.Logger.get("DISPLAY").warn("Sidebar update failed: " + t); } catch (Throwable ignored) {}
         }
-    }
 
     @Override
     public void removeSidebar(@NotNull PlayerAudience player) {
         ServerPlayer p = player(player);
-        try {
-            net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
-            net.minecraft.world.scores.Objective obj = sb.addObjective(
-                    "pmlsb",
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
-                    net.minecraft.network.chat.Component.empty(),
-                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
-                    true,
-                    null
-            );
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(obj, 1));
-        } catch (Throwable ignored) {
-        }
+        net.minecraft.world.scores.Scoreboard sb = new net.minecraft.world.scores.Scoreboard();
+        net.minecraft.world.scores.Objective obj = sb.addObjective(
+                "pmlsb",
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                net.minecraft.network.chat.Component.empty(),
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER,
+                true,
+                null
+        );
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(obj, 1));
     }
 
     private static ServerPlayer player(PlayerAudience player) {
@@ -155,7 +147,7 @@ final class FabricDisplayService implements DisplayService {
         @Override
         public void clearViewers() {
             for (PlayerAudience v : new ArrayList<PlayerAudience>(viewers)) {
-                try { removeViewer(v); } catch (Throwable ignored) {}
+                removeViewer(v);
             }
             viewers.clear();
         }
@@ -182,7 +174,7 @@ final class FabricDisplayService implements DisplayService {
         }
         private static BossBarColor fromColor(BossEvent.BossBarColor c) {
             if (c == null) return BossBarColor.WHITE;
-            try { return BossBarColor.valueOf(c.name()); } catch (Exception e) { return BossBarColor.WHITE; }
+            return BossBarColor.valueOf(c.name());
         }
         private static BossEvent.BossBarOverlay toOverlay(BossBarStyle s) {
             if (s == null) return BossEvent.BossBarOverlay.PROGRESS;

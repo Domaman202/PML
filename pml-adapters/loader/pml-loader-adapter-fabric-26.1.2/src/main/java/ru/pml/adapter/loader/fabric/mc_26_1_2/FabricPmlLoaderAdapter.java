@@ -211,11 +211,7 @@ public final class FabricPmlLoaderAdapter {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             schedulerService.onServerTick();
-            try {
-                eventBus.post(new ServerEvents.Tick(ctx, schedulerService.currentTick()));
-            } catch (Throwable t) {
-                log.error("[PML] Server tick event dispatch failed", t);
-            }
+            eventBus.post(new ServerEvents.Tick(ctx, schedulerService.currentTick()));
         });
 
         try {
@@ -231,68 +227,40 @@ public final class FabricPmlLoaderAdapter {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.mcServer = server;
             if (networkService != null) {
-                try { networkService.initServerSide(); } catch (Throwable t) { log.warn("[PML] Network init failed: " + t); }
+                networkService.initServerSide();
             }
-            try {
-                eventBus.post(new ServerEvents.Ready(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Server ready event dispatch failed", t);
-            }
-            try {
-                eventBus.post(new ServerEvents.Started(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Server started event dispatch failed", t);
-            }
+            eventBus.post(new ServerEvents.Ready(ctx));
+            eventBus.post(new ServerEvents.Started(ctx));
         });
 
         // Server lifecycle covers dedicated server and integrated server.
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            try {
-                eventBus.post(new ServerEvents.Stopping(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Server stopping event dispatch failed", t);
-            }
+            eventBus.post(new ServerEvents.Stopping(ctx));
             shutdown();
         });
 
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            try {
-                eventBus.post(new ServerEvents.Stopped(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Server stopped event dispatch failed", t);
-            }
+            eventBus.post(new ServerEvents.Stopped(ctx));
         });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            try {
-                ServerPlayer player = handler.getPlayer();
-                UUID id = player.getUUID();
-                String name = player.getName().getString();
-                // Откладываем на следующий server task, чтобы игрок уже был в player list / сервисах.
-                server.execute(() -> {
-                    try {
-                        eventBus.post(new PlayerEvents.Join(ctx, id, name, player));
-                    } catch (Throwable t) {
-                        log.error("[PML] Player join event dispatch failed", t);
-                    }
-                });
-            } catch (Throwable t) {
-                log.error("[PML] Player join event dispatch failed", t);
-            }
+            ServerPlayer player = handler.getPlayer();
+            UUID id = player.getUUID();
+            String name = player.getName().getString();
+            // Откладываем на следующий server task, чтобы игрок уже был в player list / сервисах.
+            server.execute(() -> {
+                eventBus.post(new PlayerEvents.Join(ctx, id, name, player));
+            });
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            try {
-                ServerPlayer player = handler.getPlayer();
-                eventBus.post(new PlayerEvents.Quit(
-                        ctx,
-                        player.getUUID(),
-                        player.getName().getString(),
-                        player
-                ));
-            } catch (Throwable t) {
-                log.error("[PML] Player quit event dispatch failed", t);
-            }
+            ServerPlayer player = handler.getPlayer();
+            eventBus.post(new PlayerEvents.Quit(
+                    ctx,
+                    player.getUUID(),
+                    player.getName().getString(),
+                    player
+            ));
         });
 
         // Player death/respawn (best-effort)
@@ -326,78 +294,43 @@ public final class FabricPmlLoaderAdapter {
             log.warn("[PML] Failed to register block break hook: " + t);
         }
 
-        // Entity load/unload (best-effort)
-        try {
-            ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-                try {
-                    if (entity instanceof ServerPlayer) return;
-                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
-                    ru.pml.api.base.Identifier typeId;
-                    try { typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())); }
-                    catch (Throwable ex) { typeId = ru.pml.api.base.Identifier.mc("unknown"); }
-                    eventBus.post(new EntityEvents.Spawn(ctx, entity.getUUID(), typeId, worldId, entity));
-                } catch (Throwable ignored) {}
+                        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+                if (entity instanceof ServerPlayer) return;
+                ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+                ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+                eventBus.post(new EntityEvents.Spawn(ctx, entity.getUUID(), typeId, worldId, entity));
             });
             ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
-                try {
-                    if (entity instanceof ServerPlayer) return;
-                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
-                    ru.pml.api.base.Identifier typeId;
-                    try { typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())); }
-                    catch (Throwable ex) { typeId = ru.pml.api.base.Identifier.mc("unknown"); }
-                    eventBus.post(new EntityEvents.Remove(ctx, entity.getUUID(), typeId, worldId, entity));
-                } catch (Throwable ignored) {}
+                if (entity instanceof ServerPlayer) return;
+                ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+                ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+                eventBus.post(new EntityEvents.Remove(ctx, entity.getUUID(), typeId, worldId, entity));
             });
-        } catch (Throwable t) {
-            log.warn("[PML] Failed to register entity lifecycle hooks: " + t);
         }
-
 
         // Chat (cancellable). Uses Fabric message API; mapped names may vary by MC version.
-        try {
-            ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, senderPlayer, params) -> {
-                try {
-                    PlayerEvents.Chat chat = new PlayerEvents.Chat(
-                            ctx,
-                            senderPlayer.getUUID(),
-                            senderPlayer.getGameProfile().name(),
-                            senderPlayer,
-                            message.signedContent()
-                    );
-                    eventBus.post(chat);
-                    return !chat.isCancelled();
-                } catch (Throwable t) {
-                    log.error("[PML] Chat event dispatch failed", t);
-                    return true;
-                }
-            });
-        } catch (Throwable t) {
-            log.error("[PML] Failed to register chat event hook (API signature mismatch?)", t);
-            // TODO: Wire PlayerEvents.Chat when Fabric ServerMessageEvents API signature is confirmed for this MC version.
-        }
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, senderPlayer, params) -> {
+            PlayerEvents.Chat chat = new PlayerEvents.Chat(
+                    ctx,
+                    senderPlayer.getUUID(),
+                    senderPlayer.getGameProfile().name(),
+                    senderPlayer,
+                    message.signedContent()
+            );
+            eventBus.post(chat);
+            return !chat.isCancelled();
+        });
 
-        try {
-            ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
-                try {
-                    if (entity instanceof ServerPlayer player) {
-                        String msg = "";
-                        try { msg = damageSource.getLocalizedDeathMessage(player).getString(); } catch (Throwable ignored) {}
-                        eventBus.post(new PlayerEvents.Death(ctx, player.getUUID(), player.getName().getString(), player, msg));
-                    }
-                } catch (Throwable t) {
-                    log.error("[PML] Player death event dispatch failed", t);
-                }
-            });
-            ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-                try {
-                    eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
-                } catch (Throwable t) {
-                    log.error("[PML] Player respawn event dispatch failed", t);
-                }
-            });
-        } catch (Throwable t) {
-            log.error("[PML] Player death/respawn event registration failed", t);
-        }
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer player) {
+                String msg = "";
+                try { msg = damageSource.getLocalizedDeathMessage(player).getString(); } catch (Throwable ignored) {}
+                eventBus.post(new PlayerEvents.Death(ctx, player.getUUID(), player.getName().getString(), player, msg));
+            }
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
+        });
 
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
     }

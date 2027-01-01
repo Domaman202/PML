@@ -96,13 +96,8 @@ final class FabricInventoryService extends AbstractInventoryService {
 
     static ItemStack toNative(ru.pml.api.inventory.v1.ItemStack stack, int amount, net.minecraft.core.RegistryAccess registryAccess) {
         if (stack == null) return ItemStack.EMPTY;
-        ItemStack out;
-        try {
-            Identifier id = FabricIdentifiers.toMinecraft(stack.id());
-            out = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-        } catch (IllegalArgumentException e) {
-            out = new ItemStack(Items.PAPER);
-        }
+        Identifier id = FabricIdentifiers.toMinecraft(stack.id());
+        ItemStack out = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         if (out.isEmpty()) out = new ItemStack(Items.PAPER);
         out.setCount(Math.max(1, Math.min(maxStackSize(stack), amount)));
         if (stack.name() != null) out.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, FabricTexts.toMinecraft(stack.name()));
@@ -114,27 +109,23 @@ final class FabricInventoryService extends AbstractInventoryService {
 
         // v2: enchants -> нативный компонент ENCHANTMENTS через registryAccess (MC 26.1.2 data-driven).
         if (!stack.enchants().isEmpty() && registryAccess != null) {
-            try {
-                var reg = registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
-                net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
-                        new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
-                boolean applied = false;
-                for (Map.Entry<ru.pml.api.base.Identifier, Integer> e : stack.enchants().entrySet()) {
-                    if (e.getKey() == null) continue;
-                    Identifier eid;
-                    try { eid = FabricIdentifiers.toMinecraft(e.getKey()); }
-                    catch (IllegalArgumentException ignoredParse) { continue; }
-                    Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
-                            reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
-                    if (holder.isPresent()) {
-                        mutable.set(holder.get(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
-                        applied = true;
-                    }
+            var reg = registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
+                    new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+            boolean applied = false;
+            for (Map.Entry<ru.pml.api.base.Identifier, Integer> e : stack.enchants().entrySet()) {
+                if (e.getKey() == null) continue;
+                Identifier eid = FabricIdentifiers.toMinecraft(e.getKey());
+                Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> holder =
+                        reg.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, eid));
+                if (holder.isPresent()) {
+                    mutable.set(holder.get(), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
+                    applied = true;
                 }
-                if (applied) {
-                    out.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, mutable.toImmutable());
-                }
-            } catch (IllegalArgumentException | IllegalStateException ignoredRegistry) {}
+            }
+            if (applied) {
+                out.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, mutable.toImmutable());
+            }
         }
         if (stack.damage() != null) out.set(net.minecraft.core.component.DataComponents.DAMAGE, Integer.valueOf(Math.max(0, stack.damage().intValue())));
         if (stack.unbreakable()) out.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
@@ -143,10 +134,7 @@ final class FabricInventoryService extends AbstractInventoryService {
     }
 
     static ru.pml.api.inventory.v1.ItemStack fromNative(ItemStack it) {
-        ru.pml.api.base.Identifier id = ru.pml.api.base.Identifier.mc("stone");
-        try {
-            id = FabricIdentifiers.fromMinecraft(BuiltInRegistries.ITEM.getKey(it.getItem()));
-        } catch (IllegalArgumentException ignored) {}
+        ru.pml.api.base.Identifier id = FabricIdentifiers.fromMinecraft(BuiltInRegistries.ITEM.getKey(it.getItem()));
         ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).count(Math.max(1, it.getCount()));
         net.minecraft.network.chat.Component name = it.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
         if (name != null) b.name(FabricTexts.fromMinecraft(name));
@@ -163,15 +151,13 @@ final class FabricInventoryService extends AbstractInventoryService {
         if (ench == null) ench = it.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
         if (ench != null) {
             for (var entry : ench.entrySet()) {
-                try {
-                    var holder = entry.getKey();
-                    int lvl = entry.getIntValue();
-                    String key = String.valueOf(holder.unwrapKey().map(k -> k.identifier().toString()).orElse(null));
-                    if (key == null || "null".equals(key) || key.trim().isEmpty()) {
-                        key = String.valueOf(holder.getRegisteredName());
-                    }
-                    if (key != null && !"null".equals(key) && !key.trim().isEmpty()) b.enchant(ru.pml.api.base.Identifier.of(key), Math.max(1, lvl));
-                } catch (IllegalArgumentException ignoredEntry) {}
+                var holder = entry.getKey();
+                int lvl = entry.getIntValue();
+                String key = String.valueOf(holder.unwrapKey().map(k -> k.identifier().toString()).orElse(null));
+                if (key == null || "null".equals(key) || key.trim().isEmpty()) {
+                    key = String.valueOf(holder.getRegisteredName());
+                }
+                if (key != null && !"null".equals(key) && !key.trim().isEmpty()) b.enchant(ru.pml.api.base.Identifier.of(key), Math.max(1, lvl));
             }
         }
         net.minecraft.world.item.component.CustomData cd = it.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
@@ -181,8 +167,7 @@ final class FabricInventoryService extends AbstractInventoryService {
                 net.minecraft.nbt.CompoundTag enchTag = tag.getCompound("pml_enchants").orElse(null);
                 if (enchTag != null) {
                     for (String k : enchTag.keySet()) {
-                        try { b.enchant(ru.pml.api.base.Identifier.of(k), Math.max(1, enchTag.getInt(k).orElse(1))); }
-                        catch (IllegalArgumentException ignored2) {}
+                        b.enchant(ru.pml.api.base.Identifier.of(k), Math.max(1, enchTag.getInt(k).orElse(1)));
                     }
                 }
             }
@@ -195,13 +180,9 @@ final class FabricInventoryService extends AbstractInventoryService {
     }
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
-        try {
-            Identifier id = FabricIdentifiers.toMinecraft(stack == null ? ru.pml.api.base.Identifier.mc("stone") : stack.id());
-            ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-            int m = probe.getMaxStackSize();
-            return m > 0 ? m : 64;
-        } catch (IllegalArgumentException e) {
-            return 64;
-        }
+        Identifier id = FabricIdentifiers.toMinecraft(stack == null ? ru.pml.api.base.Identifier.mc("stone") : stack.id());
+        ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
+        int m = probe.getMaxStackSize();
+        return m > 0 ? m : 64;
     }
 }

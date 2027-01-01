@@ -108,11 +108,7 @@ final class FabricCommandBridge {
         if (child.consoleOnly()) b.consoleOnly();
         for (CommandSpec gc : child.children()) b.then(gc);
         // args
-        try {
-            for (CommandArg arg : child.args()) b.arg(arg);
-        } catch (Throwable t) {
-            Logger.get("PML").warn("Failed to attach arg to alias node " + alias, t);
-        }
+        for (CommandArg arg : child.args()) b.arg(arg);
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
     }
@@ -184,13 +180,9 @@ final class FabricCommandBridge {
             PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
                     .playerName(sender.name());
             if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
-            try {
-                if (source instanceof net.minecraft.commands.CommandSourceStack) {
-                    net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
-                    if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
-                }
-            } catch (Throwable t) {
-                Logger.get("PML").warn("Failed to resolve player world for permission check", t);
+            if (source instanceof net.minecraft.commands.CommandSourceStack) {
+                net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
+                if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
             }
             PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
             if (permissions != null) {

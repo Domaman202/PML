@@ -100,7 +100,9 @@ final class FabricClientCommandBridge {
         for (CommandSpec gc : child.children()) b.then(gc);
         try {
             for (CommandArg arg : child.args()) b.arg(arg);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to attach arg to alias node " + alias, t);
+        }
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
     }
@@ -145,6 +147,7 @@ final class FabricClientCommandBridge {
             if (parts.size() == 1) return Collections.emptyList();
             return new ArrayList<String>(parts.subList(1, parts.size()));
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to extract client command args from input", t);
             return Collections.emptyList();
         }
     }
@@ -180,6 +183,7 @@ final class FabricClientCommandBridge {
             return effectiveDef == PermissionDefault.TRUE
                     || effectiveDef == PermissionDefault.NOT_OP;
         } catch (Throwable t) {
+            Logger.get("PML").warn("Client permission check failed, denying access", t);
             return false;
         }
     }
@@ -222,7 +226,8 @@ final class FabricClientCommandBridge {
             for (String s : suggestions) {
                 if (s != null) builder.suggest(s);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Logger.get("PML").warn("Client command tab-completion failed", t);
         }
         return builder.buildFuture();
     }

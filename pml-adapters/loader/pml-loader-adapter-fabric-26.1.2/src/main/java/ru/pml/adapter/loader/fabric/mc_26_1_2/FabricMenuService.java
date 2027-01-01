@@ -60,14 +60,12 @@ final class FabricMenuService implements MenuService {
     FabricMenuService() {
         // Гарантируем cleanup/onClose при дисконнекте игрока (контейнер может не успеть вызвать removed()).
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            try {
-                ServerPlayer p = handler.getPlayer();
-                if (p == null) return;
-                Session s = sessions.get(p.getUUID());
-                if (s != null) {
-                    cleanupSession(p.getUUID(), s, wrapPlayer(p));
-                }
-            } catch (Throwable ignored) {}
+            ServerPlayer p = handler.getPlayer();
+            if (p == null) return;
+            Session s = sessions.get(p.getUUID());
+            if (s != null) {
+                cleanupSession(p.getUUID(), s, wrapPlayer(p));
+            }
         });
     }
 
@@ -130,7 +128,7 @@ final class FabricMenuService implements MenuService {
             });
             session.handle = handle;
             if (m.onOpen() != null) {
-                try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+                m.onOpen().accept(handle);
             }
             return Optional.<MenuHandle>of(handle);
         } catch (IllegalArgumentException | IllegalStateException t) {
@@ -174,7 +172,7 @@ final class FabricMenuService implements MenuService {
         SimplePagedMenuHandle h = s.handle;
         if (h != null) h.stopRefresh();
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
-            try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
+            s.menu.onClose().accept(audience);
         }
     }
 

@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -43,6 +42,9 @@ final class FoliaInventoryService extends AbstractInventoryService {
         return (h instanceof Player) ? (Player) h : null;
     }
 
+    @FunctionalInterface
+    private interface SyncCall<T> { T run(); }
+
     private static final class BukkitPlayerInventory implements PlayerInventory {
         private final Player player;
         private final Inventory inv;
@@ -50,7 +52,9 @@ final class FoliaInventoryService extends AbstractInventoryService {
         BukkitPlayerInventory(Player player, Scheduler scheduler) { this.player = player; this.inv = player.getInventory(); this.scheduler = scheduler; }
 
         private boolean owns() {
-            try { return Bukkit.isOwnedByCurrentRegion(player); } catch (Throwable ignored) { return Bukkit.isPrimaryThread(); }
+            // Folia-only API: на Paper/Bukkit падает с LinkageError.
+            try { return Bukkit.isOwnedByCurrentRegion(player); }
+            catch (LinkageError | IllegalStateException ignored) { return Bukkit.isPrimaryThread(); }
         }
 
         private void callSync(Runnable r) {
@@ -63,13 +67,11 @@ final class FoliaInventoryService extends AbstractInventoryService {
             await(f);
         }
 
-        private <T> T callSync(Callable<T> c, T fallback) {
-            if (owns()) {
-                try { return c.call(); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); }
-            }
+        private <T> T callSync(SyncCall<T> c, T fallback) {
+            if (owns()) return c.run();
             final CompletableFuture<T> f = new CompletableFuture<T>();
             scheduler.runAtEntity(player, () -> {
-                try { f.complete(c.call()); }
+                try { f.complete(c.run()); }
                 catch (Throwable t) { f.completeExceptionally(t); }
             });
             T v = await(f);
@@ -78,7 +80,10 @@ final class FoliaInventoryService extends AbstractInventoryService {
 
         private static <T> T await(CompletableFuture<T> f) {
             try { return f.get(5, TimeUnit.SECONDS); }
-            catch (RuntimeException e) { throw e; }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException("Inventory operation timed out/failed", e);
+            }
             catch (Exception e) { throw new RuntimeException("Inventory operation timed out/failed", e); }
         }
 
@@ -148,15 +153,16 @@ final class FoliaInventoryService extends AbstractInventoryService {
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
             if (stack.name() != null) {
+                // Adventure API ItemMeta.displayName может отсутствовать на старых серверах.
                 try { meta.displayName(FoliaTexts.toAdventure(stack.name())); }
-                catch (Throwable t) { meta.setDisplayName(stack.name().toPlain()); }
+                catch (LinkageError | IllegalStateException t) { meta.setDisplayName(stack.name().toPlain()); }
             }
             if (!stack.lore().isEmpty()) {
                 try {
                     List<net.kyori.adventure.text.Component> lore = new ArrayList<net.kyori.adventure.text.Component>();
                     for (Text line : stack.lore()) lore.add(FoliaTexts.toAdventure(line == null ? Text.empty() : line));
                     meta.lore(lore);
-                } catch (Throwable t) {
+                } catch (LinkageError | IllegalStateException t) {
                     List<String> lore = new ArrayList<String>();
                     for (Text line : stack.lore()) lore.add(line == null ? "" : line.toPlain());
                     meta.setLore(lore);
@@ -167,16 +173,16 @@ final class FoliaInventoryService extends AbstractInventoryService {
                 if (stack.damage() != null && meta instanceof org.bukkit.inventory.meta.Damageable) {
                     ((org.bukkit.inventory.meta.Damageable) meta).setDamage(Math.max(0, stack.damage().intValue()));
                 }
-            } catch (Throwable ignored) {}
-            try { meta.setUnbreakable(stack.unbreakable()); } catch (Throwable ignored) {}
-            // v2: enchants (best-effort by NamespacedKey)
+            } catch (IllegalArgumentException ignored) {}
+            meta.setUnbreakable(stack.unbreakable());
+            // v2: enchants (best-effort by NamespacedKey); пользовательские ключи/уровни могут быть некорректны
             try {
                 for (Map.Entry<Identifier, Integer> e : stack.enchants().entrySet()) {
                     if (e.getKey() == null) continue;
                     org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.fromString(e.getKey().toString()));
                     if (ench != null) meta.addEnchant(ench, e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()), true);
                 }
-            } catch (Throwable ignored) {}
+            } catch (IllegalArgumentException ignored) {}
             it.setItemMeta(meta);
         }
 
@@ -185,18 +191,18 @@ final class FoliaInventoryService extends AbstractInventoryService {
 
     static ru.pml.api.inventory.v1.ItemStack fromNative(ItemStack it) {
         String id = "minecraft:stone";
-        try {
-            if (it.getType().getKey() != null) id = it.getType().getKey().toString();
-        } catch (Throwable ignored) {}
+        if (it.getType().getKey() != null) id = it.getType().getKey().toString();
         ru.pml.api.inventory.v1.ItemStack.Builder b = ru.pml.api.inventory.v1.ItemStack.builder(id).count(Math.max(1, it.getAmount()));
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
+            // Adventure/legacy fallback для display name и lore.
             try {
                 net.kyori.adventure.text.Component dn = meta.displayName();
                 if (dn != null) b.name(FoliaTexts.fromAdventure(dn));
                 else if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName()));
-            } catch (Throwable t) {
-                try { if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName())); } catch (Throwable ignored) {}
+            } catch (LinkageError | IllegalStateException t) {
+                try { if (meta.hasDisplayName()) b.name(Text.literal(meta.getDisplayName())); }
+                catch (IllegalStateException ignored) {}
             }
             try {
                 List<net.kyori.adventure.text.Component> lore = meta.lore();
@@ -212,33 +218,26 @@ final class FoliaInventoryService extends AbstractInventoryService {
                         b.lore(out);
                     }
                 }
-            } catch (Throwable ignored) {}
+            } catch (LinkageError | IllegalStateException ignored) {}
 
-            try { if (meta.isUnbreakable()) b.unbreakable(true); } catch (Throwable ignored) {}
-            try {
-                for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> e : meta.getEnchants().entrySet()) {
-                    if (e.getKey() == null) continue;
-                    String key = e.getKey().getKey() == null ? null : e.getKey().getKey().toString();
-                    if (key != null) b.enchant(Identifier.of(key), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
-                }
-            } catch (Throwable ignored) {}
-
-        }
-        try {
-            if (it.getType() != null && it.getType().getMaxDurability() > 0 && meta instanceof org.bukkit.inventory.meta.Damageable) {
-                int damage = ((org.bukkit.inventory.meta.Damageable) meta).getDamage();
-                if (damage > 0) b.damage(Integer.valueOf(damage));
+            if (meta.isUnbreakable()) b.unbreakable(true);
+            for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> e : meta.getEnchants().entrySet()) {
+                if (e.getKey() == null) continue;
+                String key = e.getKey().getKey() == null ? null : e.getKey().getKey().toString();
+                if (key != null) b.enchant(Identifier.of(key), e.getValue() == null ? 1 : Math.max(1, e.getValue().intValue()));
             }
-        } catch (Throwable ignored) {}
+        }
+        if (it.getType() != null && it.getType().getMaxDurability() > 0 && meta instanceof org.bukkit.inventory.meta.Damageable) {
+            int damage = ((org.bukkit.inventory.meta.Damageable) meta).getDamage();
+            if (damage > 0) b.damage(Integer.valueOf(damage));
+        }
         return b.build();
     }
 
     private static int maxStackSize(ru.pml.api.inventory.v1.ItemStack stack) {
-        try {
-            Material mat = Material.matchMaterial(stack == null ? "minecraft:stone" : stack.id().toString());
-            if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.id()));
-            if (mat != null) return Math.max(1, mat.getMaxStackSize());
-        } catch (Throwable ignored) {}
+        Material mat = Material.matchMaterial(stack == null ? "minecraft:stone" : stack.id().toString());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + (stack == null ? "stone" : stack.id()));
+        if (mat != null) return Math.max(1, mat.getMaxStackSize());
         return 64;
     }
 }

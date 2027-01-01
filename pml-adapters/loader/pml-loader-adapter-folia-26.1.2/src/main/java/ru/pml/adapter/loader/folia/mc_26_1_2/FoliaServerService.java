@@ -16,7 +16,11 @@ final class FoliaServerService extends AbstractServerService {
 
     private final Audience console = new Audience() {
         @Override public void sendMessage(String message) { Bukkit.getConsoleSender().sendMessage(message == null ? "" : message); }
-        @Override public void sendMessage(Text message) { try { Bukkit.getConsoleSender().sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); } catch (Throwable t) { sendMessage(message == null ? "" : message.toPlain()); } }
+        @Override public void sendMessage(Text message) {
+            // Совместимость с серверами без Adventure API у консоли.
+            try { Bukkit.getConsoleSender().sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
+            catch (LinkageError | IllegalStateException t) { sendMessage(message == null ? "" : message.toPlain()); }
+        }
         @Override public @NotNull String name() { return "console"; }
         @Override public Object handle() { return Bukkit.getConsoleSender(); }
     };

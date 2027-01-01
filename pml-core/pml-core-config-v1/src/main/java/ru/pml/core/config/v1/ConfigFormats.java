@@ -85,8 +85,8 @@ final class ConfigFormats {
         if (v == null) return "null";
         String t=v.trim();
         if ("true".equalsIgnoreCase(t)||"false".equalsIgnoreCase(t)) return t.toLowerCase();
-        try { if (t.matches("-?\\d+")) return t; } catch (Exception ignored) {}
-        try { if (t.matches("-?\\d+\\.\\d+")) return t; } catch (Exception ignored) {}
+        if (t.matches("-?\\d+")) return t;
+        if (t.matches("-?\\d+\\.\\d+")) return t;
         return '"' + jsonEsc(v) + '"';
     }
     private static String jsonEsc(String s){ return s==null?"":s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r"); }

@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Identifier;
@@ -23,11 +24,13 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
     static ru.pml.api.entity.v1.Player wrap(Player p) { return new FoliaPlayer(p); }
 
     private void runOnEntity(Runnable r) {
+        // Paper/Folia: entity scheduler отсутствует на не-Folia серверах (LinkageError).
         try {
             p.getScheduler().execute(FoliaPmlLoaderAdapter.plugin(), r, null, 0L);
             return;
-        } catch (Throwable ignored) {}
-        try { Bukkit.getScheduler().runTask(FoliaPmlLoaderAdapter.plugin(), r); } catch (Throwable t) { try { r.run(); } catch (Throwable ignored2) {} }
+        } catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {}
+        try { Bukkit.getScheduler().runTask(FoliaPmlLoaderAdapter.plugin(), r); }
+        catch (IllegalStateException | UnsupportedOperationException t) { r.run(); }
     }
 
     @Override public @NotNull UUID uniqueId() { return p.getUniqueId(); }
@@ -35,12 +38,16 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
     @Override public @NotNull Object handle() { return p; }
 
     @Override public void sendMessage(String message) { p.sendMessage(message == null ? "" : message); }
-    @Override public void sendMessage(Text message) { try { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); } catch (Throwable t) { sendMessage(message == null ? "" : message.toPlain()); } }
+    @Override public void sendMessage(Text message) {
+        // Fallback на plain text для серверов без Adventure API у игрока.
+        try { p.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
+        catch (LinkageError | IllegalStateException t) { sendMessage(message == null ? "" : message.toPlain()); }
+    }
 
     @Override
     public void sendActionBar(@NotNull Text message) {
         try { p.sendActionBar(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
-        catch (Throwable t) { ru.pml.api.entity.v1.Player.super.sendActionBar(message); }
+        catch (LinkageError | IllegalStateException t) { ru.pml.api.entity.v1.Player.super.sendActionBar(message); }
     }
 
     @Override
@@ -54,39 +61,44 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
                     FoliaTexts.toAdventure(title == null ? Text.empty() : title),
                     FoliaTexts.toAdventure(subtitle == null ? Text.empty() : subtitle),
                     times));
-        } catch (Throwable t) {
+        } catch (LinkageError | IllegalStateException t) {
             ru.pml.api.entity.v1.Player.super.sendTitle(title, subtitle, fadeInTicks, stayTicks, fadeOutTicks);
         }
     }
 
-    @Override public void clearTitle() { try { p.clearTitle(); } catch (Throwable ignored) {} }
+    @Override public void clearTitle() { p.clearTitle(); }
 
     @Override
     public void kick(@NotNull Text reason) {
-        runOnEntity(() -> { try { p.kick(FoliaTexts.toAdventure(reason == null ? Text.empty() : reason)); } catch (Throwable ignored) {} });
+        runOnEntity(() -> {
+            try { p.kick(FoliaTexts.toAdventure(reason == null ? Text.empty() : reason)); }
+            catch (IllegalStateException ignored) {}
+        });
     }
 
     @Override
     public void playSound(@NotNull Identifier key, float volume, float pitch) {
+        // Некорректный key пользовательского API не является валидным Adventure Key.
         try {
             net.kyori.adventure.key.Key k = net.kyori.adventure.key.Key.key(key.toString());
             p.playSound(net.kyori.adventure.sound.Sound.sound(k, net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch));
-        } catch (Throwable ignored) {}
+        } catch (IllegalArgumentException ignored) {}
     }
 
     @Override
     public @NotNull Optional<Position> position() {
+        // Folia: getLocation вне потока владельца бросает IllegalStateException.
         try {
             Location l = p.getLocation();
             if (l == null || l.getWorld() == null) return Optional.empty();
             return Optional.of(new Position(Identifier.of(l.getWorld().getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
-        } catch (Throwable t) { return Optional.empty(); }
+        } catch (IllegalStateException t) { return Optional.empty(); }
     }
 
     @Override
     public @NotNull Optional<Identifier> worldName() {
         try { return p.getWorld() == null ? Optional.empty() : Optional.of(Identifier.of(p.getWorld().getName())); }
-        catch (Throwable t) { return Optional.empty(); }
+        catch (IllegalStateException t) { return Optional.empty(); }
     }
 
     @Override public @NotNull Identifier typeId() { return Identifier.mc("player"); }
@@ -94,8 +106,9 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
 
     @Override
     public boolean teleport(@NotNull Position position) {
+        if (position == null) return false;
+        // Некорректные ID/позиция или вызов вне нужного региона: IllegalArgumentException / IllegalStateException.
         try {
-            if (position == null) return false;
             World w = Bukkit.getWorld(position.world().toString());
             if (w == null) w = Bukkit.getWorld(position.world().path());
             if (w == null) return false;
@@ -103,91 +116,101 @@ final class FoliaPlayer implements ru.pml.api.entity.v1.Player {
             // Folia: prefer async teleport; sync cross-region teleport is unsafe.
             p.teleportAsync(loc);
             return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        } catch (IllegalArgumentException | IllegalStateException | LinkageError t) { return false; }
     }
 
-    @Override public boolean isValid() { try { return p.isValid() && !p.isDead(); } catch (Throwable t) { return false; } }
-    @Override public void remove() { try { p.remove(); } catch (Throwable ignored) {} }
+    @Override public boolean isValid() { return p.isValid() && !p.isDead(); }
+    @Override public void remove() {
+        try { p.remove(); } catch (IllegalStateException ignored) {}
+    }
 
-    @Override public double health() { try { return p.getHealth(); } catch (Throwable t) { return 0; } }
-    @Override public double maxHealth() { try { if (p.getAttribute(Attribute.MAX_HEALTH) != null) return p.getAttribute(Attribute.MAX_HEALTH).getValue(); return 20; } catch (Throwable t) { return 20; } }
-    @Override public void health(double value) { final double v=value; runOnEntity(() -> { try { p.setHealth(Math.max(0, Math.min(maxHealth(), v))); } catch (Throwable ignored) {} }); }
-    @Override public void damage(double amount) { final double a=amount; runOnEntity(() -> { try { p.damage(Math.max(0, a)); } catch (Throwable ignored) {} }); }
-    @Override public void heal(double amount) { final double a=amount; runOnEntity(() -> { try { p.setHealth(Math.min(maxHealth(), p.getHealth() + Math.max(0, a))); } catch (Throwable ignored) {} }); }
-    @Override public boolean isDead() { try { return p.isDead(); } catch (Throwable t) { return false; } }
+    @Override public double health() { return p.getHealth(); }
+    @Override public double maxHealth() {
+        AttributeInstance attr = p.getAttribute(Attribute.MAX_HEALTH);
+        return attr != null ? attr.getValue() : 20;
+    }
+    @Override public void health(double value) { final double v=value; runOnEntity(() -> {
+        try { p.setHealth(Math.max(0, Math.min(maxHealth(), v))); }
+        catch (IllegalArgumentException | IllegalStateException ignored) {}
+    }); }
+    @Override public void damage(double amount) { final double a=amount; runOnEntity(() -> {
+        try { p.damage(Math.max(0, a)); } catch (IllegalStateException ignored) {}
+    }); }
+    @Override public void heal(double amount) { final double a=amount; runOnEntity(() -> {
+        try { p.setHealth(Math.min(maxHealth(), p.getHealth() + Math.max(0, a))); }
+        catch (IllegalArgumentException | IllegalStateException ignored) {}
+    }); }
+    @Override public boolean isDead() { return p.isDead(); }
 
     @Override
     public @NotNull GameMode gameMode() {
-        try {
-            switch (p.getGameMode()) {
-                case CREATIVE: return GameMode.CREATIVE;
-                case ADVENTURE: return GameMode.ADVENTURE;
-                case SPECTATOR: return GameMode.SPECTATOR;
-                case SURVIVAL:
-                default: return GameMode.SURVIVAL;
-            }
-        } catch (Throwable t) { return GameMode.SURVIVAL; }
+        switch (p.getGameMode()) {
+            case CREATIVE: return GameMode.CREATIVE;
+            case ADVENTURE: return GameMode.ADVENTURE;
+            case SPECTATOR: return GameMode.SPECTATOR;
+            case SURVIVAL:
+            default: return GameMode.SURVIVAL;
+        }
     }
 
     @Override
     public void gameMode(@NotNull GameMode mode) {
         final GameMode gm = (mode == null ? GameMode.SURVIVAL : mode);
         runOnEntity(() -> {
-            try {
-                switch (gm) {
-                    case CREATIVE: p.setGameMode(org.bukkit.GameMode.CREATIVE); break;
-                    case ADVENTURE: p.setGameMode(org.bukkit.GameMode.ADVENTURE); break;
-                    case SPECTATOR: p.setGameMode(org.bukkit.GameMode.SPECTATOR); break;
-                    case SURVIVAL:
-                    default: p.setGameMode(org.bukkit.GameMode.SURVIVAL); break;
-                }
-            } catch (Throwable ignored) {}
+            switch (gm) {
+                case CREATIVE: p.setGameMode(org.bukkit.GameMode.CREATIVE); break;
+                case ADVENTURE: p.setGameMode(org.bukkit.GameMode.ADVENTURE); break;
+                case SPECTATOR: p.setGameMode(org.bukkit.GameMode.SPECTATOR); break;
+                case SURVIVAL:
+                default: p.setGameMode(org.bukkit.GameMode.SURVIVAL); break;
+            }
         });
     }
 
-    @Override public int foodLevel() { try { return p.getFoodLevel(); } catch (Throwable t) { return 20; } }
-    @Override public void foodLevel(int value) { final int v=value; runOnEntity(() -> { try { p.setFoodLevel(Math.max(0, Math.min(20, v))); } catch (Throwable ignored) {} }); }
-    @Override public float saturation() { try { return p.getSaturation(); } catch (Throwable t) { return 0f; } }
-    @Override public void saturation(float value) { final float v=value; runOnEntity(() -> { try { p.setSaturation(Math.max(0f, v)); } catch (Throwable ignored) {} }); }
-    @Override public int experienceLevel() { try { return p.getLevel(); } catch (Throwable t) { return 0; } }
-    @Override public void experienceLevel(int value) { final int v=value; runOnEntity(() -> { try { p.setLevel(Math.max(0, v)); } catch (Throwable ignored) {} }); }
+    @Override public int foodLevel() { return p.getFoodLevel(); }
+    @Override public void foodLevel(int value) { final int v=value; runOnEntity(() -> p.setFoodLevel(Math.max(0, Math.min(20, v)))); }
+    @Override public float saturation() { return p.getSaturation(); }
+    @Override public void saturation(float value) { final float v=value; runOnEntity(() -> p.setSaturation(Math.max(0f, v))); }
+    @Override public int experienceLevel() { return p.getLevel(); }
+    @Override public void experienceLevel(int value) { final int v=value; runOnEntity(() -> p.setLevel(Math.max(0, v))); }
 
     @Override
     public boolean giveItem(@NotNull ItemStack stack) {
-        try {
-            org.bukkit.inventory.ItemStack it = FoliaInventoryService.toNative(stack);
-            if (it == null) return false;
-            runOnEntity(() -> {
-                try { p.getInventory().addItem(it); } catch (Throwable ignored) {}
-            });
-            return true; // best-effort: scheduled on entity thread
-        } catch (Throwable t) { return false; }
+        org.bukkit.inventory.ItemStack it = FoliaInventoryService.toNative(stack);
+        if (it == null) return false;
+        runOnEntity(() -> {
+            try { p.getInventory().addItem(it); }
+            catch (IllegalArgumentException | IllegalStateException ignored) {}
+        });
+        return true; // best-effort: scheduled on entity thread
     }
 
     @Override
     public @NotNull Optional<ItemStack> getEquipment(@NotNull EquipmentSlot slot) {
-        try {
-            org.bukkit.inventory.ItemStack it = getEquipmentBukkit(slot);
-            if (it == null || it.getType() == org.bukkit.Material.AIR) return Optional.empty();
-            return Optional.of(FoliaInventoryService.fromNative(it));
-        } catch (Throwable t) { return Optional.empty(); }
+        org.bukkit.inventory.ItemStack it = getEquipmentBukkit(slot);
+        if (it == null || it.getType() == org.bukkit.Material.AIR) return Optional.empty();
+        return Optional.of(FoliaInventoryService.fromNative(it));
     }
 
     @Override
     public void setEquipment(@NotNull EquipmentSlot slot, ItemStack stack) {
-        try {
-            org.bukkit.inventory.ItemStack it = (stack == null) ? null : FoliaInventoryService.toNative(stack);
-            runOnEntity(() -> { try { setEquipmentBukkit(slot, it); } catch (Throwable ignored) {} });
-        } catch (Throwable ignored) {}
+        org.bukkit.inventory.ItemStack it = (stack == null) ? null : FoliaInventoryService.toNative(stack);
+        runOnEntity(() -> {
+            try { setEquipmentBukkit(slot, it); }
+            catch (IllegalArgumentException | IllegalStateException ignored) {}
+        });
     }
 
-    @Override
-    public void closeInventory() { runOnEntity(() -> { try { p.closeInventory(); } catch (Throwable ignored) {} }); }
+    @Override public void closeInventory() {
+        runOnEntity(() -> {
+            try { p.closeInventory(); } catch (IllegalStateException ignored) {}
+        });
+    }
 
-    @Override public boolean isOperator() { try { return p.isOp(); } catch (Throwable t) { return false; } }
-    @Override public void setOperator(boolean value) { try { p.setOp(value); } catch (Throwable ignored) {} }
+    @Override public boolean isOperator() { return p.isOp(); }
+    @Override public void setOperator(boolean value) {
+        try { p.setOp(value); } catch (IllegalStateException ignored) {}
+    }
 
     private org.bukkit.inventory.ItemStack getEquipmentBukkit(EquipmentSlot slot) {
         if (slot == null) return null;

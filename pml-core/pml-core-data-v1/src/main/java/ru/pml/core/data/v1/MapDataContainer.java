@@ -28,8 +28,6 @@ final class MapDataContainer implements PersistentDataContainer {
         if (el == null || el.isNull()) return Optional.empty();
         try {
             return Optional.of(key.codec().decode(el));
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to decode data key " + key.id(), e);
         }
@@ -43,8 +41,6 @@ final class MapDataContainer implements PersistentDataContainer {
             DataElement el = key.codec().encode(value);
             map.put(key.id().toString(), el == null ? DataElement.ofNull() : el);
             dirty = true;
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to encode data key " + key.id(), e);
         }
@@ -67,7 +63,7 @@ final class MapDataContainer implements PersistentDataContainer {
         for (String k : map.keySet()) {
             try {
                 out.add(Identifier.of(k));
-            } catch (Throwable ignored) {
+            } catch (IllegalArgumentException ignored) {
                 // пропускаем повреждённый ключ, чтобы не ломать чтение контейнера
             }
         }

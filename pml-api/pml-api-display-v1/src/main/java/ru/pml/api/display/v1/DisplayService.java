@@ -315,7 +315,7 @@ public interface DisplayService {
             if (removed) return;
             removed = true;
             this.text = Text.empty();
-            try { player.sendActionBar(this.text); } catch (Throwable ignored) {}
+            player.sendActionBar(this.text);
         }
 
         @Override

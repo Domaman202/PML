@@ -39,7 +39,7 @@ final class SimpleRegistryEntry<T> implements RegistryEntry<T> {
     }
 
     @Override public @NotNull Optional<T> getOptional() {
-        try { return Optional.of(get()); } catch (Throwable t) { return Optional.empty(); }
+        return Optional.ofNullable(get());
     }
 
     @Override public boolean isBound() { return bound; }

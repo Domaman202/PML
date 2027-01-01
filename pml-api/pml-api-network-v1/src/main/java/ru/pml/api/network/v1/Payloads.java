@@ -157,8 +157,7 @@ public final class Payloads {
                     out.write(innerBytes);
                     out.flush();
                     return baos.toByteArray();
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
             @Override public @NotNull Optional<T> decode(byte @NotNull [] payload) {
                 try {
@@ -171,8 +170,7 @@ public final class Payloads {
                     byte[] innerBytes = new byte[len];
                     in.readFully(innerBytes);
                     return Optional.of(inner.decode(innerBytes));
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
         };
     }
@@ -193,8 +191,7 @@ public final class Payloads {
                     }
                     out.flush();
                     return baos.toByteArray();
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
             @Override public @NotNull List<T> decode(byte @NotNull [] payload) {
                 try {
@@ -210,8 +207,7 @@ public final class Payloads {
                         out.add(inner.decode(bytes));
                     }
                     return out;
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
         };
     }
@@ -230,8 +226,7 @@ public final class Payloads {
                     out.write(innerBytes);
                     out.flush();
                     return baos.toByteArray();
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
             @Override public @NotNull Versioned<T> decode(byte @NotNull [] payload) {
                 try {
@@ -242,8 +237,7 @@ public final class Payloads {
                         throw new IllegalArgumentException("Unsupported payload version " + v + ", expected " + version);
                     }
                     return new Versioned<T>(v, inner.decode(rest));
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
         };
     }
@@ -268,8 +262,7 @@ public final class Payloads {
                     }
                     out.flush();
                     return baos.toByteArray();
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
             @Override public @NotNull java.util.Map<K, V> decode(byte @NotNull [] payload) {
                 try {
@@ -285,8 +278,7 @@ public final class Payloads {
                         out.put(keyCodec.decode(kb), valueCodec.decode(vb));
                     }
                     return out;
-                } catch (RuntimeException e) { throw e; }
-                catch (Exception e) { throw new RuntimeException(e); }
+                } catch (Exception e) { throw new RuntimeException(e); }
             }
         };
     }

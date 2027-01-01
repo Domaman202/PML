@@ -17,13 +17,12 @@ final class FoliaCompat {
         try {
             FoliaPlayerSchedulerCompat.execute(plugin, player, task);
             return;
-        } catch (Throwable ignored) {
-            // fallback ниже
+        } catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {
+            // Paper/Bukkit fallback ниже (метод Folia отсутствует или плагин отключён)
         }
         try {
-            // Paper/Bukkit fallback
             Bukkit.getScheduler().runTask(plugin, task);
-        } catch (Throwable t) {
+        } catch (IllegalStateException | UnsupportedOperationException t) {
             task.run();
         }
     }
@@ -36,12 +35,12 @@ final class FoliaCompat {
         try {
             FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
             return;
-        } catch (Throwable ignored) {
-            // fallback ниже
+        } catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {
+            // Paper/Bukkit fallback ниже
         }
         try {
             Bukkit.getScheduler().runTaskLater(plugin, task, delay);
-        } catch (Throwable t) {
+        } catch (IllegalStateException | UnsupportedOperationException t) {
             task.run();
         }
     }

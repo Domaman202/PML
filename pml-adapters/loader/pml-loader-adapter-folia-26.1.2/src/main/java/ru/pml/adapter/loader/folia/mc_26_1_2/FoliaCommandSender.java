@@ -26,32 +26,21 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
 
     @Override
     public @NotNull String name() {
-        try {
-            String n = handle.getName();
-            return n == null ? "unknown" : n;
-        } catch (Throwable t) {
-            return "unknown";
-        }
+        String n = handle.getName();
+        return n == null ? "unknown" : n;
     }
 
     @Override
     public void sendMessage(@NotNull String message) {
-        try {
-            handle.sendMessage(message == null ? "" : message);
-        } catch (Throwable ignored) {
-            // no-op
-        }
+        handle.sendMessage(message == null ? "" : message);
     }
 
     @Override
     public void sendMessage(@NotNull Text message) {
-        try {
-            handle.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message));
-        } catch (Throwable t) {
-            try {
-                handle.sendMessage(message == null ? "" : message.toPlain());
-            } catch (Throwable ignored) {
-            }
+        // Совместимость с серверами без Adventure API у CommandSender.
+        try { handle.sendMessage(FoliaTexts.toAdventure(message == null ? Text.empty() : message)); }
+        catch (LinkageError | IllegalStateException e) {
+            handle.sendMessage(message == null ? "" : message.toPlain());
         }
     }
 
@@ -65,6 +54,7 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
     public boolean hasPermission(@Nullable String permission, @NotNull PermissionDefault def) {
         if (permission == null || permission.trim().isEmpty()) return true;
         PermissionDefault effectiveDef = def == null ? defaultForNode(permission.trim()) : def;
+        // PermissionService / Bukkit permission manager могут быть ещё не готовы.
         try {
             PermissionService svc = this.permissions;
             if (svc != null) {
@@ -81,7 +71,7 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
                 case OP:
                 default: return handle.isOp();
             }
-        } catch (Throwable t) {
+        } catch (IllegalStateException | LinkageError t) {
             return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
         }
     }
@@ -101,9 +91,7 @@ final class FoliaCommandSender implements ru.pml.api.command.v1.CommandSender {
 
     @Override
     public @Nullable UUID uniqueId() {
-        try {
-            if (handle instanceof org.bukkit.entity.Player) return ((org.bukkit.entity.Player) handle).getUniqueId();
-        } catch (Throwable ignored) {}
+        if (handle instanceof org.bukkit.entity.Player) return ((org.bukkit.entity.Player) handle).getUniqueId();
         return null;
     }
 

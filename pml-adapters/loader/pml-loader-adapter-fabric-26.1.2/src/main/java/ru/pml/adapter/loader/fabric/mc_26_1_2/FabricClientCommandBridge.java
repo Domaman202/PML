@@ -66,7 +66,7 @@ final class FabricClientCommandBridge {
 
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        if (spec.children().isEmpty()) {
+        if (spec.children().isEmpty() || !spec.args().isEmpty()) {
             node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
                     .requires(src -> canUse(src, effectivePerm, effectiveDef))
                     .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))
@@ -112,7 +112,7 @@ final class FabricClientCommandBridge {
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        if (spec.children().isEmpty()) {
+        if (spec.children().isEmpty() || !spec.args().isEmpty()) {
             node.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("args", StringArgumentType.greedyString())
                     .requires(src -> canUse(src, effectivePerm, effectiveDef))
                     .suggests((ctx, builder) -> suggest(ctx, canonicalRoot, builder))

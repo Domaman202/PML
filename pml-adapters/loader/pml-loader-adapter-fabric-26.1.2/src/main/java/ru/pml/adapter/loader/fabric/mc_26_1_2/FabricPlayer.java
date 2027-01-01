@@ -34,7 +34,8 @@ final class FabricPlayer implements Player {
     }
 
     private MinecraftServer srv() {
-        try { return p.level().getServer(); } catch (Throwable ignored) { return server == null ? null : server.get(); }
+        MinecraftServer s = p.level().getServer();
+        return s != null ? s : (server == null ? null : server.get());
     }
 
     @Override public @NotNull UUID uniqueId() { return p.getUUID(); }
@@ -48,7 +49,7 @@ final class FabricPlayer implements Player {
     public void sendActionBar(@NotNull Text message) {
         try {
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(FabricTexts.toMinecraft(message == null ? Text.empty() : message)));
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException t) {
             Player.super.sendActionBar(message);
         }
     }
@@ -59,19 +60,21 @@ final class FabricPlayer implements Player {
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(Math.max(0, fadeInTicks), Math.max(0, stayTicks), Math.max(0, fadeOutTicks)));
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(FabricTexts.toMinecraft(title == null ? Text.empty() : title)));
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(FabricTexts.toMinecraft(subtitle == null ? Text.empty() : subtitle)));
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException t) {
             Player.super.sendTitle(title, subtitle, fadeInTicks, stayTicks, fadeOutTicks);
         }
     }
 
     @Override
     public void clearTitle() {
-        try { p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false)); } catch (Throwable ignored) {}
+        try { p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false)); }
+        catch (IllegalArgumentException | IllegalStateException ignored) {}
     }
 
     @Override
     public void kick(@NotNull Text reason) {
-        try { p.connection.disconnect(FabricTexts.toMinecraft(reason == null ? Text.empty() : reason)); } catch (Throwable ignored) {}
+        try { p.connection.disconnect(FabricTexts.toMinecraft(reason == null ? Text.empty() : reason)); }
+        catch (IllegalArgumentException | IllegalStateException ignored) {}
     }
 
     @Override
@@ -80,28 +83,20 @@ final class FabricPlayer implements Player {
             net.minecraft.resources.Identifier id = FabricIdentifiers.toMinecraft(key);
             net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
             p.playSound(ev, volume, pitch);
-        } catch (Throwable ignored) {}
+        } catch (IllegalArgumentException | IllegalStateException ignored) {}
     }
 
     @Override
     public @NotNull Optional<Position> position() {
-        try {
-            ServerLevel level = (ServerLevel) p.level();
-            Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
-            return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        ServerLevel level = (ServerLevel) p.level();
+        Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
+        return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
     }
 
     @Override
     public @NotNull Optional<Identifier> worldName() {
-        try {
-            ServerLevel level = (ServerLevel) p.level();
-            return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        ServerLevel level = (ServerLevel) p.level();
+        return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
     }
 
     @Override
@@ -116,8 +111,8 @@ final class FabricPlayer implements Player {
 
     @Override
     public boolean teleport(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
         try {
-            Objects.requireNonNull(position, "position");
             MinecraftServer srv = srv();
             if (srv == null) return false;
             ServerLevel target = null;
@@ -130,42 +125,38 @@ final class FabricPlayer implements Player {
             if (target == null) return false;
             p.teleportTo(target, position.x(), position.y(), position.z(), Collections.emptySet(), position.yaw(), position.pitch(), false);
             return true;
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException t) {
             return false;
         }
     }
 
-    @Override public boolean isValid() { try { return !p.isRemoved(); } catch (Throwable t) { return true; } }
-    @Override public void remove() { try { p.discard(); } catch (Throwable ignored) {} }
+    @Override public boolean isValid() { return !p.isRemoved(); }
+    @Override public void remove() { p.discard(); }
 
-    @Override public double health() { try { return p.getHealth(); } catch (Throwable t) { return 0; } }
-    @Override public double maxHealth() { try { return p.getMaxHealth(); } catch (Throwable t) { return 20; } }
-    @Override public void health(double value) { try { p.setHealth((float) Math.max(0, Math.min(maxHealth(), value))); } catch (Throwable ignored) {} }
-    @Override public void damage(double amount) { try { p.hurt(p.damageSources().generic(), (float) Math.max(0, amount)); } catch (Throwable ignored) {} }
-    @Override public void heal(double amount) { try { p.heal((float) Math.max(0, amount)); } catch (Throwable ignored) {} }
-    @Override public boolean isDead() { try { return p.isDeadOrDying(); } catch (Throwable t) { return false; } }
+    @Override public double health() { return p.getHealth(); }
+    @Override public double maxHealth() { return p.getMaxHealth(); }
+    @Override public void health(double value) { p.setHealth((float) Math.max(0, Math.min(maxHealth(), value))); }
+    @Override public void damage(double amount) { p.hurt(p.damageSources().generic(), (float) Math.max(0, amount)); }
+    @Override public void heal(double amount) { p.heal((float) Math.max(0, amount)); }
+    @Override public boolean isDead() { return p.isDeadOrDying(); }
 
     @Override
     public @NotNull GameMode gameMode() {
-        try {
-            net.minecraft.world.level.GameType t = p.gameMode.getGameModeForPlayer();
-            return fromMcGameType(t);
-        } catch (Throwable t) {
-            return GameMode.SURVIVAL;
-        }
+        net.minecraft.world.level.GameType t = p.gameMode.getGameModeForPlayer();
+        return fromMcGameType(t);
     }
 
     @Override
     public void gameMode(@NotNull GameMode mode) {
-        try { p.setGameMode(toMcGameType(mode == null ? GameMode.SURVIVAL : mode)); } catch (Throwable ignored) {}
+        p.setGameMode(toMcGameType(mode == null ? GameMode.SURVIVAL : mode));
     }
 
-    @Override public int foodLevel() { try { return p.getFoodData().getFoodLevel(); } catch (Throwable t) { return 20; } }
-    @Override public void foodLevel(int value) { try { p.getFoodData().setFoodLevel(Math.max(0, Math.min(20, value))); } catch (Throwable ignored) {} }
-    @Override public float saturation() { try { return p.getFoodData().getSaturationLevel(); } catch (Throwable t) { return 0f; } }
-    @Override public void saturation(float value) { try { p.getFoodData().setSaturation(Math.max(0f, value)); } catch (Throwable ignored) {} }
-    @Override public int experienceLevel() { try { return p.experienceLevel; } catch (Throwable t) { return 0; } }
-    @Override public void experienceLevel(int value) { try { p.setExperienceLevels(Math.max(0, value)); } catch (Throwable ignored) {} }
+    @Override public int foodLevel() { return p.getFoodData().getFoodLevel(); }
+    @Override public void foodLevel(int value) { p.getFoodData().setFoodLevel(Math.max(0, Math.min(20, value))); }
+    @Override public float saturation() { return p.getFoodData().getSaturationLevel(); }
+    @Override public void saturation(float value) { p.getFoodData().setSaturation(Math.max(0f, value)); }
+    @Override public int experienceLevel() { return p.experienceLevel; }
+    @Override public void experienceLevel(int value) { p.setExperienceLevels(Math.max(0, value)); }
 
     @Override
     public boolean giveItem(@NotNull ItemStack stack) {
@@ -175,7 +166,7 @@ final class FabricPlayer implements Player {
             boolean ok = p.getInventory().add(mc);
             p.containerMenu.broadcastChanges();
             return ok;
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException e) {
             return false;
         }
     }
@@ -188,7 +179,7 @@ final class FabricPlayer implements Player {
             net.minecraft.world.item.ItemStack it = p.getItemBySlot(mc);
             if (it == null || it.isEmpty()) return Optional.empty();
             return Optional.of(FabricInventoryService.fromNative(it));
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
     }
@@ -201,39 +192,33 @@ final class FabricPlayer implements Player {
             net.minecraft.world.item.ItemStack it = (stack == null) ? net.minecraft.world.item.ItemStack.EMPTY : FabricInventoryService.toNative(stack, p.level().registryAccess());
             p.setItemSlot(mc, it);
             p.containerMenu.broadcastChanges();
-        } catch (Throwable ignored) {}
+        } catch (IllegalArgumentException ignored) {}
     }
 
     @Override
     public void syncInventory() {
-        try { p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+        p.containerMenu.broadcastChanges();
     }
 
     @Override
     public void closeInventory() {
-        try { p.closeContainer(); } catch (Throwable ignored) {}
+        p.closeContainer();
     }
 
     @Override
     public boolean isOperator() {
-        try {
-            MinecraftServer srv = srv();
-            if (srv == null) return false;
-            return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
-        } catch (Throwable t) {
-            return false;
-        }
+        MinecraftServer srv = srv();
+        if (srv == null) return false;
+        return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
     }
 
     @Override
     public void setOperator(boolean value) {
-        try {
-            MinecraftServer srv = srv();
-            if (srv == null) return;
-            NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
-            if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
-            srv.getPlayerList().sendPlayerPermissionLevel(p);
-        } catch (Throwable ignored) {}
+        MinecraftServer srv = srv();
+        if (srv == null) return;
+        NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
+        if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
+        srv.getPlayerList().sendPlayerPermissionLevel(p);
     }
 
     private static net.minecraft.world.entity.EquipmentSlot toMcSlot(EquipmentSlot slot) {

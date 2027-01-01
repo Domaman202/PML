@@ -261,7 +261,7 @@ public interface ConfigFactory {
                 return fallback == null ? Collections.<Integer>emptyList() : Collections.unmodifiableList(new ArrayList<Integer>(fallback));
             }
             List<Integer> out = new ArrayList<Integer>();
-            for (String v : raw) { try { out.add(Integer.parseInt(v.trim())); } catch (Exception ignored) {} }
+            for (String v : raw) { try { out.add(Integer.parseInt(v.trim())); } catch (NumberFormatException ignored) {} }
             return Collections.unmodifiableList(out);
         }
 
@@ -271,7 +271,7 @@ public interface ConfigFactory {
                 return fallback == null ? Collections.<Long>emptyList() : Collections.unmodifiableList(new ArrayList<Long>(fallback));
             }
             List<Long> out = new ArrayList<Long>();
-            for (String v : raw) { try { out.add(Long.parseLong(v.trim())); } catch (Exception ignored) {} }
+            for (String v : raw) { try { out.add(Long.parseLong(v.trim())); } catch (NumberFormatException ignored) {} }
             return Collections.unmodifiableList(out);
         }
 

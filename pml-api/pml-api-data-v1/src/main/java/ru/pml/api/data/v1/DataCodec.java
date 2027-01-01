@@ -35,7 +35,6 @@ public interface DataCodec<T> {
      */
     default @NotNull DataElement encodeUnchecked(@NotNull T value) {
         try { return encode(value); }
-        catch (RuntimeException e) { throw e; }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
@@ -46,7 +45,6 @@ public interface DataCodec<T> {
      */
     default @NotNull T decodeUnchecked(@NotNull DataElement element) {
         try { return decode(element); }
-        catch (RuntimeException e) { throw e; }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 }

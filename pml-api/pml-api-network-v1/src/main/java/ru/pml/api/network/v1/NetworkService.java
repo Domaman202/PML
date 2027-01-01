@@ -139,8 +139,6 @@ public interface NetworkService {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
         try {
             sendToPlayer(playerHandle, channelId, codec.encode(value));
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
         }
@@ -155,8 +153,6 @@ public interface NetworkService {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
         try {
             broadcast(channelId, codec.encode(value));
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
         }
@@ -171,8 +167,6 @@ public interface NetworkService {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
         try {
             sendToServer(channelId, codec.encode(value));
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to encode network payload for channel '" + channelId + "'", e);
         }

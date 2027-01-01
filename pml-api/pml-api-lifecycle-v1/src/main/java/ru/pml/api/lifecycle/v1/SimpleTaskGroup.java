@@ -78,7 +78,7 @@ final class SimpleTaskGroup implements TaskGroup {
     private static void closeQuietly(AutoCloseable c) {
         try {
             c.close();
-        } catch (Throwable ignored) {
+        } catch (Exception ignored) {
         }
     }
 }

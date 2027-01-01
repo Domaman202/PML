@@ -19,4 +19,5 @@ dependencies {
     implementation project(':pml-api:pml-api-data-v1')
     implementation project(':pml-api:pml-api-entity-v1')
     implementation project(':pml-api:pml-api-item-v1')
+    implementation project(':pml-api:pml-api-registry-v1')
 }

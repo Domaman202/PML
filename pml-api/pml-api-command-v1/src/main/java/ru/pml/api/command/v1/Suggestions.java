@@ -63,8 +63,22 @@ public final class Suggestions {
         List<String> out = new ArrayList<String>();
         for (String v : values) {
             if (v == null) continue;
-            if (p.isEmpty() || v.toLowerCase(Locale.ROOT).startsWith(p)) out.add(v);
+            if (p.isEmpty() || matchesPrefix(v, p)) out.add(v);
         }
         return out;
+    }
+
+    private static boolean matchesPrefix(@NotNull String value, @NotNull String prefixLower) {
+        String v = value.toLowerCase(Locale.ROOT);
+        if (v.startsWith(prefixLower)) return true;
+        // For namespaced ids ("minecraft:stone") also match by path ("sto").
+        int colon = v.indexOf(':');
+        if (colon >= 0 && colon + 1 < v.length()) {
+            String path = v.substring(colon + 1);
+            if (path.startsWith(prefixLower)) return true;
+            // Also allow typing "minecraft:sto" (full prefix) - already covered by startsWith.
+        }
+        // Allow typing namespace prefix without colon matching common case? no.
+        return false;
     }
 }

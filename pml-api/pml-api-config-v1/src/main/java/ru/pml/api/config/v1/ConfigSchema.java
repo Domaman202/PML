@@ -53,15 +53,15 @@ public final class ConfigSchema implements ConfigSpec {
             String raw = config.getString(key, null);
             if (raw == null) continue;
             if (def instanceof Integer) {
-                try { Integer.parseInt(raw.trim()); } catch (Exception ex) { errors.add(key + ": ожидается int"); }
+                try { Integer.parseInt(raw.trim()); } catch (NumberFormatException ex) { errors.add(key + ": ожидается int"); }
             } else if (def instanceof Long) {
-                try { Long.parseLong(raw.trim()); } catch (Exception ex) { errors.add(key + ": ожидается long"); }
+                try { Long.parseLong(raw.trim()); } catch (NumberFormatException ex) { errors.add(key + ": ожидается long"); }
             } else if (def instanceof Boolean) {
                 String v = raw.trim().toLowerCase();
                 if (!("true".equals(v)||"false".equals(v)||"1".equals(v)||"0".equals(v)||"yes".equals(v)||"no".equals(v)))
                     errors.add(key + ": ожидается boolean");
             } else if (def instanceof Double || def instanceof Float) {
-                try { Double.parseDouble(raw.trim()); } catch (Exception ex) { errors.add(key + ": ожидается number"); }
+                try { Double.parseDouble(raw.trim()); } catch (NumberFormatException ex) { errors.add(key + ": ожидается number"); }
             }
         }
         if (validator != null) {

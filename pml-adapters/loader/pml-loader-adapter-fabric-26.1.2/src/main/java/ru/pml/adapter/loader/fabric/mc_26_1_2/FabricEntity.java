@@ -28,42 +28,34 @@ class FabricEntity implements ru.pml.api.entity.v1.Entity {
     }
 
     @Override public @NotNull UUID uniqueId() { return entity.getUUID(); }
-    @Override public @NotNull String name() { try { return entity.getName().getString(); } catch (Throwable t) { return entity.getType().toString(); } }
+    @Override public @NotNull String name() { return entity.getName().getString(); }
 
     @Override
     public @NotNull Identifier typeId() {
         try {
             return FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException e) {
             return Identifier.mc("unknown");
         }
     }
 
     @Override
     public @NotNull Optional<Position> position() {
-        try {
-            ServerLevel level = (ServerLevel) entity.level();
-            Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
-            return Optional.of(new Position(world, entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot()));
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        ServerLevel level = (ServerLevel) entity.level();
+        Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
+        return Optional.of(new Position(world, entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot()));
     }
 
     @Override
     public @NotNull Optional<Identifier> worldId() {
-        try {
-            ServerLevel level = (ServerLevel) entity.level();
-            return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        ServerLevel level = (ServerLevel) entity.level();
+        return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
     }
 
     @Override
     public boolean teleport(@NotNull Position position) {
+        Objects.requireNonNull(position, "position");
         try {
-            Objects.requireNonNull(position, "position");
             if (!(entity.level() instanceof ServerLevel)) return false;
             net.minecraft.server.MinecraftServer srv = ((ServerLevel) entity.level()).getServer();
             if (srv == null) return false;
@@ -74,12 +66,12 @@ class FabricEntity implements ru.pml.api.entity.v1.Entity {
             if (target == null) return false;
             entity.teleportTo(target, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), false);
             return true;
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             return false;
         }
     }
 
-    @Override public boolean isValid() { try { return !entity.isRemoved(); } catch (Throwable t) { return false; } }
-    @Override public void remove() { try { entity.discard(); } catch (Throwable ignored) {} }
+    @Override public boolean isValid() { return !entity.isRemoved(); }
+    @Override public void remove() { entity.discard(); }
     @Override public @NotNull Object handle() { return entity; }
 }

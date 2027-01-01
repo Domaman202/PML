@@ -36,12 +36,8 @@ public final class SimpleCapabilityService implements CapabilityService {
         Objects.requireNonNull(target, "target");
         for (int i = providers.size() - 1; i >= 0; i--) {
             CapabilityProvider p = providers.get(i);
-            try {
-                Optional<T> v = p.getCapability(capability, target, side);
-                if (v != null && v.isPresent()) return v;
-            } catch (Throwable ignored) {
-                // provider mismatch / bug shouldn't break all lookups
-            }
+            Optional<T> v = p.getCapability(capability, target, side);
+            if (v != null && v.isPresent()) return v;
         }
         return Optional.empty();
     }

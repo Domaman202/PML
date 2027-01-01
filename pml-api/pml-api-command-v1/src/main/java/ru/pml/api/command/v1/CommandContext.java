@@ -313,7 +313,7 @@ public interface CommandContext {
         Object v = get(name);
         if (v instanceof UUID) return (UUID) v;
         if (v == null) return null;
-        try { return UUID.fromString(String.valueOf(v).trim()); } catch (Exception e) { return null; }
+        try { return UUID.fromString(String.valueOf(v).trim()); } catch (IllegalArgumentException e) { return null; }
     }
 
     /** @return UUID именованного аргумента или ошибка */

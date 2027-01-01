@@ -59,21 +59,17 @@ final class FoliaTexts {
         }
         if (text.insertion() != null) out = out.insertion(text.insertion());
         if (text.click() != null) {
-            try {
-                switch (text.click().action()) {
-                    case OPEN_URL: out = out.clickEvent(ClickEvent.openUrl(text.click().value())); break;
-                    case RUN_COMMAND: out = out.clickEvent(ClickEvent.runCommand(text.click().value())); break;
-                    case SUGGEST_COMMAND: out = out.clickEvent(ClickEvent.suggestCommand(text.click().value())); break;
-                    case COPY_TO_CLIPBOARD: out = out.clickEvent(ClickEvent.copyToClipboard(text.click().value())); break;
-                }
-            } catch (Throwable ignored) {}
+            switch (text.click().action()) {
+                case OPEN_URL: out = out.clickEvent(ClickEvent.openUrl(text.click().value())); break;
+                case RUN_COMMAND: out = out.clickEvent(ClickEvent.runCommand(text.click().value())); break;
+                case SUGGEST_COMMAND: out = out.clickEvent(ClickEvent.suggestCommand(text.click().value())); break;
+                case COPY_TO_CLIPBOARD: out = out.clickEvent(ClickEvent.copyToClipboard(text.click().value())); break;
+            }
         }
         if (text.hover() != null) {
-            try {
-                if (text.hover().action() == ru.pml.api.text.v1.HoverEvent.Action.SHOW_TEXT) {
-                    out = out.hoverEvent(HoverEvent.showText(toAdventure(text.hover().value())));
-                }
-            } catch (Throwable ignored) {}
+            if (text.hover().action() == ru.pml.api.text.v1.HoverEvent.Action.SHOW_TEXT) {
+                out = out.hoverEvent(HoverEvent.showText(toAdventure(text.hover().value())));
+            }
         }
         return out;
     }
@@ -91,11 +87,7 @@ final class FoliaTexts {
     }
 
     static @NotNull ru.pml.api.text.v1.Text fromAdventure(@NotNull Component component) {
-        try {
-            String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component);
-            return ru.pml.api.text.v1.Text.literal(plain == null ? "" : plain);
-        } catch (Throwable t) {
-            return ru.pml.api.text.v1.Text.empty();
-        }
+        String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component);
+        return ru.pml.api.text.v1.Text.literal(plain == null ? "" : plain);
     }
 }

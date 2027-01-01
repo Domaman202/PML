@@ -71,16 +71,16 @@ final class FabricNetworkService extends SimpleNetworkService {
                 dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER));
                 if (consumedHandshake && !knownBefore) {
                     // Two-way exchange: respond with server capabilities once.
-                    try { sendHandshakeToPlayer(player); } catch (Throwable ignored) {}
+                    try { sendHandshakeToPlayer(player); } catch (IllegalArgumentException | IllegalStateException ignored) {}
                 }
             });
         });
         try {
             net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-                try { sendHandshakeToPlayer(handler.player); } catch (Throwable ignored) {}
+                try { sendHandshakeToPlayer(handler.player); } catch (IllegalArgumentException | IllegalStateException ignored) {}
             });
             net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-                try { clearPeerCapabilities(handler.player, handler.player.getUUID()); } catch (Throwable ignored) {}
+                clearPeerCapabilities(handler.player, handler.player.getUUID());
             });
         } catch (Throwable t) {
             Logger.get("NET").info("Fabric handshake hooks not fully registered: " + t);

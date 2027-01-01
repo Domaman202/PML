@@ -395,7 +395,7 @@ public final class CommandArg<T> {
     public @Nullable T get(@NotNull CommandContext context) {
         Object v = context.get(name);
         if (v == null) return null;
-        try { return (T) v; } catch (Throwable ignored) { return null; }
+        return (T) v;
     }
 
     /**
@@ -405,7 +405,7 @@ public final class CommandArg<T> {
     public @NotNull T getOrDefault(@NotNull CommandContext context, @NotNull T fallback) {
         Object v = context.get(name);
         if (v == null) return fallback;
-        try { return (T) v; } catch (Throwable ignored) { return fallback; }
+        return (T) v;
     }
 
     /**
@@ -421,7 +421,7 @@ public final class CommandArg<T> {
                 @SuppressWarnings("unchecked")
                 String err = validator.apply((T) r.value());
                 if (err != null && !err.trim().isEmpty()) return ParseResult.error(err);
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 String msg = t.getMessage();
                 return ParseResult.error(msg == null || msg.trim().isEmpty() ? "значение не прошло проверку" : msg);
             }
@@ -489,7 +489,7 @@ public final class CommandArg<T> {
                 if (v.isEmpty()) return ParseResult.error("ожидался идентификатор (" + type.displayName() + ")");
                 try {
                     return ParseResult.ok(Identifier.of(v));
-                } catch (Throwable t) {
+                } catch (IllegalArgumentException t) {
                     return ParseResult.error("неверный идентификатор: " + v);
                 }
             }
@@ -511,7 +511,7 @@ public final class CommandArg<T> {
                     double y = parseCoord(parts[1]);
                     double z = parseCoord(parts[2]);
                     return ParseResult.ok(new Position3(x, y, z, rx, ry, rz));
-                } catch (Exception e) {
+                } catch (NumberFormatException e) {
                     return ParseResult.error("неверная позиция: x y z (числа или ~)");
                 }
             }
@@ -529,7 +529,7 @@ public final class CommandArg<T> {
                     else if (v.endsWith("d")) { mult = 20L*60L*60L*24L; num = v.substring(0, v.length()-1); }
                     long n = Long.parseLong(num.trim());
                     return ParseResult.ok(new DurationValue(Math.max(0L, n * mult), value.trim()));
-                } catch (Exception e) {
+                } catch (NumberFormatException e) {
                     return ParseResult.error("неверная длительность (пример: 20t, 30s, 5m, 1h, 2d)");
                 }
             }

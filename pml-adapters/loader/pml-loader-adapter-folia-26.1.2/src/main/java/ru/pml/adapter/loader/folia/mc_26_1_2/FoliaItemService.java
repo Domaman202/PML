@@ -23,22 +23,16 @@ final class FoliaItemService extends AbstractItemService {
     @Override
     public boolean isAir(@NotNull Identifier itemId) {
         if (itemId == null) return true;
-        try {
-            Material mat = Material.matchMaterial(itemId.toString());
-            if (mat == null) mat = Material.matchMaterial("minecraft:" + itemId.toString());
-            return mat == null || mat == Material.AIR || super.isAir(itemId);
-        } catch (Throwable t) {
-            return super.isAir(itemId);
-        }
+        Material mat = Material.matchMaterial(itemId.toString());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + itemId.toString());
+        return mat == null || mat == Material.AIR || super.isAir(itemId);
     }
 
     @Override
     public int maxStackSize(@NotNull Identifier itemId) {
-        try {
-            Material mat = Material.matchMaterial(itemId.toString());
-            if (mat == null) mat = Material.matchMaterial("minecraft:" + itemId.toString());
-            if (mat != null) return Math.max(1, mat.getMaxStackSize());
-        } catch (Throwable ignored) {}
+        Material mat = Material.matchMaterial(itemId.toString());
+        if (mat == null) mat = Material.matchMaterial("minecraft:" + itemId.toString());
+        if (mat != null) return Math.max(1, mat.getMaxStackSize());
         return 64;
     }
 
@@ -47,37 +41,27 @@ final class FoliaItemService extends AbstractItemService {
         if (!(nativeStack instanceof ItemStack)) return Optional.empty();
         ItemStack it = (ItemStack) nativeStack;
         if (it.getType() == Material.AIR || it.getAmount() <= 0) return Optional.empty();
-        try { return Optional.of(FoliaInventoryService.fromNative(it)); }
-        catch (Throwable t) { return Optional.empty(); }
+        return Optional.of(FoliaInventoryService.fromNative(it));
     }
 
     @Override
     public @NotNull Optional<Object> toNative(@Nullable ru.pml.api.inventory.v1.ItemStack stack) {
         if (stack == null || isEmpty(stack)) return Optional.empty();
-        try {
-            ItemStack it = FoliaInventoryService.toNative(stack);
-            return it == null ? Optional.empty() : Optional.<Object>of(it);
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        ItemStack it = FoliaInventoryService.toNative(stack);
+        return it == null ? Optional.empty() : Optional.<Object>of(it);
     }
 
     @Override
     public boolean isSameItem(@Nullable Object nativeStack, @NotNull Identifier itemId) {
         if (!(nativeStack instanceof ItemStack) || itemId == null) return false;
         ItemStack it = (ItemStack) nativeStack;
-        try {
-            if (it.getType().getKey() == null) return false;
-            return Identifier.of(it.getType().getKey().toString()).equals(itemId);
-        } catch (Throwable t) {
-            return false;
-        }
+        if (it.getType().getKey() == null) return false;
+        return Identifier.of(it.getType().getKey().toString()).equals(itemId);
     }
 
     @Override
     public @NotNull Optional<Object> copyNative(@Nullable Object nativeStack) {
         if (!(nativeStack instanceof ItemStack)) return Optional.empty();
-        try { return Optional.<Object>of(((ItemStack) nativeStack).clone()); }
-        catch (Throwable t) { return Optional.empty(); }
+        return Optional.<Object>of(((ItemStack) nativeStack).clone());
     }
 }

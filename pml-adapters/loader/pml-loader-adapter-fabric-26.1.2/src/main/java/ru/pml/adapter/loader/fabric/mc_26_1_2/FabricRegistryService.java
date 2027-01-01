@@ -43,11 +43,9 @@ final class FabricRegistryService implements RegistryService {
     @Override
     public @NotNull Collection<Identifier> registries() {
         LinkedHashSet<Identifier> out = new LinkedHashSet<Identifier>();
-        try {
-            for (Object o : BuiltInRegistries.REGISTRY.keySet()) {
-                out.add(FabricIdentifiers.fromMinecraft((net.minecraft.resources.Identifier) o));
-            }
-        } catch (Throwable ignored) {}
+        for (Object o : BuiltInRegistries.REGISTRY.keySet()) {
+            out.add(FabricIdentifiers.fromMinecraft((net.minecraft.resources.Identifier) o));
+        }
         out.addAll(fallback.registries());
         return Collections.unmodifiableList(new ArrayList<Identifier>(out));
     }
@@ -55,23 +53,25 @@ final class FabricRegistryService implements RegistryService {
     @SuppressWarnings({"unchecked","rawtypes"})
     private static Registry<?> resolve(Identifier registryId) {
         if (registryId == null) return null;
+        // Некорректный идентификатор из пользовательского ввода отклоняется Identifier.parse().
         try {
             net.minecraft.resources.Identifier mcId = FabricIdentifiers.toMinecraft(registryId);
             Object reg = BuiltInRegistries.REGISTRY.getValue(mcId);
             if (reg instanceof Registry) return (Registry<?>) reg;
-        } catch (Throwable ignored) {}
-        // Common aliases / fallback by path for convenience
-        try {
-            String path = registryId.path();
-            if ("item".equals(path)) return BuiltInRegistries.ITEM;
-            if ("block".equals(path)) return BuiltInRegistries.BLOCK;
-            if ("block_entity_type".equals(path)) return BuiltInRegistries.BLOCK_ENTITY_TYPE;
-            if ("entity_type".equals(path)) return BuiltInRegistries.ENTITY_TYPE;
-            if ("menu".equals(path)) return BuiltInRegistries.MENU;
-            if ("sound_event".equals(path)) return BuiltInRegistries.SOUND_EVENT;
-            if ("recipe_serializer".equals(path)) return BuiltInRegistries.RECIPE_SERIALIZER;
-            if ("recipe_type".equals(path)) return BuiltInRegistries.RECIPE_TYPE;
-        } catch (Throwable ignored) {}
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        // Common aliases / fallback by path for convenience (minecraft namespace only)
+        if (!Identifier.MINECRAFT.equals(registryId.namespace())) return null;
+        String path = registryId.path();
+        if ("item".equals(path)) return BuiltInRegistries.ITEM;
+        if ("block".equals(path)) return BuiltInRegistries.BLOCK;
+        if ("block_entity_type".equals(path)) return BuiltInRegistries.BLOCK_ENTITY_TYPE;
+        if ("entity_type".equals(path)) return BuiltInRegistries.ENTITY_TYPE;
+        if ("menu".equals(path)) return BuiltInRegistries.MENU;
+        if ("sound_event".equals(path)) return BuiltInRegistries.SOUND_EVENT;
+        if ("recipe_serializer".equals(path)) return BuiltInRegistries.RECIPE_SERIALIZER;
+        if ("recipe_type".equals(path)) return BuiltInRegistries.RECIPE_TYPE;
         return null;
     }
 
@@ -88,7 +88,7 @@ final class FabricRegistryService implements RegistryService {
             try {
                 T v = registry.getValue(FabricIdentifiers.toMinecraft(id));
                 return v == null ? Optional.<T>empty() : Optional.of(v);
-            } catch (Throwable t) {
+            } catch (IllegalArgumentException e) {
                 return Optional.empty();
             }
         }
@@ -96,18 +96,14 @@ final class FabricRegistryService implements RegistryService {
         @Override
         public @NotNull Set<Identifier> ids() {
             LinkedHashSet<Identifier> out = new LinkedHashSet<Identifier>();
-            try {
-                for (net.minecraft.resources.Identifier id : registry.keySet()) out.add(FabricIdentifiers.fromMinecraft(id));
-            } catch (Throwable ignored) {}
+            for (net.minecraft.resources.Identifier id : registry.keySet()) out.add(FabricIdentifiers.fromMinecraft(id));
             return out;
         }
 
         @Override
         public @NotNull Collection<T> values() {
             List<T> out = new ArrayList<T>();
-            try {
-                for (T v : registry) out.add(v);
-            } catch (Throwable ignored) {}
+            for (T v : registry) out.add(v);
             return Collections.unmodifiableList(out);
         }
     }
@@ -124,25 +120,11 @@ final class FabricRegistryService implements RegistryService {
             if (id == null) throw new IllegalArgumentException("id must not be null");
             if (supplier == null) throw new IllegalArgumentException("supplier must not be null");
             final net.minecraft.resources.Identifier mcId = FabricIdentifiers.toMinecraft(id);
-            try {
-                if (registry.containsKey(mcId)) {
-                    throw new IllegalArgumentException("Duplicate registry entry: " + registryId + "/" + id);
-                }
-            } catch (Throwable ignored) {}
-            final T value;
-            try {
-                value = supplier.get();
-            } catch (RuntimeException e) { throw e; }
-            catch (Exception e) { throw new RuntimeException(e); }
-
-            final T registered;
-            try {
-                registered = Registry.register(registry, mcId, value);
-            } catch (RuntimeException e) {
-                throw e;
-            } catch (Throwable t) {
-                throw new RuntimeException("Failed to register " + registryId + "/" + id, t);
+            if (registry.containsKey(mcId)) {
+                throw new IllegalArgumentException("Duplicate registry entry: " + registryId + "/" + id);
             }
+            final T value = supplier.get();
+            final T registered = Registry.register(registry, mcId, value);
             final ResourceKey<T> key = ResourceKey.of(registryId, id);
             return new RegistryEntry<T>() {
                 @Override public @NotNull ResourceKey<T> key() { return key; }

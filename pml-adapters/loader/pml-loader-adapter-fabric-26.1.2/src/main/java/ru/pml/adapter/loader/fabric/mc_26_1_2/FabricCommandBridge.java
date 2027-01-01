@@ -79,8 +79,8 @@ final class FabricCommandBridge {
         // Execute this node directly (e.g. "/pml", "/pml list")
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        // Typed args for leaf nodes (shows arg names/types in Brigadier).
-        if (spec.children().isEmpty()) {
+        // Typed args (also for nodes that have both args and literal subcommands).
+        if (!spec.args().isEmpty()) {
             attachArgs(node, spec, canonicalRoot, effectivePerm, effectiveDef);
         }
 
@@ -122,8 +122,8 @@ final class FabricCommandBridge {
         node.requires(src -> canUse(src, effectivePerm, effectiveDef));
         node.executes(ctx -> execute(ctx, canonicalRoot, extractArgs(ctx, canonicalRoot)));
 
-        // Typed args for leaf nodes (shows arg names/types in Brigadier).
-        if (spec.children().isEmpty()) {
+        // Typed args (also for nodes that have both args and literal subcommands).
+        if (!spec.args().isEmpty()) {
             attachArgs(node, spec, canonicalRoot, effectivePerm, effectiveDef);
         }
 

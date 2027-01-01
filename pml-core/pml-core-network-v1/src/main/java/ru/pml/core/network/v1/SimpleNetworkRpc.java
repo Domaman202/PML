@@ -101,7 +101,6 @@ public final class SimpleNetworkRpc implements AutoCloseable {
         }
         return raw.thenApply(bytes -> {
             try { return resCodec.decode(bytes); }
-            catch (RuntimeException e) { throw e; }
             catch (Exception e) { throw new RuntimeException(e); }
         });
     }
@@ -129,7 +128,6 @@ public final class SimpleNetworkRpc implements AutoCloseable {
         }
         return raw.thenApply(bytes -> {
             try { return resCodec.decode(bytes); }
-            catch (RuntimeException e) { throw e; }
             catch (Exception e) { throw new RuntimeException(e); }
         });
     }
@@ -178,8 +176,7 @@ public final class SimpleNetworkRpc implements AutoCloseable {
             byte[] body = new byte[len];
             in.readFully(body);
             return new Envelope(kind, requestId, body);
-        } catch (RuntimeException e) { throw e; }
-        catch (Exception e) { throw new RuntimeException("Invalid RPC envelope", e); }
+        } catch (IOException e) { throw new RuntimeException("Invalid RPC envelope", e); }
     }
 
     private static byte[] encode(Envelope env) {

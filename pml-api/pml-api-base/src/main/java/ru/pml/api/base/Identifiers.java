@@ -83,8 +83,6 @@ public final class Identifiers {
             Object out = mh.invoke(id);
             if (out == null) throw new IllegalArgumentException("Native identifier converter returned null for: " + id);
             return (T) out;
-        } catch (RuntimeException e) {
-            throw e;
         } catch (Throwable t) {
             throw new RuntimeException("Failed to convert identifier to native: " + id, t);
         }

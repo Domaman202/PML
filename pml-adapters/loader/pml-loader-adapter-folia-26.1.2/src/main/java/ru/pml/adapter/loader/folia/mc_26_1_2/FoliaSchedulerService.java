@@ -53,6 +53,11 @@ public final class FoliaSchedulerService implements Scheduler {
         catch (Throwable t) { LOG.warn("runGlobal failed, using Bukkit fallback: " + t); Bukkit.getScheduler().runTask(plugin, safe); }
     }
 
+    /** Выполняет задачу в главном потоке сервера (требуется для World.setTime()/setWeather() на Folia). */
+    public void runMainThread(@NotNull Runnable task) {
+        Bukkit.getScheduler().runTask(plugin, safe(task));
+    }
+
     @Override
     public @NotNull ScheduledTask runGlobalLater(long delayTicks, @NotNull Runnable task) {
         Runnable safe = safe(task);

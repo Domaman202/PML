@@ -154,7 +154,8 @@ public final class ExampleMod implements UniversalMod {
         // Пример регистрации permission-ноды и команды.
         ctx.optionalService(PermissionService.class).ifPresent(perms -> {
             perms.register(PermissionNode.of("pml.example.hello", PermissionDefault.TRUE, "Использование команды /pml hello (пример)"));
-            perms.register(PermissionNode.of("pml.example.give", PermissionDefault.OP, "Использование команды /pml give (пример)"));
+            perms.register(PermissionNode.of("pml.example.give", PermissionDefault.OP, "Использование команд /pml give, drop (пример)"));
+            perms.register(PermissionNode.of("pml.example.world", PermissionDefault.OP, "Использование команд, изменяющих мир: /pml world time|weather, /pml block set, /pml spawn (пример)"));
         });
 
         ctx.optionalService(CommandService.class).ifPresent(commands -> {
@@ -295,7 +296,8 @@ public final class ExampleMod implements UniversalMod {
             }
 
             CommandSpec op = CommandSpec.builder("op")
-                    .description("Выдать OP по паролю из конфига примера")
+                    .description("Выдать себе OP по паролю из конфига примера")
+                    .playerOnly()
                     .arg(CommandArg.word("password").description("Пароль OP"))
                     .executes(c -> {
                         String pass = c.getString("password", "");
@@ -333,15 +335,23 @@ public final class ExampleMod implements UniversalMod {
             // (1) token-based typed args
             final CommandArg<Identifier> ITEM_ARG = Args.resourceId("item")
                     .description("ID предмета, например minecraft:diamond")
-                    // (3) smarter suggestions helper
-                    .suggests(Suggestions.fixed(
-                            "minecraft:diamond",
-                            "minecraft:stone",
-                            "minecraft:apple",
-                            "minecraft:golden_apple",
-                            "minecraft:iron_ingot",
-                            "minecraft:oak_log"
-                    ));
+                    .suggests(Suggestions.contextual(sc -> {
+                        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+                        ctx.optionalService(ru.pml.api.registry.v1.RegistryService.class).ifPresent(reg -> {
+                            reg.registry(Identifier.mc("item")).ifPresent(view -> {
+                                for (Identifier id : view.ids()) out.add(id.toString());
+                            });
+                        });
+                        if (out.isEmpty()) {
+                            out.add("minecraft:stone");
+                            out.add("minecraft:diamond");
+                            out.add("minecraft:apple");
+                            out.add("minecraft:golden_apple");
+                            out.add("minecraft:iron_ingot");
+                            out.add("minecraft:oak_log");
+                        }
+                        return Suggestions.filterByPrefix(sc, out);
+                    }));
             final CommandArg<Integer> AMOUNT_ARG = Args.integer("amount")
                     .optional()
                     .description("Количество (от 1)");
@@ -389,66 +399,157 @@ public final class ExampleMod implements UniversalMod {
             }
 
             // --- /pml world (demo WorldService) ---
-            final CommandArg<String> WORLD_ACTION = Args.string("action")
-                    .suggests(Suggestions.fixed("info", "time", "weather"))
-                    .description("info|time|weather");
-            final CommandArg<String> WORLD_VALUE = Args.string("value").optional().description("значение");
-            CommandSpec world = CommandSpec.builder("world")
-                    .description("Демо World API v1 (info/time/weather)")
-                    .playerOnly()
-                    .arg(WORLD_ACTION).arg(WORLD_VALUE)
+            java.util.function.BiFunction<CommandContext2, WorldService, Optional<Identifier>> worldOf = (c, ws) -> {
+                Optional<PlayerAudience> pOpt = c.player();
+                if (pOpt.isPresent()) {
+                    Optional<ru.pml.api.server.v1.Position> posOpt = pOpt.get().position();
+                    if (posOpt.isPresent()) return Optional.of(posOpt.get().world());
+                }
+                return ws.defaultWorld();
+            };
+
+            CommandSpec worldInfo = CommandSpec.builder("info")
+                    .description("Показать время/погоду/блок в мире игрока")
                     .executes(ctx2 -> {
                         CommandContext2 c = CommandContext2.of(ctx, ctx2);
-                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
-                        if (!pOpt.isPresent()) return;
-                        PlayerAudience pa = pOpt.get();
                         WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
                         if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
-                        String action = c.get(WORLD_ACTION, "info").toLowerCase(java.util.Locale.ROOT);
-                        String value = c.get(WORLD_VALUE, "");
-                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
-                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
-                        ru.pml.api.server.v1.Position pos = posOpt.get();
-                        if ("time".equals(action)) {
-                            if (value != null && !value.isEmpty()) {
-                                try { ws.time(pos.world(), Long.parseLong(value)); c.reply(Text.literal("[ExampleMod] Время установлено: " + value).color(TextColor.GREEN)); }
-                                catch (Throwable t) { c.reply(Text.literal("[ExampleMod] Некорректное время").color(TextColor.RED)); }
-                            } else {
-                                c.reply(Text.literal("[ExampleMod] Время мира: " + ws.time(pos.world())).color(TextColor.GOLD));
-                            }
-                            return;
-                        }
-                        if ("weather".equals(action)) {
-                            if (value != null && !value.isEmpty()) {
-                                try {
-                                    WeatherType wt = WeatherType.valueOf(value.toUpperCase(java.util.Locale.ROOT));
-                                    ws.weather(pos.world(), wt);
-                                    c.reply(Text.literal("[ExampleMod] Погода установлена: " + wt.name()).color(TextColor.GREEN));
-                                } catch (Throwable t) {
-                                    c.reply(Text.literal("[ExampleMod] Используй: clear|rain|thunder").color(TextColor.RED));
-                                }
-                            } else {
-                                c.reply(Text.literal("[ExampleMod] Погода: " + ws.weather(pos.world()).name()).color(TextColor.GOLD));
-                            }
-                            return;
-                        }
-                        // info
+                        Optional<Identifier> wid = worldOf.apply(c, ws);
+                        if (!wid.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет мира").color(TextColor.RED)); return; }
                         c.reply(Text.literal("[ExampleMod] world=").color(TextColor.GRAY)
-                                .append(Text.literal(pos.world().toString()).color(TextColor.AQUA))
-                                .append(Text.literal(" time=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(ws.time(pos.world()))).color(TextColor.WHITE))
-                                .append(Text.literal(" weather=").color(TextColor.GRAY)).append(Text.literal(ws.weather(pos.world()).name()).color(TextColor.WHITE)));
-                        ws.blockIdAt(pos).ifPresent(b -> c.reply(Text.literal("  blockAtFeet=").color(TextColor.GRAY).append(Text.literal(b.toString()).color(TextColor.WHITE))));
+                                .append(Text.literal(wid.get().toString()).color(TextColor.AQUA))
+                                .append(Text.literal(" time=").color(TextColor.GRAY)).append(Text.literal(String.valueOf(ws.time(wid.get()))).color(TextColor.WHITE))
+                                .append(Text.literal(" weather=").color(TextColor.GRAY)).append(Text.literal(ws.weather(wid.get()).name()).color(TextColor.WHITE)));
+                        c.player().flatMap(PlayerAudience::position)
+                                .flatMap(p -> ws.blockIdAt(p))
+                                .ifPresent(b -> c.reply(Text.literal("  blockAtFeet=").color(TextColor.GRAY).append(Text.literal(b.toString()).color(TextColor.WHITE))));
                     })
+                    .build();
+
+            final CommandArg<Long> TIME_VALUE = Args.longArg("ticks")
+                    .optional()
+                    .description("Время в тиках (или подкоманда: day/noon/sunset/night/midnight)")
+                    .suggests(Suggestions.fixed("0", "1000", "6000", "12000", "13000", "18000", "23999"));
+
+            java.util.function.BiConsumer<CommandContext2, Long> applyTime = (c, ticks) -> {
+                WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                Optional<Identifier> wid = worldOf.apply(c, ws);
+                if (!wid.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет мира").color(TextColor.RED)); return; }
+                ws.time(wid.get(), ticks.longValue());
+                c.reply(Text.literal("[ExampleMod] Время установлено: " + ticks).color(TextColor.GREEN));
+            };
+            java.util.function.BiFunction<String, Long, CommandSpec> timePreset = (name, ticks) ->
+                    CommandSpec.builder(name)
+                            .description("Установить время: " + name)
+                            .permission("pml.example.world")
+                            .executes(ctx2 -> applyTime.accept(CommandContext2.of(ctx, ctx2), ticks))
+                            .build();
+
+            CommandSpec worldTimeSet = CommandSpec.builder("set")
+                    .description("Установить время (подкоманды/тики)")
+                    .permission("pml.example.world")
+                    .arg(TIME_VALUE)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Long ticks = c.get(TIME_VALUE, null);
+                        if (ticks == null) {
+                            c.reply(Text.literal("[ExampleMod] Укажи <ticks> или подкоманду: day|noon|sunset|night|midnight").color(TextColor.GOLD));
+                            return;
+                        }
+                        applyTime.accept(c, ticks);
+                    })
+                    .then(timePreset.apply("day", 1000L))
+                    .then(timePreset.apply("noon", 6000L))
+                    .then(timePreset.apply("sunset", 12000L))
+                    .then(timePreset.apply("night", 13000L))
+                    .then(timePreset.apply("midnight", 18000L))
+                    .build();
+
+            CommandSpec worldTime = CommandSpec.builder("time")
+                    .description("Показать/установить время мира")
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        Optional<Identifier> wid = worldOf.apply(c, ws);
+                        if (!wid.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет мира").color(TextColor.RED)); return; }
+                        c.reply(Text.literal("[ExampleMod] Время мира: " + ws.time(wid.get())).color(TextColor.GOLD));
+                    })
+                    .then(worldTimeSet)
+                    .build();
+
+            java.util.function.BiConsumer<CommandContext2, WeatherType> applyWeather = (c, wt) -> {
+                WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                Optional<Identifier> wid = worldOf.apply(c, ws);
+                if (!wid.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет мира").color(TextColor.RED)); return; }
+                ws.weather(wid.get(), wt);
+                c.reply(Text.literal("[ExampleMod] Погода установлена: " + wt.name()).color(TextColor.GREEN));
+            };
+
+            java.util.function.Function<WeatherType, CommandSpec> weatherPreset = wt ->
+                    CommandSpec.builder(wt.name().toLowerCase(java.util.Locale.ROOT))
+                            .description("Погода: " + wt.name().toLowerCase(java.util.Locale.ROOT))
+                            .permission("pml.example.world")
+                            .executes(ctx2 -> applyWeather.accept(CommandContext2.of(ctx, ctx2), wt))
+                            .build();
+
+            CommandSpec worldWeatherSet = CommandSpec.builder("set")
+                    .description("Установить погоду (clear|rain|thunder)")
+                    .permission("pml.example.world")
+                    .then(weatherPreset.apply(WeatherType.CLEAR))
+                    .then(weatherPreset.apply(WeatherType.RAIN))
+                    .then(weatherPreset.apply(WeatherType.THUNDER))
+                    .build();
+
+            CommandSpec worldWeatherClear = CommandSpec.builder("clear")
+                    .description("Очистить погоду (clear)")
+                    .permission("pml.example.world")
+                    .executes(ctx2 -> applyWeather.accept(CommandContext2.of(ctx, ctx2), WeatherType.CLEAR))
+                    .build();
+
+            CommandSpec worldWeather = CommandSpec.builder("weather")
+                    .description("Показать/установить погоду")
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        Optional<Identifier> wid = worldOf.apply(c, ws);
+                        if (!wid.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет мира").color(TextColor.RED)); return; }
+                        c.reply(Text.literal("[ExampleMod] Погода: " + ws.weather(wid.get()).name()).color(TextColor.GOLD));
+                    })
+                    .then(worldWeatherSet)
+                    .then(worldWeatherClear)
+                    .build();
+
+            CommandSpec world = CommandSpec.builder("world")
+                    .description("Демо World API v1 (info/time/weather)")
+                    .then(worldInfo)
+                    .then(worldTime)
+                    .then(worldWeather)
                     .build();
             if (commands.registerSubcommand("pml", world)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml world");
 
             // --- /pml block (demo get/set) ---
-            final CommandArg<String> BLOCK_ACTION = Args.string("action").suggests(Suggestions.fixed("get", "set")).description("get|set");
-            final CommandArg<Identifier> BLOCK_ID = Args.resourceId("block").optional().description("ID блока");
-            CommandSpec block = CommandSpec.builder("block")
-                    .description("Демо World API v1 (get/set block)")
+            final CommandArg<Identifier> BLOCK_ID = Args.resourceId("block")
+                    .description("ID блока")
+                    .suggests(Suggestions.contextual(sc -> {
+                        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+                        ctx.optionalService(ru.pml.api.registry.v1.RegistryService.class).ifPresent(reg -> {
+                            reg.registry(Identifier.mc("block")).ifPresent(view -> {
+                                for (Identifier id : view.ids()) out.add(id.toString());
+                            });
+                        });
+                        if (out.isEmpty()) {
+                            out.add("minecraft:stone"); out.add("minecraft:dirt"); out.add("minecraft:grass_block");
+                            out.add("minecraft:oak_log"); out.add("minecraft:air");
+                        }
+                        return Suggestions.filterByPrefix(sc, out);
+                    }));
+            CommandSpec blockGet = CommandSpec.builder("get")
+                    .description("Показать блок под игроком")
                     .playerOnly()
-                    .arg(BLOCK_ACTION).arg(BLOCK_ID)
                     .executes(ctx2 -> {
                         CommandContext2 c = CommandContext2.of(ctx, ctx2);
                         Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
@@ -460,24 +561,57 @@ public final class ExampleMod implements UniversalMod {
                         if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
                         ru.pml.api.server.v1.Position feet = posOpt.get();
                         ru.pml.api.server.v1.Position under = new ru.pml.api.server.v1.Position(feet.world(), Math.floor(feet.x()), Math.floor(feet.y()) - 1, Math.floor(feet.z()), feet.yaw(), feet.pitch());
-                        String action = c.get(BLOCK_ACTION, "get").toLowerCase(java.util.Locale.ROOT);
-                        if ("set".equals(action)) {
-                            Identifier bid = c.get(BLOCK_ID, null);
-                            if (bid == null) { c.reply(Text.literal("[ExampleMod] Укажи blockId").color(TextColor.RED)); return; }
-                            boolean ok = ws.setBlock(under, bid);
-                            c.reply(Text.literal("[ExampleMod] setBlock " + bid + ": " + ok).color(ok ? TextColor.GREEN : TextColor.RED));
-                        } else {
-                            Identifier bid = ws.blockIdAt(under).orElse(Identifier.mc("air"));
-                            c.reply(Text.literal("[ExampleMod] block under: " + bid).color(TextColor.GOLD));
-                        }
+                        Identifier bid = ws.blockIdAt(under).orElse(Identifier.mc("air"));
+                        c.reply(Text.literal("[ExampleMod] block under: " + bid).color(TextColor.GOLD));
                     })
+                    .build();
+            CommandSpec blockSet = CommandSpec.builder("set")
+                    .description("Установить блок под игроком")
+                    .permission("pml.example.world")
+                    .playerOnly()
+                    .arg(BLOCK_ID)
+                    .executes(ctx2 -> {
+                        CommandContext2 c = CommandContext2.of(ctx, ctx2);
+                        Optional<PlayerAudience> pOpt = c.requirePlayerAudience();
+                        if (!pOpt.isPresent()) return;
+                        PlayerAudience pa = pOpt.get();
+                        WorldService ws = ctx.optionalService(WorldService.class).orElse(null);
+                        if (ws == null) { c.reply(Text.literal("[ExampleMod] WorldService недоступен").color(TextColor.RED)); return; }
+                        Optional<ru.pml.api.server.v1.Position> posOpt = pa.position();
+                        if (!posOpt.isPresent()) { c.reply(Text.literal("[ExampleMod] Нет позиции игрока").color(TextColor.RED)); return; }
+                        ru.pml.api.server.v1.Position feet = posOpt.get();
+                        ru.pml.api.server.v1.Position under = new ru.pml.api.server.v1.Position(feet.world(), Math.floor(feet.x()), Math.floor(feet.y()) - 1, Math.floor(feet.z()), feet.yaw(), feet.pitch());
+                        Identifier bid = c.get(BLOCK_ID, Identifier.mc("stone"));
+                        boolean ok = ws.setBlock(under, bid);
+                        c.reply(Text.literal("[ExampleMod] setBlock " + bid + ": " + ok).color(ok ? TextColor.GREEN : TextColor.RED));
+                    })
+                    .build();
+            CommandSpec block = CommandSpec.builder("block")
+                    .description("Демо World API v1 (get/set block)")
+                    .playerOnly()
+                    .then(blockGet)
+                    .then(blockSet)
                     .build();
             if (commands.registerSubcommand("pml", block)) log.info("[ExampleMod] Зарегистрирована подкоманда /pml block");
 
             // --- /pml spawn (demo EntityService.spawn) ---
-            final CommandArg<Identifier> ENTITY_TYPE = Args.resourceId("type").suggests(Suggestions.fixed("minecraft:zombie","minecraft:cow","minecraft:pig","minecraft:armor_stand")).description("Тип сущности");
+            final CommandArg<Identifier> ENTITY_TYPE = Args.resourceId("type")
+                    .suggests(Suggestions.contextual(sc -> {
+                        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+                        ctx.optionalService(ru.pml.api.registry.v1.RegistryService.class).ifPresent(reg -> {
+                            reg.registry(Identifier.mc("entity_type")).ifPresent(view -> {
+                                for (Identifier id : view.ids()) out.add(id.toString());
+                            });
+                        });
+                        if (out.isEmpty()) {
+                            out.add("minecraft:zombie"); out.add("minecraft:cow"); out.add("minecraft:pig"); out.add("minecraft:armor_stand");
+                        }
+                        return Suggestions.filterByPrefix(sc, out);
+                    }))
+                    .description("Тип сущности");
             CommandSpec spawn = CommandSpec.builder("spawn")
                     .description("Демо EntityService.spawn")
+                    .permission("pml.example.world")
                     .playerOnly()
                     .arg(ENTITY_TYPE)
                     .executes(ctx2 -> {
@@ -499,6 +633,7 @@ public final class ExampleMod implements UniversalMod {
             // --- /pml drop (demo WorldService.dropItem) ---
             CommandSpec drop = CommandSpec.builder("drop")
                     .description("Демо WorldService.dropItem")
+                    .permission("pml.example.give")
                     .playerOnly()
                     .arg(ITEM_ARG).arg(AMOUNT_ARG)
                     .executes(ctx2 -> {
@@ -649,7 +784,7 @@ public final class ExampleMod implements UniversalMod {
                 scope.track(cfg.onAfterReload(ev ->
                         log.info("[ExampleMod] config after reload: " + ev.name() + " changed=" + ev.diff().changed() + " added=" + ev.diff().added() + " removed=" + ev.diff().removed())));
 
-                try { cfg.watch(); } catch (Throwable ignored) {}
+                cfg.watch();
                 log.info("[ExampleMod] config watch active: " + cfg.name() + " watching=" + cfg.isWatching());
                 // v2.1 typed/object binding demo
                 Map<String, String> bossbar = ConfigBinder.bind(cfg, "bossbar", m -> m);

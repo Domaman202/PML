@@ -67,7 +67,7 @@ final class FoliaMenuService implements MenuService, Listener {
         MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
             @Override public void update() {
-                FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} });
+                FoliaCompat.runOnPlayer(plugin, p, () -> { p.updateInventory(); });
             }
             @Override public void setItem(int slot, @NotNull MenuItem item) {
                 FoliaCompat.runOnPlayer(plugin, p, () -> {
@@ -75,7 +75,7 @@ final class FoliaMenuService implements MenuService, Listener {
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
                     s.inventory.setItem(slot, toStack(item));
-                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                    p.updateInventory();
                 });
             }
             @Override public void clearItem(int slot) {
@@ -84,7 +84,7 @@ final class FoliaMenuService implements MenuService, Listener {
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
                     s.inventory.setItem(slot, null);
-                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                    p.updateInventory();
                 });
             }
             @Override public void close() { FoliaMenuService.this.close(player); }
@@ -95,12 +95,13 @@ final class FoliaMenuService implements MenuService, Listener {
             final Runnable[] ref = new Runnable[1];
             ref[0] = () -> {
                 if (!running.get() || !base.isOpen()) return;
-                try { task.run(); } catch (Throwable ignored) {}
+                task.run();
+                // Folia-only API: на Paper/Bukkit отсутствует (LinkageError).
                 try {
                     Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
                         if (running.get() && base.isOpen()) ref[0].run();
                     }, Math.max(1L, periodTicks));
-                } catch (Throwable t) {
+                } catch (LinkageError | IllegalStateException ignored) {
                     // fallback: no-op (non-Folia runtime)
                 }
             };
@@ -108,7 +109,7 @@ final class FoliaMenuService implements MenuService, Listener {
                 Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
                     if (running.get() && base.isOpen()) ref[0].run();
                 }, Math.max(1L, periodTicks));
-            } catch (Throwable ignored) {}
+            } catch (LinkageError | IllegalStateException ignored) {}
             return () -> running.set(false);
         });
         session.handle = handle;
@@ -129,9 +130,9 @@ final class FoliaMenuService implements MenuService, Listener {
                 sessions.put(p.getUniqueId(), real);
                 p.openInventory(inv);
                 if (m.onOpen() != null) {
-                    try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+                    try { m.onOpen().accept(handle); } catch (RuntimeException ignored) {}
                 }
-            } catch (Throwable t) {
+            } catch (IllegalArgumentException | IllegalStateException t) {
                 cleanupSession(p.getUniqueId(), session, player);
                 cleanupSession(p.getUniqueId(), sessions.get(p.getUniqueId()), player);
             }
@@ -147,14 +148,14 @@ final class FoliaMenuService implements MenuService, Listener {
         final MenuSession session = new MenuSession(m, null);
         MenuHandle base = new MenuHandle() {
             @Override public @NotNull PlayerAudience player() { return player; }
-            @Override public void update() { FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.updateInventory(); } catch (Throwable ignored) {} }); }
+            @Override public void update() { FoliaCompat.runOnPlayer(plugin, p, () -> { p.updateInventory(); }); }
             @Override public void setItem(int slot, @NotNull MenuItem item) {
                 FoliaCompat.runOnPlayer(plugin, p, () -> {
                     MenuSession s = sessions.get(p.getUniqueId());
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
                     s.inventory.setItem(slot, toStack(item));
-                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                    p.updateInventory();
                 });
             }
             @Override public void clearItem(int slot) {
@@ -163,7 +164,7 @@ final class FoliaMenuService implements MenuService, Listener {
                     if (s == null) return;
                     if (slot < 0 || slot >= s.inventory.getSize()) return;
                     s.inventory.setItem(slot, null);
-                    try { p.updateInventory(); } catch (Throwable ignored) {}
+                    p.updateInventory();
                 });
             }
             @Override public void close() { FoliaMenuService.this.close(player); }
@@ -174,18 +175,19 @@ final class FoliaMenuService implements MenuService, Listener {
             final Runnable[] ref = new Runnable[1];
             ref[0] = () -> {
                 if (!running.get() || !base.isOpen()) return;
-                try { task.run(); } catch (Throwable ignored) {}
+                task.run();
+                // Folia-only API: на Paper/Bukkit отсутствует (LinkageError).
                 try {
                     Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
                         if (running.get() && base.isOpen()) ref[0].run();
                     }, Math.max(1L, periodTicks));
-                } catch (Throwable t) { }
+                } catch (LinkageError | IllegalStateException ignored) { }
             };
             try {
                 Bukkit.getGlobalRegionScheduler().runDelayed(plugin, (scheduledTask) -> {
                     if (running.get() && base.isOpen()) ref[0].run();
                 }, Math.max(1L, periodTicks));
-            } catch (Throwable ignored) {}
+            } catch (LinkageError | IllegalStateException ignored) {}
             return () -> running.set(false);
         });
         session.handle = handle;
@@ -206,10 +208,10 @@ final class FoliaMenuService implements MenuService, Listener {
                 sessions.put(p.getUniqueId(), real);
                 p.openInventory(inv);
                 if (m.onOpen() != null) {
-                    try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
+                    try { m.onOpen().accept(handle); } catch (RuntimeException ignored) {}
                 }
                 fut.complete(Optional.<MenuHandle>of(handle));
-            } catch (Throwable t) {
+            } catch (IllegalArgumentException | IllegalStateException t) {
                 cleanupSession(p.getUniqueId(), sessions.get(p.getUniqueId()), player);
                 fut.complete(Optional.<MenuHandle>empty());
             }
@@ -234,9 +236,10 @@ final class FoliaMenuService implements MenuService, Listener {
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
         SimplePagedMenuHandle h = s.handle;
-        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
+        // Изоляция шагов cleanup: один упавший колбэк не должен ломать остальных.
+        if (h != null) { try { h.stopRefresh(); } catch (RuntimeException ignored) {} }
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
-            try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
+            try { s.menu.onClose().accept(audience); } catch (RuntimeException ignored) {}
         }
     }
 
@@ -306,7 +309,7 @@ final class FoliaMenuService implements MenuService, Listener {
         try {
             if (session.menu.globalClick() != null) session.menu.globalClick().accept(click);
             if (item != null && item.onClick() != null) item.onClick().accept(click);
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             p.sendMessage("§c[PML] Ошибка действия меню: " + t.getMessage());
         }
     }
@@ -385,28 +388,29 @@ final class FoliaMenuService implements MenuService, Listener {
             @Override public String name() { return p.getName(); }
             @Override public Object handle() { return p; }
             @Override public void closeInventory() { FoliaCompat.runOnPlayer(plugin, p, p::closeInventory); }
-            @Override public boolean isOperator() { try { return p.isOp(); } catch (Throwable t) { return false; } }
-            @Override public void setOperator(boolean value) { FoliaCompat.runOnPlayer(plugin, p, () -> { try { p.setOp(value); } catch (Throwable ignored) {} }); }
+            @Override public boolean isOperator() { return p.isOp(); }
+            @Override public void setOperator(boolean value) { FoliaCompat.runOnPlayer(plugin, p, () -> p.setOp(value)); }
             @Override public @NotNull Optional<Position> position() {
                 try {
                     Location l = p.getLocation();
                     if (l == null || l.getWorld() == null) return Optional.empty();
                     return Optional.of(new Position(Identifier.of(l.getWorld().getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
-                } catch (Throwable t) { return Optional.empty(); }
+                } catch (IllegalStateException t) { return Optional.empty(); }
             }
             @Override public @NotNull Optional<Identifier> worldName() {
                 try { return p.getWorld() == null ? Optional.empty() : Optional.of(Identifier.of(p.getWorld().getName())); }
-                catch (Throwable t) { return Optional.empty(); }
+                catch (IllegalStateException t) { return Optional.empty(); }
             }
             @Override public boolean teleport(@NotNull Position position) {
+                if (position == null) return false;
                 try {
-                    if (position == null) return false;
                     World w = Bukkit.getWorld(position.world().toString());
                     if (w == null) w = Bukkit.getWorld(position.world().path());
                     if (w == null) return false;
                     Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-                    try { p.teleportAsync(loc); return true; } catch (Throwable noAsync) { p.teleport(loc); return true; }
-                } catch (Throwable t) { return false; }
+                    try { p.teleportAsync(loc); return true; }
+                    catch (LinkageError | IllegalStateException | UnsupportedOperationException noAsync) { p.teleport(loc); return true; }
+                } catch (IllegalArgumentException | IllegalStateException t) { return false; }
             }
         };
     }

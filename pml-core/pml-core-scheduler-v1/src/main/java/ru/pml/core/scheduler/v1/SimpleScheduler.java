@@ -5,10 +5,12 @@ import ru.pml.api.scheduler.v1.ScheduledTask;
 import ru.pml.api.scheduler.v1.Scheduler;
 
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ScheduledFuture;
@@ -57,8 +59,8 @@ public class SimpleScheduler implements Scheduler {
             }).get(5, TimeUnit.SECONDS);
             Thread t = ref.get();
             if (t != null) return t;
-        } catch (Throwable ignored) {
-            // fall through
+        } catch (InterruptedException | ExecutionException | TimeoutException ignored) {
+            // Fall through: unable to capture global thread within timeout.
         }
         // Fallback: unknown; isMainThread() will return false unless matched by name.
         return null;
@@ -171,11 +173,7 @@ public class SimpleScheduler implements Scheduler {
      * Останавливает исполнители планировщика. Ожидающие задачи могут не выполниться.
      */
     public void shutdown() {
-        try {
-            tickTask.cancel();
-        } catch (Throwable ignored) {
-            // no-op
-        }
+        tickTask.cancel();
         shutdownExecutor(globalExecutor);
         shutdownExecutor(asyncExecutor);
     }
@@ -214,11 +212,7 @@ public class SimpleScheduler implements Scheduler {
     }
 
     private static void shutdownExecutor(ScheduledExecutorService executor) {
-        try {
-            executor.shutdownNow();
-        } catch (Throwable ignored) {
-            // no-op
-        }
+        executor.shutdownNow();
     }
 
     private static final class FutureScheduledTask implements ScheduledTask {
@@ -233,11 +227,7 @@ public class SimpleScheduler implements Scheduler {
         @Override
         public void cancel() {
             cancelled.set(true);
-            try {
-                future.cancel(false);
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            future.cancel(false);
         }
 
         @Override

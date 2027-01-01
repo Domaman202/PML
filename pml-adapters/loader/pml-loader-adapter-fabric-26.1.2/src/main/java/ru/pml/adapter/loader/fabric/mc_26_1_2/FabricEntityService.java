@@ -45,8 +45,7 @@ final class FabricEntityService extends AbstractEntityService {
             if (level == null) return Optional.empty();
             net.minecraft.world.entity.EntityType<?> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(FabricIdentifiers.toMinecraft(entityType));
             if (type == null) return Optional.empty();
-            net.minecraft.world.entity.Entity e = null;
-            try { e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND); } catch (Throwable ignored) {}
+            net.minecraft.world.entity.Entity e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
             if (e == null) return Optional.empty();
             e.setPos(position.x(), position.y(), position.z());
             e.setYRot(position.yaw());
@@ -54,7 +53,7 @@ final class FabricEntityService extends AbstractEntityService {
             level.addFreshEntity(e);
             ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
             return Optional.ofNullable(wrapped != null ? wrapped : new FabricEntity(e));
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             return Optional.empty();
         }
     }
@@ -65,15 +64,13 @@ final class FabricEntityService extends AbstractEntityService {
         if (p.isPresent()) return Optional.<Entity>of(p.get());
         MinecraftServer s = server.get();
         if (s == null) return Optional.empty();
-        try {
-            for (net.minecraft.server.level.ServerLevel level : s.getAllLevels()) {
-                net.minecraft.world.entity.Entity e = level.getEntity(uuid);
-                if (e != null) {
-                    ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
-                    if (wrapped != null) return Optional.of(wrapped);
-                }
+        for (net.minecraft.server.level.ServerLevel level : s.getAllLevels()) {
+            net.minecraft.world.entity.Entity e = level.getEntity(uuid);
+            if (e != null) {
+                ru.pml.api.entity.v1.Entity wrapped = FabricEntity.wrap(e);
+                if (wrapped != null) return Optional.of(wrapped);
             }
-        } catch (Throwable ignored) {}
+        }
         return Optional.empty();
     }
 }

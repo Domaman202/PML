@@ -156,11 +156,8 @@ public final class SimpleEventBus implements EventBus {
             try {
                 ((Listener<T>) entry.listener).on(event);
             } catch (Throwable t) {
-                try {
-                    Logger.get("EVENTBUS").error("Event listener failed for " + event.getClass().getName(), t);
-                } catch (Throwable ignored) {
-                    // no-op
-                }
+                // Слушатель не должен ронять шину — логируем и идём дальше.
+                Logger.get("EVENTBUS").error("Event listener failed for " + event.getClass().getName(), t);
             }
             if (event instanceof CancellableEvent && ((CancellableEvent) event).isCancelled()) {
                 stopped = true;

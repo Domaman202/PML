@@ -98,17 +98,17 @@ final class FabricMenuService implements MenuService {
             MenuHandle base = new MenuHandle() {
                 @Override public @NotNull PlayerAudience player() { return player; }
                 @Override public void update() {
-                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
                 }
                 @Override public void setItem(int slot, @NotNull MenuItem item) {
                     if (slot < 0 || slot >= container.getContainerSize()) return;
                     container.setItem(slot, toStack(item, p.level().registryAccess()));
-                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
                 }
                 @Override public void clearItem(int slot) {
                     if (slot < 0 || slot >= container.getContainerSize()) return;
                     container.setItem(slot, ItemStack.EMPTY);
-                    try { if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges(); } catch (Throwable ignored) {}
+                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
                 }
                 @Override public void close() { FabricMenuService.this.close(player); }
                 @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
@@ -122,10 +122,8 @@ final class FabricMenuService implements MenuService {
                 final AtomicBoolean running = new AtomicBoolean(true);
                 final Runnable tick = () -> {
                     if (!running.get() || sessions.get(p.getUUID()) != session) { running.set(false); exec.shutdownNow(); return; }
-                    try {
-                        MinecraftServer srv = ((ServerLevel) p.level()).getServer();
-                        if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
-                    } catch (Throwable ignored) {}
+                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                    if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
                 };
                 exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, TimeUnit.MILLISECONDS);
                 return () -> { running.set(false); exec.shutdownNow(); };
@@ -135,7 +133,7 @@ final class FabricMenuService implements MenuService {
                 try { m.onOpen().accept(handle); } catch (Throwable ignored) {}
             }
             return Optional.<MenuHandle>of(handle);
-        } catch (Throwable t) {
+        } catch (IllegalArgumentException | IllegalStateException t) {
             cleanupSession(p.getUUID(), session);
             return Optional.empty();
         }
@@ -146,7 +144,7 @@ final class FabricMenuService implements MenuService {
         final ServerPlayer p = playerHandle(player);
         Session s = sessions.get(p.getUUID());
         cleanupSession(p.getUUID(), s, player);
-        try { p.closeContainer(); } catch (Throwable ignored) {}
+        p.closeContainer();
     }
 
     private void cleanupSession(UUID uuid, Session expected) {
@@ -158,7 +156,7 @@ final class FabricMenuService implements MenuService {
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
         SimplePagedMenuHandle h = s.handle;
-        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
+        if (h != null) h.stopRefresh();
         if (s.menu != null && s.menu.onClose() != null) {
             // onClose gets a best-effort audience; avoid leaking player handle here.
             // Callback contract is (PlayerAudience) in API; we don't have one here, so close() callers with audience should prefer handle.close().
@@ -174,7 +172,7 @@ final class FabricMenuService implements MenuService {
         lastClicks.remove(uuid);
         lastClickNs.remove(uuid);
         SimplePagedMenuHandle h = s.handle;
-        if (h != null) { try { h.stopRefresh(); } catch (Throwable ignored) {} }
+        if (h != null) h.stopRefresh();
         if (s.menu != null && s.menu.onClose() != null && audience != null) {
             try { s.menu.onClose().accept(audience); } catch (Throwable ignored) {}
         }
@@ -209,35 +207,27 @@ final class FabricMenuService implements MenuService {
             @Override public UUID uniqueId() { return p.getUUID(); }
             @Override public String name() { return p.getGameProfile().name(); }
             @Override public Object handle() { return p; }
-            @Override public void closeInventory() { try { p.closeContainer(); } catch (Throwable ignored) {} }
+            @Override public void closeInventory() { p.closeContainer(); }
             @Override public @NotNull Optional<Position> position() {
-                try {
-                    net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    ru.pml.api.base.Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
-                    return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
-                } catch (Throwable t) { return Optional.empty(); }
+                net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
+                ru.pml.api.base.Identifier world = FabricIdentifiers.fromMinecraft(level.dimension().identifier());
+                return Optional.of(new Position(world, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
             }
             @Override public @NotNull Optional<ru.pml.api.base.Identifier> worldName() {
-                try {
-                    net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
-                    return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
-                } catch (Throwable t) { return Optional.empty(); }
+                net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
+                return Optional.of(FabricIdentifiers.fromMinecraft(level.dimension().identifier()));
             }
             @Override public boolean isOperator() {
-                try {
-                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
-                    if (srv == null) return false;
-                    return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
-                } catch (Throwable t) { return false; }
+                MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                if (srv == null) return false;
+                return srv.getPlayerList().isOp(new NameAndId(p.getUUID(), p.getGameProfile().name()));
             }
             @Override public void setOperator(boolean value) {
-                try {
-                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
-                    if (srv == null) return;
-                    net.minecraft.server.players.NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
-                    if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
-                    srv.getPlayerList().sendPlayerPermissionLevel(p);
-                } catch (Throwable ignored) { }
+                MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                if (srv == null) return;
+                net.minecraft.server.players.NameAndId id = new NameAndId(p.getUUID(), p.getGameProfile().name());
+                if (value) srv.getPlayerList().op(id); else srv.getPlayerList().deop(id);
+                srv.getPlayerList().sendPlayerPermissionLevel(p);
             }
         };
     }

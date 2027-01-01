@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.NoSuchAlgorithmException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -496,7 +497,7 @@ public final class FileConfigFactory implements ConfigFactory {
                     sb.append(Integer.toHexString(v));
                 }
                 return sb.toString();
-            } catch (Exception e) {
+            } catch (NoSuchAlgorithmException e) {
                 // Fallback: length + java hash
                 return bytes.length + ":" + Arrays.hashCode(bytes);
             }

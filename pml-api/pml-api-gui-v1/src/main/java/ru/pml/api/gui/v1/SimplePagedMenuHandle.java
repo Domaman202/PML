@@ -55,12 +55,12 @@ public final class SimplePagedMenuHandle implements PagedMenuHandle {
             this.refreshTask = () -> running.set(false);
         }
         final AutoCloseable task = this.refreshTask;
-        return () -> { running.set(false); if (task != null) { try { task.close(); } catch (Throwable ignored) {} } if (refreshTask == task) refreshTask = null; };
+        return () -> { running.set(false); if (task != null) { try { task.close(); } catch (Exception ignored) {} } if (refreshTask == task) refreshTask = null; };
     }
 
     public void stopRefresh() {
         AutoCloseable t = refreshTask;
         refreshTask = null;
-        if (t != null) { try { t.close(); } catch (Throwable ignored) {} }
+        if (t != null) { try { t.close(); } catch (Exception ignored) {} }
     }
 }

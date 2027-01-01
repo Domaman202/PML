@@ -61,23 +61,19 @@ final class FoliaPermissionService implements PermissionService {
     }
 
     private static void registerBukkitPermission(PermissionNode node) {
-        try {
-            org.bukkit.plugin.PluginManager pm = org.bukkit.Bukkit.getPluginManager();
-            if (pm == null) return;
-            if (pm.getPermission(node.node()) != null) return;
-            org.bukkit.permissions.PermissionDefault def;
-            switch (node.defaultValue()) {
-                case TRUE: def = org.bukkit.permissions.PermissionDefault.TRUE; break;
-                case FALSE: def = org.bukkit.permissions.PermissionDefault.FALSE; break;
-                case NOT_OP: def = org.bukkit.permissions.PermissionDefault.NOT_OP; break;
-                case OP:
-                default: def = org.bukkit.permissions.PermissionDefault.OP; break;
-            }
-            Permission perm = new Permission(node.node(), node.description(), def);
-            pm.addPermission(perm);
-        } catch (Throwable ignored) {
-            // Permission may already exist or plugin manager not ready.
+        org.bukkit.plugin.PluginManager pm = org.bukkit.Bukkit.getPluginManager();
+        if (pm == null) return;
+        if (pm.getPermission(node.node()) != null) return;
+        org.bukkit.permissions.PermissionDefault def;
+        switch (node.defaultValue()) {
+            case TRUE: def = org.bukkit.permissions.PermissionDefault.TRUE; break;
+            case FALSE: def = org.bukkit.permissions.PermissionDefault.FALSE; break;
+            case NOT_OP: def = org.bukkit.permissions.PermissionDefault.NOT_OP; break;
+            case OP:
+            default: def = org.bukkit.permissions.PermissionDefault.OP; break;
         }
+        Permission perm = new Permission(node.node(), node.description(), def);
+        pm.addPermission(perm);
     }
 
     @Override
@@ -96,28 +92,28 @@ final class FoliaPermissionService implements PermissionService {
     public @NotNull Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
 
     @Override
-    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
+    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) throws java.io.IOException { registry.registerGroup(group); saveState(); }
 
     @Override
-    public void assignGroup(@NotNull String subjectKey, @NotNull String group) { registry.addSubjectGroup(subjectKey, group); saveState(); }
+    public void assignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.addSubjectGroup(subjectKey, group); saveState(); }
 
     @Override
-    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
+    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
 
     @Override
-    public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
+    public void removeGroup(@NotNull String name) throws java.io.IOException { registry.removeGroup(name); saveState(); }
 
     @Override
     public @NotNull Map<String, Set<String>> assignments() { return registry.assignments(); }
 
     @Override
-    public void saveState() {
-        try { registry.saveTo(Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+    public void saveState() throws java.io.IOException {
+        registry.saveTo(Paths.get("plugins","PML","permissions.properties"));
     }
 
     @Override
-    public void loadState() {
-        try { registry.loadFrom(Paths.get("plugins","PML","permissions.properties")); } catch (Throwable ignored) {}
+    public void loadState() throws java.io.IOException {
+        registry.loadFrom(Paths.get("plugins","PML","permissions.properties"));
     }
 
     @Override

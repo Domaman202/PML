@@ -127,7 +127,9 @@ public final class FabricPmlLoaderAdapter {
         FabricSchedulerService schedulerService = new FabricSchedulerService();
         PermissionService permissionService = new FabricPermissionService();
         this.permissionService = permissionService;
-        permissionService.loadState();
+        try { permissionService.loadState(); } catch (Exception e) {
+            Logger.get("PML").warn("Failed to load permission state", e);
+        }
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         SimpleCommandService simpleCommandService = new SimpleCommandService();

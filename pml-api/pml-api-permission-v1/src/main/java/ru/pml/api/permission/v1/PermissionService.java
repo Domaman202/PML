@@ -126,26 +126,26 @@ public interface PermissionService {
 
     /** Создать/обновить группу. */
     @AnyThread
-    default void defineGroup(@NotNull PermissionGroup group) { /* optional */ }
+    default void defineGroup(@NotNull PermissionGroup group) throws Exception { /* optional */ }
 
     /** Назначить группу субъекту (по имени/uuid ключу). */
     @AnyThread
-    default void assignGroup(@NotNull String subjectKey, @NotNull String group) { /* optional */ }
+    default void assignGroup(@NotNull String subjectKey, @NotNull String group) throws Exception { /* optional */ }
 
     /** Убрать группу у субъекта. */
     @AnyThread
-    default void unassignGroup(@NotNull String subjectKey, @NotNull String group) { /* optional */ }
+    default void unassignGroup(@NotNull String subjectKey, @NotNull String group) throws Exception { /* optional */ }
     /** Удалить группу (v2.1). */
-    default void removeGroup(@NotNull String name) { /* optional */ }
+    default void removeGroup(@NotNull String name) throws Exception { /* optional */ }
 
     /** Назначения subject -> groups (v2.1, для отладки/команд). */
     default @NotNull Map<String, Set<String>> assignments() { return Collections.emptyMap(); }
 
     /** Сохранить состояние групп/назначений (если поддерживается). */
     @AnyThread
-    default void saveState() { /* optional */ }
+    default void saveState() throws Exception { /* optional */ }
 
     /** Загрузить состояние групп/назначений (если поддерживается). */
     @AnyThread
-    default void loadState() { /* optional */ }
+    default void loadState() throws Exception { /* optional */ }
 }

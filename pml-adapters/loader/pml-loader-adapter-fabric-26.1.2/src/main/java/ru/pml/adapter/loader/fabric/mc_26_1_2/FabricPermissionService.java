@@ -112,32 +112,28 @@ final class FabricPermissionService implements PermissionService {
     public @NotNull Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
 
     @Override
-    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) { registry.registerGroup(group); saveState(); }
+    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) throws java.io.IOException { registry.registerGroup(group); saveState(); }
 
     @Override
-    public void assignGroup(@NotNull String subjectKey, @NotNull String group) { registry.addSubjectGroup(subjectKey, group); saveState(); }
+    public void assignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.addSubjectGroup(subjectKey, group); saveState(); }
 
     @Override
-    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
+    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
 
     @Override
-    public void removeGroup(@NotNull String name) { registry.removeGroup(name); saveState(); }
+    public void removeGroup(@NotNull String name) throws java.io.IOException { registry.removeGroup(name); saveState(); }
 
     @Override
     public @NotNull Map<String, Set<String>> assignments() { return registry.assignments(); }
 
     @Override
-    public void saveState() {
-        try { registry.saveTo(Paths.get("config","pml-permissions.properties")); } catch (Throwable t) {
-            Logger.get("PML").warn("Failed to save permission state", t);
-        }
+    public void saveState() throws java.io.IOException {
+        registry.saveTo(Paths.get("config","pml-permissions.properties"));
     }
 
     @Override
-    public void loadState() {
-        try { registry.loadFrom(Paths.get("config","pml-permissions.properties")); } catch (Throwable t) {
-            Logger.get("PML").warn("Failed to load permission state", t);
-        }
+    public void loadState() throws java.io.IOException {
+        registry.loadFrom(Paths.get("config","pml-permissions.properties"));
     }
 
     @Override

@@ -47,43 +47,31 @@ final class FabricPlayer implements Player {
 
     @Override
     public void sendActionBar(@NotNull Text message) {
-        try {
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(FabricTexts.toMinecraft(message == null ? Text.empty() : message)));
-        } catch (IllegalArgumentException | IllegalStateException t) {
-            Player.super.sendActionBar(message);
-        }
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(FabricTexts.toMinecraft(message == null ? Text.empty() : message)));
     }
 
     @Override
     public void sendTitle(@NotNull Text title, @NotNull Text subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
-        try {
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(Math.max(0, fadeInTicks), Math.max(0, stayTicks), Math.max(0, fadeOutTicks)));
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(FabricTexts.toMinecraft(title == null ? Text.empty() : title)));
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(FabricTexts.toMinecraft(subtitle == null ? Text.empty() : subtitle)));
-        } catch (IllegalArgumentException | IllegalStateException t) {
-            Player.super.sendTitle(title, subtitle, fadeInTicks, stayTicks, fadeOutTicks);
-        }
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(Math.max(0, fadeInTicks), Math.max(0, stayTicks), Math.max(0, fadeOutTicks)));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(FabricTexts.toMinecraft(title == null ? Text.empty() : title)));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(FabricTexts.toMinecraft(subtitle == null ? Text.empty() : subtitle)));
     }
 
     @Override
     public void clearTitle() {
-        try { p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false)); }
-        catch (IllegalArgumentException | IllegalStateException ignored) {}
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(false));
     }
 
     @Override
     public void kick(@NotNull Text reason) {
-        try { p.connection.disconnect(FabricTexts.toMinecraft(reason == null ? Text.empty() : reason)); }
-        catch (IllegalArgumentException | IllegalStateException ignored) {}
+        p.connection.disconnect(FabricTexts.toMinecraft(reason == null ? Text.empty() : reason));
     }
 
     @Override
     public void playSound(@NotNull Identifier key, float volume, float pitch) {
-        try {
-            net.minecraft.resources.Identifier id = FabricIdentifiers.toMinecraft(key);
-            net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
-            p.playSound(ev, volume, pitch);
-        } catch (IllegalArgumentException | IllegalStateException ignored) {}
+        net.minecraft.resources.Identifier id = FabricIdentifiers.toMinecraft(key);
+        net.minecraft.sounds.SoundEvent ev = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
+        p.playSound(ev, volume, pitch);
     }
 
     @Override
@@ -112,22 +100,18 @@ final class FabricPlayer implements Player {
     @Override
     public boolean teleport(@NotNull Position position) {
         Objects.requireNonNull(position, "position");
-        try {
-            MinecraftServer srv = srv();
-            if (srv == null) return false;
-            ServerLevel target = null;
-            for (ServerLevel level : srv.getAllLevels()) {
-                if (FabricIdentifiers.fromMinecraft(level.dimension().identifier()).equals(position.world())) {
-                    target = level;
-                    break;
-                }
+        MinecraftServer srv = srv();
+        if (srv == null) return false;
+        ServerLevel target = null;
+        for (ServerLevel level : srv.getAllLevels()) {
+            if (FabricIdentifiers.fromMinecraft(level.dimension().identifier()).equals(position.world())) {
+                target = level;
+                break;
             }
-            if (target == null) return false;
-            p.teleportTo(target, position.x(), position.y(), position.z(), Collections.emptySet(), position.yaw(), position.pitch(), false);
-            return true;
-        } catch (IllegalArgumentException | IllegalStateException t) {
-            return false;
         }
+        if (target == null) return false;
+        p.teleportTo(target, position.x(), position.y(), position.z(), Collections.emptySet(), position.yaw(), position.pitch(), false);
+        return true;
     }
 
     @Override public boolean isValid() { return !p.isRemoved(); }
@@ -160,39 +144,29 @@ final class FabricPlayer implements Player {
 
     @Override
     public boolean giveItem(@NotNull ItemStack stack) {
-        try {
-            net.minecraft.world.item.ItemStack mc = FabricInventoryService.toNative(stack, p.level().registryAccess());
-            if (mc.isEmpty()) return false;
-            boolean ok = p.getInventory().add(mc);
-            p.containerMenu.broadcastChanges();
-            return ok;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+        net.minecraft.world.item.ItemStack mc = FabricInventoryService.toNative(stack, p.level().registryAccess());
+        if (mc.isEmpty()) return false;
+        boolean ok = p.getInventory().add(mc);
+        p.containerMenu.broadcastChanges();
+        return ok;
     }
 
     @Override
     public @NotNull Optional<ItemStack> getEquipment(@NotNull EquipmentSlot slot) {
-        try {
-            net.minecraft.world.entity.EquipmentSlot mc = toMcSlot(slot);
-            if (mc == null) return Optional.empty();
-            net.minecraft.world.item.ItemStack it = p.getItemBySlot(mc);
-            if (it == null || it.isEmpty()) return Optional.empty();
-            return Optional.of(FabricInventoryService.fromNative(it));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
+        net.minecraft.world.entity.EquipmentSlot mc = toMcSlot(slot);
+        if (mc == null) return Optional.empty();
+        net.minecraft.world.item.ItemStack it = p.getItemBySlot(mc);
+        if (it == null || it.isEmpty()) return Optional.empty();
+        return Optional.of(FabricInventoryService.fromNative(it));
     }
 
     @Override
     public void setEquipment(@NotNull EquipmentSlot slot, ItemStack stack) {
-        try {
-            net.minecraft.world.entity.EquipmentSlot mc = toMcSlot(slot);
-            if (mc == null) return;
-            net.minecraft.world.item.ItemStack it = (stack == null) ? net.minecraft.world.item.ItemStack.EMPTY : FabricInventoryService.toNative(stack, p.level().registryAccess());
-            p.setItemSlot(mc, it);
-            p.containerMenu.broadcastChanges();
-        } catch (IllegalArgumentException ignored) {}
+        net.minecraft.world.entity.EquipmentSlot mc = toMcSlot(slot);
+        if (mc == null) return;
+        net.minecraft.world.item.ItemStack it = (stack == null) ? net.minecraft.world.item.ItemStack.EMPTY : FabricInventoryService.toNative(stack, p.level().registryAccess());
+        p.setItemSlot(mc, it);
+        p.containerMenu.broadcastChanges();
     }
 
     @Override

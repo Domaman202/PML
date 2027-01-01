@@ -12,6 +12,7 @@ import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.core.permission.v1.PermissionRegistry;
+import ru.pml.loader.api.Logger;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -127,12 +128,16 @@ final class FabricPermissionService implements PermissionService {
 
     @Override
     public void saveState() {
-        try { registry.saveTo(Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.saveTo(Paths.get("config","pml-permissions.properties")); } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to save permission state", t);
+        }
     }
 
     @Override
     public void loadState() {
-        try { registry.loadFrom(Paths.get("config","pml-permissions.properties")); } catch (Throwable ignored) {}
+        try { registry.loadFrom(Paths.get("config","pml-permissions.properties")); } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to load permission state", t);
+        }
     }
 
     @Override

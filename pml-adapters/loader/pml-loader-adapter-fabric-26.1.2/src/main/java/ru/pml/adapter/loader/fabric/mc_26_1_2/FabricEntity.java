@@ -51,20 +51,16 @@ class FabricEntity implements ru.pml.api.entity.v1.Entity {
     @Override
     public boolean teleport(@NotNull Position position) {
         Objects.requireNonNull(position, "position");
-        try {
-            if (!(entity.level() instanceof ServerLevel)) return false;
-            net.minecraft.server.MinecraftServer srv = ((ServerLevel) entity.level()).getServer();
-            if (srv == null) return false;
-            ServerLevel target = null;
-            for (ServerLevel level : srv.getAllLevels()) {
-                if (FabricIdentifiers.fromMinecraft(level.dimension().identifier()).equals(position.world())) { target = level; break; }
-            }
-            if (target == null) return false;
-            entity.teleportTo(target, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), false);
-            return true;
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return false;
+        if (!(entity.level() instanceof ServerLevel)) return false;
+        net.minecraft.server.MinecraftServer srv = ((ServerLevel) entity.level()).getServer();
+        if (srv == null) return false;
+        ServerLevel target = null;
+        for (ServerLevel level : srv.getAllLevels()) {
+            if (FabricIdentifiers.fromMinecraft(level.dimension().identifier()).equals(position.world())) { target = level; break; }
         }
+        if (target == null) return false;
+        entity.teleportTo(target, position.x(), position.y(), position.z(), java.util.Collections.emptySet(), position.yaw(), position.pitch(), false);
+        return true;
     }
 
     @Override public boolean isValid() { return !entity.isRemoved(); }

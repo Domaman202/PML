@@ -110,7 +110,6 @@ public final class FabricPmlLoaderAdapter {
         return clientCommandService;
     }
 
-
     /**
      * Инициализирует PML на Fabric.
      */
@@ -227,7 +226,7 @@ public final class FabricPmlLoaderAdapter {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.mcServer = server;
             if (networkService != null) {
-                networkService.initServerSide();
+                try { networkService.initServerSide(); } catch (Throwable t) { log.warn("[PML] Network init failed: " + t); }
             }
             eventBus.post(new ServerEvents.Ready(ctx));
             eventBus.post(new ServerEvents.Started(ctx));
@@ -264,49 +263,38 @@ public final class FabricPmlLoaderAdapter {
         });
 
         // Player death/respawn (best-effort)
-        try {
-            ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-                try {
-                    eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
-                } catch (Throwable t) {
-                    log.error("[PML] Player respawn event dispatch failed", t);
-                }
-            });
-        } catch (Throwable ignored) {}
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            try {
+                eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
+            } catch (Throwable t) {
+                log.error("[PML] Player respawn event dispatch failed", t);
+            }
+        });
 
         // Block break (cancellable)
-        try {
-            PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
-                try {
-                    ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(((net.minecraft.server.level.ServerLevel) world).dimension().identifier());
-                    ru.pml.api.base.Identifier blockId;
-                    try { blockId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())); }
-                    catch (Throwable ex) { blockId = ru.pml.api.base.Identifier.mc("unknown"); }
-                    WorldEvents.BlockBreak ev = new WorldEvents.BlockBreak(ctx, worldId, pos.getX(), pos.getY(), pos.getZ(), blockId, player.getUUID(), player);
-                    eventBus.post(ev);
-                    return !ev.isCancelled();
-                } catch (Throwable t) {
-                    log.error("[PML] Block break event dispatch failed", t);
-                    return true;
-                }
-            });
-        } catch (Throwable t) {
-            log.warn("[PML] Failed to register block break hook: " + t);
-        }
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(((net.minecraft.server.level.ServerLevel) world).dimension().identifier());
+            ru.pml.api.base.Identifier blockId;
+            try { blockId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())); }
+            catch (Throwable ex) { blockId = ru.pml.api.base.Identifier.mc("unknown"); }
+            WorldEvents.BlockBreak ev = new WorldEvents.BlockBreak(ctx, worldId, pos.getX(), pos.getY(), pos.getZ(), blockId, player.getUUID(), player);
+            eventBus.post(ev);
+            return !ev.isCancelled();
+        });
 
-                        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-                if (entity instanceof ServerPlayer) return;
-                ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
-                ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-                eventBus.post(new EntityEvents.Spawn(ctx, entity.getUUID(), typeId, worldId, entity));
-            });
-            ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
-                if (entity instanceof ServerPlayer) return;
-                ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
-                ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-                eventBus.post(new EntityEvents.Remove(ctx, entity.getUUID(), typeId, worldId, entity));
-            });
-        }
+        // Entity load/unload (best-effort)
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (entity instanceof ServerPlayer) return;
+            ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+            ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+            eventBus.post(new EntityEvents.Spawn(ctx, entity.getUUID(), typeId, worldId, entity));
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+            if (entity instanceof ServerPlayer) return;
+            ru.pml.api.base.Identifier worldId = FabricIdentifiers.fromMinecraft(world.dimension().identifier());
+            ru.pml.api.base.Identifier typeId = FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+            eventBus.post(new EntityEvents.Remove(ctx, entity.getUUID(), typeId, worldId, entity));
+        });
 
         // Chat (cancellable). Uses Fabric message API; mapped names may vary by MC version.
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, senderPlayer, params) -> {
@@ -332,10 +320,8 @@ public final class FabricPmlLoaderAdapter {
             eventBus.post(new PlayerEvents.Respawn(ctx, newPlayer.getUUID(), newPlayer.getName().getString(), newPlayer));
         });
 
-        Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "pml-shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> shutdown(), "pml-shutdown"));
     }
-
-
 
     private static void registerBuiltinMixinConfigEarly(Logger log) {
         ClassLoader cl = FabricPmlLoaderAdapter.class.getClassLoader();
@@ -381,5 +367,4 @@ public final class FabricPmlLoaderAdapter {
             }
         }
     }
-
 }

@@ -30,8 +30,11 @@ import ru.pml.api.gui.v1.SimplePagedMenuHandle;
 import ru.pml.api.server.v1.PlayerAudience;
 import ru.pml.api.server.v1.Position;
 import ru.pml.api.text.v1.Text;
+import ru.pml.loader.api.Logger;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Fabric реализация {@link MenuService} на базе серверного {@link ChestMenu}.
  */
 final class FabricMenuService implements MenuService {
+    private static final Logger LOG = Logger.get("MENU/FABRIC");
     private static final class Session {
         final Menu menu;
         final SimpleContainer container;
@@ -79,62 +83,57 @@ final class FabricMenuService implements MenuService {
         final ServerPlayer p = playerHandle(player);
         final Menu m = menu;
         final Session session = new Session(m, new SimpleContainer(m.size()));
-        try {
-            SimpleContainer container = session.container;
-            for (MenuItem item : m.items().values()) {
-                if (item.slot() < 0 || item.slot() >= m.size()) continue;
-                container.setItem(item.slot(), toStack(item, p.level().registryAccess()));
-            }
-            if (m.filler() != null) {
-                for (int i = 0; i < container.getContainerSize(); i++) {
-                    if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler(), p.level().registryAccess()));
-                }
-            }
-            sessions.put(p.getUUID(), session);
-            MenuType<ChestMenu> type = menuType(m.rows());
-            p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
-            MenuHandle base = new MenuHandle() {
-                @Override public @NotNull PlayerAudience player() { return player; }
-                @Override public void update() {
-                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
-                }
-                @Override public void setItem(int slot, @NotNull MenuItem item) {
-                    if (slot < 0 || slot >= container.getContainerSize()) return;
-                    container.setItem(slot, toStack(item, p.level().registryAccess()));
-                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
-                }
-                @Override public void clearItem(int slot) {
-                    if (slot < 0 || slot >= container.getContainerSize()) return;
-                    container.setItem(slot, ItemStack.EMPTY);
-                    if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
-                }
-                @Override public void close() { FabricMenuService.this.close(player); }
-                @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
-            };
-            SimplePagedMenuHandle handle = new SimplePagedMenuHandle(base, (periodTicks, task) -> {
-                final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
-                    Thread t = new Thread(r, "pml-menu-refresh");
-                    t.setDaemon(true);
-                    return t;
-                });
-                final AtomicBoolean running = new AtomicBoolean(true);
-                final Runnable tick = () -> {
-                    if (!running.get() || sessions.get(p.getUUID()) != session) { running.set(false); exec.shutdownNow(); return; }
-                    MinecraftServer srv = ((ServerLevel) p.level()).getServer();
-                    if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { try { task.run(); } catch (Throwable ignored) {} } });
-                };
-                exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, TimeUnit.MILLISECONDS);
-                return () -> { running.set(false); exec.shutdownNow(); };
-            });
-            session.handle = handle;
-            if (m.onOpen() != null) {
-                m.onOpen().accept(handle);
-            }
-            return Optional.<MenuHandle>of(handle);
-        } catch (IllegalArgumentException | IllegalStateException t) {
-            cleanupSession(p.getUUID(), session);
-            return Optional.empty();
+        SimpleContainer container = session.container;
+        for (MenuItem item : m.items().values()) {
+            if (item.slot() < 0 || item.slot() >= m.size()) continue;
+            container.setItem(item.slot(), toStack(item, p.level().registryAccess()));
         }
+        if (m.filler() != null) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                if (container.getItem(i).isEmpty()) container.setItem(i, toStack(m.filler(), p.level().registryAccess()));
+            }
+        }
+        sessions.put(p.getUUID(), session);
+        MenuType<ChestMenu> type = menuType(m.rows());
+        p.openMenu(new SimpleMenuProvider((syncId, inv, pl) -> new PmlChestMenu(type, syncId, inv, container, m.rows(), m, p), FabricTexts.toMinecraft(m.title())));
+        MenuHandle base = new MenuHandle() {
+            @Override public @NotNull PlayerAudience player() { return player; }
+            @Override public void update() {
+                if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
+            }
+            @Override public void setItem(int slot, @NotNull MenuItem item) {
+                if (slot < 0 || slot >= container.getContainerSize()) return;
+                container.setItem(slot, toStack(item, p.level().registryAccess()));
+                if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
+            }
+            @Override public void clearItem(int slot) {
+                if (slot < 0 || slot >= container.getContainerSize()) return;
+                container.setItem(slot, ItemStack.EMPTY);
+                if (sessions.get(p.getUUID()) == session && p.containerMenu instanceof PmlChestMenu) p.containerMenu.broadcastChanges();
+            }
+            @Override public void close() { FabricMenuService.this.close(player); }
+            @Override public boolean isOpen() { return sessions.get(p.getUUID()) == session; }
+        };
+        SimplePagedMenuHandle handle = new SimplePagedMenuHandle(base, (periodTicks, task) -> {
+            final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "pml-menu-refresh");
+                t.setDaemon(true);
+                return t;
+            });
+            final AtomicBoolean running = new AtomicBoolean(true);
+            final Runnable tick = () -> {
+                if (!running.get() || sessions.get(p.getUUID()) != session) { running.set(false); exec.shutdownNow(); return; }
+                MinecraftServer srv = ((ServerLevel) p.level()).getServer();
+                if (srv != null) srv.execute(() -> { if (running.get() && sessions.get(p.getUUID()) == session) { task.run(); } });
+            };
+            exec.scheduleAtFixedRate(tick, Math.max(1, periodTicks) * 50L, Math.max(1, periodTicks) * 50L, TimeUnit.MILLISECONDS);
+            return () -> { running.set(false); exec.shutdownNow(); };
+        });
+        session.handle = handle;
+        if (m.onOpen() != null) {
+            m.onOpen().accept(handle);
+        }
+        return Optional.<MenuHandle>of(handle);
     }
 
     @Override
@@ -284,7 +283,9 @@ final class FabricMenuService implements MenuService {
                 try {
                     if (menu.globalClick() != null) menu.globalClick().accept(click);
                     if (item != null && item.onClick() != null) item.onClick().accept(click);
-                } catch (Throwable ignored) {}
+                } catch (Throwable t) {
+                    LOG.warn("[PML] Command click handler failed", t);
+                }
                 // По умолчанию запрещаем перемещение предметов в GUI.
                 if (!rules.allowItemMove() || (shift && !rules.allowShiftClick())) {
                     this.broadcastChanges();

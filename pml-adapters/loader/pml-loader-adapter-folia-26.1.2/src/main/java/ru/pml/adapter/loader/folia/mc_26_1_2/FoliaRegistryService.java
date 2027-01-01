@@ -85,15 +85,10 @@ final class FoliaRegistryService implements RegistryService {
         @Override
         public @NotNull Optional<Object> get(@NotNull Identifier id) {
             if (id == null) return Optional.empty();
-            // Некорректный NamespacedKey из пользовательского ввода возвращает null / бросает IllegalArgumentException.
-            try {
-                NamespacedKey key = NamespacedKey.fromString(id.toString());
-                if (key == null) return Optional.empty();
-                Object v = registry.get(key);
-                return v == null ? Optional.empty() : Optional.of(v);
-            } catch (IllegalArgumentException e) {
-                return Optional.empty();
-            }
+            NamespacedKey key = NamespacedKey.fromString(id.toString());
+            if (key == null) return Optional.empty();
+            Object v = registry.get(key);
+            return v == null ? Optional.empty() : Optional.of(v);
         }
 
         @Override
@@ -132,15 +127,11 @@ final class FoliaRegistryService implements RegistryService {
         @Override
         public @NotNull Optional<Material> get(@NotNull Identifier id) {
             if (id == null) return Optional.empty();
-            try {
-                Material m = Material.matchMaterial(id.toString());
-                if (m == null && Identifier.MINECRAFT.equals(id.namespace())) {
-                    m = Material.matchMaterial("minecraft:" + id.path());
-                }
-                return (m == null || !matches(m)) ? Optional.empty() : Optional.of(m);
-            } catch (IllegalArgumentException e) {
-                return Optional.empty();
+            Material m = Material.matchMaterial(id.toString());
+            if (m == null && Identifier.MINECRAFT.equals(id.namespace())) {
+                m = Material.matchMaterial("minecraft:" + id.path());
             }
+            return (m == null || !matches(m)) ? Optional.empty() : Optional.of(m);
         }
 
         @Override

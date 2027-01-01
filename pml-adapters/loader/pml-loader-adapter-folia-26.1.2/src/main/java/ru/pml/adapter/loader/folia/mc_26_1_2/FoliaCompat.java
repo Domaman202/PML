@@ -14,17 +14,7 @@ final class FoliaCompat {
      * Выполняет задачу на scheduler'е игрока (Folia) или на основном Bukkit scheduler'е.
      */
     static void runOnPlayer(@NotNull Plugin plugin, @NotNull Player player, @NotNull Runnable task) {
-        try {
-            FoliaPlayerSchedulerCompat.execute(plugin, player, task);
-            return;
-        } catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {
-            // Paper/Bukkit fallback ниже (метод Folia отсутствует или плагин отключён)
-        }
-        try {
-            Bukkit.getScheduler().runTask(plugin, task);
-        } catch (IllegalStateException | UnsupportedOperationException t) {
-            task.run();
-        }
+        FoliaPlayerSchedulerCompat.execute(plugin, player, task);
     }
 
     /**
@@ -32,16 +22,6 @@ final class FoliaCompat {
      */
     static void runOnPlayerLater(@NotNull Plugin plugin, @NotNull Player player, @NotNull Runnable task, long delayTicks) {
         long delay = Math.max(1L, delayTicks);
-        try {
-            FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
-            return;
-        } catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {
-            // Paper/Bukkit fallback ниже
-        }
-        try {
-            Bukkit.getScheduler().runTaskLater(plugin, task, delay);
-        } catch (IllegalStateException | UnsupportedOperationException t) {
-            task.run();
-        }
+        FoliaPlayerSchedulerCompat.runDelayed(plugin, player, task, delay);
     }
 }

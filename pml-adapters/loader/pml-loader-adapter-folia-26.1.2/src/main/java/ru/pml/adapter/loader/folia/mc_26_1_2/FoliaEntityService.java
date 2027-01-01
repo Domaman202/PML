@@ -23,27 +23,19 @@ final class FoliaEntityService extends AbstractEntityService {
     @Override
     public @NotNull Optional<Entity> spawn(@NotNull ru.pml.api.base.Identifier entityType, @NotNull ru.pml.api.server.v1.Position position) {
         if (entityType == null || position == null) return Optional.empty();
-        // ID сущности и позиция приходят из пользовательского API; реестр/чанк могут быть недоступны.
-        try {
-            org.bukkit.World w = Bukkit.getWorld(position.world().toString());
-            if (w == null) w = Bukkit.getWorld(position.world().path());
-            if (w == null) return Optional.empty();
-            org.bukkit.entity.EntityType type = null;
-            try { type = org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(entityType.toString())); }
-            catch (IllegalArgumentException ignored) {}
-            if (type == null) {
-                try { type = org.bukkit.entity.EntityType.valueOf(entityType.path().toUpperCase(java.util.Locale.ROOT)); }
-                catch (IllegalArgumentException ignored) {}
-            }
-            if (type == null) return Optional.empty();
-            org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-            org.bukkit.entity.Entity e = w.spawnEntity(loc, type);
-            if (e == null) return Optional.empty();
-            ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
-            return Optional.ofNullable(wrapped != null ? wrapped : new FoliaEntity(e));
-        } catch (IllegalArgumentException | IllegalStateException t) {
-            return Optional.empty();
+        org.bukkit.World w = Bukkit.getWorld(position.world().toString());
+        if (w == null) w = Bukkit.getWorld(position.world().path());
+        if (w == null) return Optional.empty();
+        org.bukkit.entity.EntityType type = org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(entityType.toString()));
+        if (type == null) {
+            type = org.bukkit.entity.EntityType.valueOf(entityType.path().toUpperCase(java.util.Locale.ROOT));
         }
+        if (type == null) return Optional.empty();
+        org.bukkit.Location loc = new org.bukkit.Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+        org.bukkit.entity.Entity e = w.spawnEntity(loc, type);
+        if (e == null) return Optional.empty();
+        ru.pml.api.entity.v1.Entity wrapped = FoliaEntity.wrap(e);
+        return Optional.ofNullable(wrapped != null ? wrapped : new FoliaEntity(e));
     }
 
     @Override

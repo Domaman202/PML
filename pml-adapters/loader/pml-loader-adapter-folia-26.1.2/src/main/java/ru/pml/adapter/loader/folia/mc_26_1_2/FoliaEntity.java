@@ -25,10 +25,7 @@ class FoliaEntity implements ru.pml.api.entity.v1.Entity {
 
     protected void runOnEntity(Runnable r) {
         // Paper/Folia: entity scheduler отсутствует на не-Folia серверах (LinkageError).
-        try { entity.getScheduler().execute(FoliaPmlLoaderAdapter.plugin(), r, null, 0L); return; }
-        catch (LinkageError | IllegalStateException | UnsupportedOperationException ignored) {}
-        try { Bukkit.getScheduler().runTask(FoliaPmlLoaderAdapter.plugin(), r); }
-        catch (IllegalStateException | UnsupportedOperationException t) { r.run(); }
+        entity.getScheduler().execute(FoliaPmlLoaderAdapter.plugin(), r, null, 0L);
     }
 
     @Override public @NotNull UUID uniqueId() { return entity.getUniqueId(); }
@@ -41,38 +38,30 @@ class FoliaEntity implements ru.pml.api.entity.v1.Entity {
 
     @Override
     public @NotNull Optional<Position> position() {
-        // Folia выбрасывает IllegalStateException при обращении к сущности вне её региона.
-        try {
-            Location l = entity.getLocation();
-            World w = l.getWorld();
-            if (w == null) return Optional.empty();
-            return Optional.of(new Position(Identifier.of(w.getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
-        } catch (IllegalStateException t) { return Optional.empty(); }
+        Location l = entity.getLocation();
+        World w = l.getWorld();
+        if (w == null) return Optional.empty();
+        return Optional.of(new Position(Identifier.of(w.getName()), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
     }
 
     @Override
     public @NotNull Optional<Identifier> worldId() {
-        try { World w = entity.getWorld(); return w == null ? Optional.empty() : Optional.of(Identifier.of(w.getName())); }
-        catch (IllegalStateException t) { return Optional.empty(); }
+        World w = entity.getWorld();
+        return w == null ? Optional.empty() : Optional.of(Identifier.of(w.getName()));
     }
 
     @Override
     public boolean teleport(@NotNull Position position) {
         Objects.requireNonNull(position, "position");
-        // Некорректные ID/позиция или вызов вне региона: IllegalArgumentException / IllegalStateException.
-        try {
-            World w = Bukkit.getWorld(position.world().toString());
-            if (w == null) w = Bukkit.getWorld(position.world().path());
-            if (w == null) return false;
-            Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
-            entity.teleportAsync(loc);
-            return true;
-        } catch (IllegalArgumentException | IllegalStateException | LinkageError t) { return false; }
+        World w = Bukkit.getWorld(position.world().toString());
+        if (w == null) w = Bukkit.getWorld(position.world().path());
+        if (w == null) return false;
+        Location loc = new Location(w, position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+        entity.teleportAsync(loc);
+        return true;
     }
 
     @Override public boolean isValid() { return entity.isValid(); }
-    @Override public void remove() { runOnEntity(() -> {
-        try { entity.remove(); } catch (IllegalStateException ignored) {}
-    }); }
+    @Override public void remove() { runOnEntity(() -> entity.remove()); }
     @Override public @NotNull Object handle() { return entity; }
 }

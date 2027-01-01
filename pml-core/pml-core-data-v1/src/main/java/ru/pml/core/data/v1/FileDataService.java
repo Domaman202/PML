@@ -7,7 +7,6 @@ import ru.pml.api.data.v1.PersistentDataContainer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -80,16 +79,15 @@ public final class FileDataService implements DataService {
     }
 
     private static void load(Path file, MapDataContainer c) {
+        if (!Files.exists(file)) return;
         try {
-            if (!Files.exists(file)) return;
             byte[] bytes = Files.readAllBytes(file);
             if (bytes.length == 0) return;
             String json = new String(bytes, StandardCharsets.UTF_8);
             if (json.trim().isEmpty()) return;
             c.loadJson(json);
-        } catch (Throwable t) {
-            // Не падаем при повреждённом/недоступном файле: оставляем пустой контейнер.
-            System.err.println("[PML][Data] Failed to load data container from " + file + ": " + t);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load data container from " + file, e);
         }
     }
 
@@ -121,11 +119,7 @@ public final class FileDataService implements DataService {
         Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         Files.write(tmp, bytes);
-        try {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-        }
+        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
     private static String sanitize(String s) {

@@ -49,19 +49,19 @@ public class SimpleScheduler implements Scheduler {
     }
 
     private Thread captureGlobalThread() {
+        final java.util.concurrent.atomic.AtomicReference<Thread> ref = new java.util.concurrent.atomic.AtomicReference<Thread>();
         try {
-            final java.util.concurrent.atomic.AtomicReference<Thread> ref = new java.util.concurrent.atomic.AtomicReference<Thread>();
             globalExecutor.submit(new Runnable() {
                 @Override
                 public void run() {
                     ref.set(Thread.currentThread());
                 }
-            }).get(5, TimeUnit.SECONDS);
-            Thread t = ref.get();
-            if (t != null) return t;
-        } catch (InterruptedException | ExecutionException | TimeoutException ignored) {
-            // Fall through: unable to capture global thread within timeout.
+            }).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new RuntimeException("Failed to capture global thread", e);
         }
+        Thread t = ref.get();
+        if (t != null) return t;
         // Fallback: unknown; isMainThread() will return false unless matched by name.
         return null;
     }

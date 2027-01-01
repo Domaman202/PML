@@ -69,19 +69,15 @@ final class FoliaDisplayService implements DisplayService {
         Player p = playerHandle(player);
         final Sidebar sbDef = sidebar;
         runOnPlayer(p, () -> {
-            try {
-                removeSidebarInternal(p);
-                Component title = FoliaTexts.toAdventure(sbDef.title());
-                me.catcoder.sidebar.Sidebar<Component> sb = ProtocolSidebar.newSidebar(title, plugin, new AdventureTextProvider());
-                for (Text line : sbDef.lines()) {
-                    Component c = FoliaTexts.toAdventure(line == null ? Text.empty() : line);
-                    sb.addLine(c);
-                }
-                sidebars.put(p.getUniqueId(), sb);
-                sb.addViewer(p);
-            } catch (Throwable t) {
-                ru.pml.loader.api.Logger.get("DISPLAY").warn("Sidebar update failed: " + t);
+            removeSidebarInternal(p);
+            Component title = FoliaTexts.toAdventure(sbDef.title());
+            me.catcoder.sidebar.Sidebar<Component> sb = ProtocolSidebar.newSidebar(title, plugin, new AdventureTextProvider());
+            for (Text line : sbDef.lines()) {
+                Component c = FoliaTexts.toAdventure(line == null ? Text.empty() : line);
+                sb.addLine(c);
             }
+            sidebars.put(p.getUniqueId(), sb);
+            sb.addViewer(p);
         });
     }
 
@@ -100,10 +96,7 @@ final class FoliaDisplayService implements DisplayService {
     private void removeSidebarInternal(Player p) {
         me.catcoder.sidebar.Sidebar<Component> old = sidebars.remove(p.getUniqueId());
         if (old == null) return;
-        try { old.removeViewer(p); } catch (Throwable ignored) {}
-        try {
-            // ProtocolSidebar has no explicit destroy(); removeViewer is enough.
-        } catch (Throwable ignored) {}
+        old.removeViewer(p);
     }
 
     private void runOnPlayer(@NotNull Player player, @NotNull Runnable task) {
@@ -118,7 +111,7 @@ final class FoliaDisplayService implements DisplayService {
 
     private static BarColor toColor(BossBarColor c) {
         if (c == null) return BarColor.WHITE;
-        try { return BarColor.valueOf(c.name()); } catch (Exception e) { return BarColor.WHITE; }
+        return BarColor.valueOf(c.name());
     }
     private static BarStyle toStyle(BossBarStyle s) {
         if (s == null) return BarStyle.SOLID;
@@ -134,8 +127,7 @@ final class FoliaDisplayService implements DisplayService {
 
     private static net.kyori.adventure.bossbar.BossBar.Color toAdventureColor(BossBarColor c) {
         if (c == null) return net.kyori.adventure.bossbar.BossBar.Color.WHITE;
-        try { return net.kyori.adventure.bossbar.BossBar.Color.valueOf(c.name()); }
-        catch (Exception e) { return net.kyori.adventure.bossbar.BossBar.Color.WHITE; }
+        return net.kyori.adventure.bossbar.BossBar.Color.valueOf(c.name());
     }
 
     private static net.kyori.adventure.bossbar.BossBar.Overlay toAdventureOverlay(BossBarStyle s) {
@@ -248,11 +240,9 @@ final class FoliaDisplayService implements DisplayService {
             removed = true;
             runOnPlayer(player, () -> {
                 synchronized (FoliaLiveSidebar.this) {
-                    try {
-                        me.catcoder.sidebar.Sidebar<Component> old = sidebars.get(player.getUniqueId());
-                        if (old == sb) sidebars.remove(player.getUniqueId());
-                        if (sb != null) sb.removeViewer(player);
-                    } catch (Throwable ignored) {}
+                    me.catcoder.sidebar.Sidebar<Component> old = sidebars.get(player.getUniqueId());
+                    if (old == sb) sidebars.remove(player.getUniqueId());
+                    if (sb != null) sb.removeViewer(player);
                 }
             });
         }
@@ -267,20 +257,16 @@ final class FoliaDisplayService implements DisplayService {
 
         private void rebuildLinesLocked() {
             // Recreate sidebar for reliability (ProtocolSidebar line updates can desync on Folia).
-            try {
-                me.catcoder.sidebar.Sidebar<Component> old = sidebars.get(player.getUniqueId());
-                if (old == sb) sidebars.remove(player.getUniqueId());
-                if (sb != null) { try { sb.removeViewer(player); } catch (Throwable ignored) {} }
-            } catch (Throwable ignored) {}
+            me.catcoder.sidebar.Sidebar<Component> old = sidebars.get(player.getUniqueId());
+            if (old == sb) sidebars.remove(player.getUniqueId());
+            if (sb != null) sb.removeViewer(player);
             lineHandles.clear();
             sb = ProtocolSidebar.newSidebar(FoliaTexts.toAdventure(title == null ? Text.empty() : title), plugin, new AdventureTextProvider());
             for (Text line : lines) {
-                try {
-                    lineHandles.add(sb.addLine(FoliaTexts.toAdventure(line == null ? Text.empty() : line)));
-                } catch (Throwable ignored) {}
+                lineHandles.add(sb.addLine(FoliaTexts.toAdventure(line == null ? Text.empty() : line)));
             }
             sidebars.put(player.getUniqueId(), sb);
-            try { sb.addViewer(player); } catch (Throwable ignored) {}
+            sb.addViewer(player);
         }
     }
 

@@ -65,15 +65,11 @@ public final class SimpleNetworkRpc implements AutoCloseable {
                 else if (env.kind == KIND_ERROR) failPending(env);
                 return;
             }
-            try {
-                Req req = reqCodec.decode(env.payload);
-                Res res = handler.handle(msg, req);
-                if (res == null) throw new IllegalArgumentException("RPC handler returned null response");
-                byte[] responsePayload = resCodec.encode(res);
-                sendEnvelope(msg, channel, new Envelope(KIND_RESPONSE, env.requestId, responsePayload));
-            } catch (Throwable t) {
-                sendEnvelope(msg, channel, new Envelope(KIND_ERROR, env.requestId, PayloadsUtf8.encode(String.valueOf(t.getMessage()))));
-            }
+            Req req = reqCodec.decode(env.payload);
+            Res res = handler.handle(msg, req);
+            if (res == null) throw new IllegalArgumentException("RPC handler returned null response");
+            byte[] responsePayload = resCodec.encode(res);
+            sendEnvelope(msg, channel, new Envelope(KIND_RESPONSE, env.requestId, responsePayload));
         });
     }
 
@@ -95,9 +91,9 @@ public final class SimpleNetworkRpc implements AutoCloseable {
         }, Math.max(1L, timeout), unit);
         try {
             net.sendToPlayer(playerHandle, channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        } catch (Throwable t) {
+        } catch (Exception e) {
             pending.remove(Long.valueOf(id));
-            raw.completeExceptionally(t);
+            throw new RuntimeException(e);
         }
         return raw.thenApply(bytes -> {
             try { return resCodec.decode(bytes); }
@@ -122,9 +118,9 @@ public final class SimpleNetworkRpc implements AutoCloseable {
         }, Math.max(1L, timeout), unit);
         try {
             net.sendToServer(channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        } catch (Throwable t) {
+        } catch (Exception e) {
             pending.remove(Long.valueOf(id));
-            raw.completeExceptionally(t);
+            throw new RuntimeException(e);
         }
         return raw.thenApply(bytes -> {
             try { return resCodec.decode(bytes); }
@@ -153,16 +149,12 @@ public final class SimpleNetworkRpc implements AutoCloseable {
     }
 
     private void sendEnvelope(NetworkMessage msg, Identifier channel, Envelope env) {
-        try {
-            if (msg.side() == ru.pml.api.network.v1.NetworkSide.SERVER) {
-                // got request on server -> respond to sender player
-                Object sender = msg.senderHandle().orElse(null);
-                if (sender != null) net.sendToPlayer(sender, channel, encode(env));
-            } else {
-                net.sendToServer(channel, encode(env));
-            }
-        } catch (Throwable ignored) {
-            // response send failure is terminal for requester (timeout will fire)
+        if (msg.side() == ru.pml.api.network.v1.NetworkSide.SERVER) {
+            // got request on server -> respond to sender player
+            Object sender = msg.senderHandle().orElse(null);
+            if (sender != null) net.sendToPlayer(sender, channel, encode(env));
+        } else {
+            net.sendToServer(channel, encode(env));
         }
     }
 

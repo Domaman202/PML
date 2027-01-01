@@ -54,6 +54,7 @@ import ru.pml.loader.core.ContextBuilder;
 import ru.pml.loader.core.ModLoader;
 import ru.pml.loader.core.PmlBuiltinCommands;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -127,7 +128,7 @@ public final class FabricPmlLoaderAdapter {
         FabricSchedulerService schedulerService = new FabricSchedulerService();
         PermissionService permissionService = new FabricPermissionService();
         this.permissionService = permissionService;
-        try { permissionService.loadState(); } catch (Throwable ignored) {}
+        permissionService.loadState();
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         SimpleCommandService simpleCommandService = new SimpleCommandService();
@@ -186,34 +187,27 @@ public final class FabricPmlLoaderAdapter {
 
         registerBuiltinCommands(commandService);
         if (side.isClient() && clientCommandService != null) {
-            try {
-                clientCommandService.register(PmlBuiltinCommands.clientRoot(ctx, loader));
-            } catch (Throwable t) {
-                log.warn("[PML] Failed to register client builtin commands: " + t);
-            }
+            clientCommandService.register(PmlBuiltinCommands.clientRoot(ctx, loader));
         }
         new FabricCommandBridge(commandService, permissionService, ctx).register();
         if (side.isClient() && clientCommandService != null) {
-            try {
-                new FabricClientCommandBridge(clientCommandService, permissionService, ctx).register();
-                log.info("[PML] Fabric client command bridge registered (common init)");
-            } catch (Throwable t) {
-                log.warn("[PML] Failed to register client command bridge: " + t);
-            }
+            new FabricClientCommandBridge(clientCommandService, permissionService, ctx).register();
+            log.info("[PML] Fabric client command bridge registered (common init)");
         }
+        List<ModContainer> mods;
         try {
-            List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
-            List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
-            if (!mixinConfigs.isEmpty()) {
-                log.info("[PML] Discovered PML mixin configs: " + mixinConfigs + " (native bootstrap plugin/agent should register them early)");
-            }
-            loader.loadAll(mods);
-            loader.start();
-            log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
-        } catch (Exception e) {
-            log.error("[PML] Failed to discover/start mods", e);
-            throw new RuntimeException("PML bootstrap failed", e);
+            mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
+        } catch (IOException e) {
+            log.error("[PML] Failed to discover mods", e);
+            throw new RuntimeException("PML bootstrap failed: mod discovery failed", e);
         }
+        List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
+        if (!mixinConfigs.isEmpty()) {
+            log.info("[PML] Discovered PML mixin configs: " + mixinConfigs + " (native bootstrap plugin/agent should register them early)");
+        }
+        loader.loadAll(mods);
+        loader.start();
+        log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             schedulerService.onServerTick();
@@ -411,14 +405,10 @@ public final class FabricPmlLoaderAdapter {
 
 
     private static void registerBuiltinMixinConfigEarly(Logger log) {
-        try {
-            ClassLoader cl = FabricPmlLoaderAdapter.class.getClassLoader();
-            if (cl.getResource("pml-builtin.mixins.json") == null) return;
-            org.spongepowered.asm.mixin.Mixins.addConfiguration("pml-builtin.mixins.json");
-            log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
-        } catch (Throwable t) {
-            // mixin not present or too late - ignore
-        }
+        ClassLoader cl = FabricPmlLoaderAdapter.class.getClassLoader();
+        if (cl.getResource("pml-builtin.mixins.json") == null) return;
+        org.spongepowered.asm.mixin.Mixins.addConfiguration("pml-builtin.mixins.json");
+        log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
     }
     private void registerBuiltinCommands(CommandService commands) {
         commands.register(PmlBuiltinCommands.root(this.context, this.modLoader, commands));

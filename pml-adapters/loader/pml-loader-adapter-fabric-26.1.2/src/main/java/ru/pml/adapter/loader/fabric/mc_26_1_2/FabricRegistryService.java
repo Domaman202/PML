@@ -54,13 +54,9 @@ final class FabricRegistryService implements RegistryService {
     private static Registry<?> resolve(Identifier registryId) {
         if (registryId == null) return null;
         // Некорректный идентификатор из пользовательского ввода отклоняется Identifier.parse().
-        try {
-            net.minecraft.resources.Identifier mcId = FabricIdentifiers.toMinecraft(registryId);
-            Object reg = BuiltInRegistries.REGISTRY.getValue(mcId);
-            if (reg instanceof Registry) return (Registry<?>) reg;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        net.minecraft.resources.Identifier mcId = FabricIdentifiers.toMinecraft(registryId);
+        Object reg = BuiltInRegistries.REGISTRY.getValue(mcId);
+        if (reg instanceof Registry) return (Registry<?>) reg;
         // Common aliases / fallback by path for convenience (minecraft namespace only)
         if (!Identifier.MINECRAFT.equals(registryId.namespace())) return null;
         String path = registryId.path();
@@ -85,12 +81,8 @@ final class FabricRegistryService implements RegistryService {
         @Override
         public @NotNull Optional<T> get(@NotNull Identifier id) {
             if (id == null) return Optional.empty();
-            try {
-                T v = registry.getValue(FabricIdentifiers.toMinecraft(id));
-                return v == null ? Optional.<T>empty() : Optional.of(v);
-            } catch (IllegalArgumentException e) {
-                return Optional.empty();
-            }
+            T v = registry.getValue(FabricIdentifiers.toMinecraft(id));
+            return v == null ? Optional.<T>empty() : Optional.of(v);
         }
 
         @Override

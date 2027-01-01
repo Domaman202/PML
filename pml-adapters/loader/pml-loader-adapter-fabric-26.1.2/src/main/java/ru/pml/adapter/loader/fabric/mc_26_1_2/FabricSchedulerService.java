@@ -122,23 +122,14 @@ public final class FabricSchedulerService implements Scheduler {
     public void shutdown() {
         tickTasks.clear();
         globalQueue.clear();
-        try {
-            asyncExecutor.shutdownNow();
-        } catch (Throwable ignored) {
-            // no-op
-        }
+        asyncExecutor.shutdownNow();
     }
 
     private void drainGlobalQueue() {
         Runnable r;
         int guard = 0;
         while ((r = globalQueue.poll()) != null) {
-            try {
-                r.run();
-            } catch (Throwable t) {
-                LOG.warn("FabricScheduler global task failed: " + t);
-                LOG.error("Exception", t);
-            }
+            r.run();
             if (++guard > 100000) break; // safety guard
         }
     }
@@ -156,12 +147,7 @@ public final class FabricSchedulerService implements Scheduler {
         for (TickTask k : keep) tickTasks.add(k);
         for (TickTask d : due) {
             if (d.isCancelled()) continue;
-            try {
-                d.task.run();
-            } catch (Throwable ex) {
-                LOG.warn("FabricScheduler tick task failed: " + ex);
-                LOG.error("Exception", ex);
-            }
+            d.task.run();
             if (!d.isCancelled() && d.periodTicks > 0L) {
                 d.dueTick = now + d.periodTicks;
                 tickTasks.add(d);
@@ -175,12 +161,7 @@ public final class FabricSchedulerService implements Scheduler {
         return new Runnable() {
             @Override
             public void run() {
-                try {
-                    r.run();
-                } catch (Throwable t) {
-                    LOG.warn("FabricScheduler task failed: " + t);
-                    LOG.error("Exception", t);
-                }
+                r.run();
             }
         };
     }
@@ -221,11 +202,7 @@ public final class FabricSchedulerService implements Scheduler {
         @Override
         public void cancel() {
             cancelled.set(true);
-            try {
-                future.cancel(false);
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            future.cancel(false);
         }
 
         @Override

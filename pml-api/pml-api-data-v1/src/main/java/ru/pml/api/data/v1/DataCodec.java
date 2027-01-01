@@ -28,23 +28,4 @@ public interface DataCodec<T> {
      */
     @NotNull T decode(@NotNull DataElement element) throws Exception;
 
-    /**
-     * Неконтролируемая обёртка над {@link #encode(Object)}.
-     *
-     * @throws RuntimeException исходное RuntimeException или обёртка над checked исключением
-     */
-    default @NotNull DataElement encodeUnchecked(@NotNull T value) {
-        try { return encode(value); }
-        catch (Exception e) { throw new RuntimeException(e); }
-    }
-
-    /**
-     * Неконтролируемая обёртка над {@link #decode(DataElement)}.
-     *
-     * @throws RuntimeException исходное RuntimeException или обёртка над checked исключением
-     */
-    default @NotNull T decodeUnchecked(@NotNull DataElement element) {
-        try { return decode(element); }
-        catch (Exception e) { throw new RuntimeException(e); }
-    }
 }

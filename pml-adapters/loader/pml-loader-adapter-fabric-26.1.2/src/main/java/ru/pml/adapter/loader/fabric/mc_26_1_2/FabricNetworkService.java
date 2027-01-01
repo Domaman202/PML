@@ -71,7 +71,7 @@ final class FabricNetworkService extends SimpleNetworkService {
                 dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER));
                 if (consumedHandshake && !knownBefore) {
                     // Two-way exchange: respond with server capabilities once.
-                    try { sendHandshakeToPlayer(player); } catch (IllegalArgumentException | IllegalStateException ignored) {}
+                    sendHandshakeToPlayer(player);
                 }
             });
         });
@@ -136,13 +136,10 @@ final class FabricNetworkService extends SimpleNetworkService {
             if (byUuid.isPresent()) return byUuid;
         }
         if (playerHandle instanceof net.minecraft.commands.CommandSourceStack) {
-            try {
-                ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) playerHandle).getPlayer();
-                if (p != null) {
-                    Optional<NetworkCapabilities> byUuid = super.peerCapabilities(p.getUUID());
-                    if (byUuid.isPresent()) return byUuid;
-                }
-            } catch (Throwable ignored) {
+            ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) playerHandle).getPlayer();
+            if (p != null) {
+                Optional<NetworkCapabilities> byUuid = super.peerCapabilities(p.getUUID());
+                if (byUuid.isPresent()) return byUuid;
             }
         }
         return super.peerCapabilities(playerHandle);
@@ -172,7 +169,7 @@ final class FabricNetworkService extends SimpleNetworkService {
                     // If server sent handshake, reply once to complete two-way exchange.
                     if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel) && !hadServerCaps) {
                         CLIENT_LOG.info("Got server handshake, replying");
-                        try { sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload())); } catch (Throwable ignored) {}
+                        sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload()));
                     }
                 });
             });

@@ -15,12 +15,12 @@ public final class FoliaPmlPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        adapter.onEnable(this);
+        try { adapter.onEnable(this); } catch (Exception e) { throw new RuntimeException("PML onEnable failed", e); }
     }
 
     @Override
     public void onDisable() {
-        adapter.onDisable();
+        try { adapter.onDisable(); } catch (Exception e) { throw new RuntimeException("PML onDisable failed", e); }
     }
 
     @Override

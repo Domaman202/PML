@@ -33,7 +33,6 @@ import ru.pml.core.lifecycle.v1.SimpleEventBus;
 import ru.pml.core.mixin.v1.MixinConfigRegistrar;
 import ru.pml.core.mixin.v1.ReflectiveMixinService;
 import ru.pml.loader.api.Capabilities;
-import ru.pml.loader.api.Logger;
 import ru.pml.loader.api.ModContainer;
 import ru.pml.loader.api.meta.ModMetadata;
 import ru.pml.loader.api.PlatformContext;
@@ -75,16 +74,12 @@ public final class FoliaPmlLoaderAdapter {
         return p;
     }
 
-    public void onEnable(JavaPlugin plugin) {
+    public void onEnable(JavaPlugin plugin) throws Exception {
         FoliaPmlLoaderAdapter.plugin = plugin;
         Side side = Side.SERVER;
         Path dataDir = plugin.getDataFolder().toPath();
         Path configDir = dataDir.resolve("config");
-        try {
-            Files.createDirectories(configDir);
-        } catch (Exception e) {
-            plugin.getLogger().warning("[PML] Could not create config dir: " + configDir);
-        }
+        Files.createDirectories(configDir);
 
         Logger log = new Logger() {
             @Override
@@ -114,7 +109,7 @@ public final class FoliaPmlLoaderAdapter {
         EventBus eventBus = new SimpleEventBus();
         PermissionService permissionService = new FoliaPermissionService();
         this.permissionService = permissionService;
-        try { permissionService.loadState(); } catch (Throwable ignored) {}
+        permissionService.loadState();
         permissionService.register(PermissionNode.of("pml.command", PermissionDefault.TRUE, "Access to base PML commands"));
         permissionService.register(PermissionNode.of("pml.command.reload", PermissionDefault.OP, "Soft-reload loaded PML mods"));
         SimpleCommandService simpleCommandService = new SimpleCommandService();
@@ -171,70 +166,37 @@ public final class FoliaPmlLoaderAdapter {
         this.modLoader = loader;
 
         registerBuiltinCommands(commandService, plugin);
-        try {
-            List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
-            List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
-            if (!mixinConfigs.isEmpty()) {
-                log.info("[PML] Discovered PML mixin configs: " + mixinConfigs
-                        + " (agent/native bootstrap required for runtime application)");
-            }
-            loader.loadAll(mods);
-            loader.start();
-            log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
-            log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
-
-            // Global tick event (Folia global region). Region-local ticks are intentionally not emitted.
-            final EventBus bus = eventBus;
-            final PlatformContext tickCtx = ctx;
-            schedulerService.runGlobalRepeating(1L, 1L, new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        bus.post(new ServerEvents.Tick(tickCtx, schedulerService.currentTick()));
-                    } catch (Throwable t) {
-                        log.error("[PML] Tick event dispatch failed", t);
-                    }
-                }
-            });
-
-            // Bridge Bukkit/Paper events to PML EventBus.
-            try {
-                plugin.getServer().getPluginManager().registerEvents(new FoliaPmlEventBridge(ctx), plugin);
-                log.info("[PML] Registered Bukkit->PML event bridge");
-            } catch (Throwable t) {
-                log.error("[PML] Failed to register event bridge", t);
-            }
-
-            // Lifecycle server events (Started/Ready). ModLoader.start() already posts ServerEvents.Ready,
-            // but we post both here as the adapter-level lifecycle signal (safe; listeners should be idempotent).
-            try {
-                bus.post(new ServerEvents.Started(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Failed to post ServerEvents.Started", t);
-            }
-            try {
-                bus.post(new ServerEvents.Ready(ctx));
-            } catch (Throwable t) {
-                log.error("[PML] Failed to post ServerEvents.Ready", t);
-            }
-        } catch (Exception e) {
-            log.error("[PML] Failed to discover/start mods", e);
-            throw new RuntimeException("PML bootstrap failed", e);
+        List<ModContainer> mods = new ModDiscoverer(side, log).discover(getClass().getClassLoader());
+        List<String> mixinConfigs = MixinConfigRegistrar.discover(getClass().getClassLoader(), log);
+        if (!mixinConfigs.isEmpty()) {
+            log.info("[PML] Discovered PML mixin configs: " + mixinConfigs
+                    + " (agent/native bootstrap required for runtime application)");
         }
+        loader.loadAll(mods);
+        loader.start();
+        log.info("[PML] Loaded mods: " + loader.lastResolution().ordered().size());
+        log.info("[PML] Scheduler bridge: FoliaSchedulerBridge (global/async/region/entity, cancellable tasks)");
+
+        // Global tick event (Folia global region). Region-local ticks are intentionally not emitted.
+        final EventBus bus = eventBus;
+        final PlatformContext tickCtx = ctx;
+        schedulerService.runGlobalRepeating(1L, 1L, () -> bus.post(new ServerEvents.Tick(tickCtx, schedulerService.currentTick())));
+
+        // Bridge Bukkit/Paper events to PML EventBus.
+        plugin.getServer().getPluginManager().registerEvents(new FoliaPmlEventBridge(ctx), plugin);
+        log.info("[PML] Registered Bukkit->PML event bridge");
+
+        // Lifecycle server events (Started/Ready).
+        bus.post(new ServerEvents.Started(ctx));
+        bus.post(new ServerEvents.Ready(ctx));
     }
 
-
-
-    private static void registerBuiltinMixinConfigEarly(Logger log) {
-        try {
-            ClassLoader cl = FoliaPmlLoaderAdapter.class.getClassLoader();
-            if (cl.getResource("pml-builtin.mixins.json") == null) return;
-            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
-            mixins.getMethod("addConfiguration", String.class).invoke(null, "pml-builtin.mixins.json");
-            log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
-        } catch (Throwable t) {
-            // mixin not present or too late - ignore
-        }
+    private static void registerBuiltinMixinConfigEarly(Logger log) throws Exception {
+        ClassLoader cl = FoliaPmlLoaderAdapter.class.getClassLoader();
+        if (cl.getResource("pml-builtin.mixins.json") == null) return;
+        Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
+        mixins.getMethod("addConfiguration", String.class).invoke(null, "pml-builtin.mixins.json");
+        log.info("[PML] Registered builtin mixin config (early): pml-builtin.mixins.json");
     }
     private void registerBuiltinCommands(CommandService commands, JavaPlugin plugin) {
         commands.register(PmlBuiltinCommands.root(this.context, this.modLoader, commands));
@@ -260,14 +222,8 @@ public final class FoliaPmlLoaderAdapter {
     }
 
     private static void tryInitMixinAgent(Logger log) {
-        try {
-            PmlAgentInvoker.init();
-            log.info("[PML] Mixin agent initIfNeeded() invoked (no -javaagent path)");
-        } catch (NoClassDefFoundError e) {
-            // agent not on classpath - ok
-        } catch (Throwable t) {
-            log.warn("[PML] Mixin agent initIfNeeded() failed: " + t);
-        }
+        PmlAgentInvoker.init();
+        log.info("[PML] Mixin agent initIfNeeded() invoked (no -javaagent path)");
     }
 
     private static final class PmlAgentInvoker {
@@ -277,58 +233,38 @@ public final class FoliaPmlLoaderAdapter {
     }
 
 
-    public void onDisable() {
-        try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
-        try { if (dataService != null) dataService.flush(); } catch (Throwable ignored) {}
+    public void onDisable() throws Exception {
+        if (permissionService != null) permissionService.saveState();
+        if (dataService != null) dataService.flush();
         FoliaNetworkService ns = this.networkService;
         if (ns != null) {
-            try { ns.shutdown(); } catch (Throwable ignored) {}
+            ns.shutdown();
             this.networkService = null;
         }
         FoliaSchedulerBridge scheduler = this.scheduler;
         if (scheduler != null) {
-            try {
-                scheduler.cancelAsyncTasks();
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            scheduler.cancelAsyncTasks();
             this.scheduler = null;
         }
         FoliaSchedulerService schedulerService = this.schedulerService;
         if (schedulerService != null) {
-            try {
-                schedulerService.shutdown();
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            schedulerService.shutdown();
             this.schedulerService = null;
         }
         ModLoader loader = this.modLoader;
         PlatformContext ctx = this.context;
         EventBus bus = (ctx != null) ? ctx.optionalService(EventBus.class).orElse(null) : null;
         if (bus != null && ctx != null) {
-            try {
-                bus.post(new ServerEvents.Stopping(ctx));
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            bus.post(new ServerEvents.Stopping(ctx));
         }
         if (loader != null) {
-            try {
-                // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
-                loader.shutdown();
-                Logger.get("PML").info("Folia loader adapter shutdown complete");
-            } catch (Throwable t) {
-                Logger.get("PML").warn("shutdown error: " + t);
-            }
+            // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
+            loader.shutdown();
+            Logger.get("PML").info("Folia loader adapter shutdown complete");
             this.modLoader = null;
         }
         if (bus != null && ctx != null) {
-            try {
-                bus.post(new ServerEvents.Stopped(ctx));
-            } catch (Throwable ignored) {
-                // no-op
-            }
+            bus.post(new ServerEvents.Stopped(ctx));
         }
         this.context = null;
         this.commandService = null;

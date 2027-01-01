@@ -352,8 +352,8 @@ public final class FabricPmlLoaderAdapter {
         }
         Logger log = Logger.of(ctx);
         try {
-            try { if (permissionService != null) permissionService.saveState(); } catch (Throwable ignored) {}
-            try { if (dataService != null) dataService.flush(); } catch (Throwable ignored) {}
+            if (permissionService != null) permissionService.saveState();
+            if (dataService != null) dataService.flush();
             // ModLoader.shutdown() posts LifecycleEvents.Shutdown.
             log.info("[PML] Shutting down mods...");
             loader.shutdown();
@@ -361,10 +361,10 @@ public final class FabricPmlLoaderAdapter {
         } catch (Throwable t) {
             log.error("[PML] Shutdown failed", t);
         } finally {
-            if (scheduler != null) {
-                scheduler.shutdown();
-                this.schedulerService = null;
-            }
-        }
+	        if (scheduler != null) {
+	            scheduler.shutdown();
+	            this.schedulerService = null;
+	        }
+	    }
     }
 }

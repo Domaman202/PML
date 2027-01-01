@@ -138,20 +138,15 @@ final class FabricCommandBridge {
 
     private List<String> extractArgs(CommandContext<Object> ctx, String canonicalRoot) {
         // Parse from input: "/<root> <args...>"
-        try {
-            String input = ctx.getInput();
-            if (input == null) return Collections.emptyList();
-            String s = input.trim();
-            if (s.startsWith("/")) s = s.substring(1);
-            List<String> parts = splitArgs(s);
-            if (parts.isEmpty()) return Collections.emptyList();
-            // drop root literal token
-            if (parts.size() == 1) return Collections.emptyList();
-            return new ArrayList<String>(parts.subList(1, parts.size()));
-        } catch (Throwable t) {
-            Logger.get("PML").warn("Failed to extract command args from input", t);
-            return Collections.emptyList();
-        }
+        String input = ctx.getInput();
+        if (input == null) return Collections.emptyList();
+        String s = input.trim();
+        if (s.startsWith("/")) s = s.substring(1);
+        List<String> parts = splitArgs(s);
+        if (parts.isEmpty()) return Collections.emptyList();
+        // drop root literal token
+        if (parts.size() == 1) return Collections.emptyList();
+        return new ArrayList<String>(parts.subList(1, parts.size()));
     }
 
     private List<String> withPathPrefix(CommandContext<Object> ctx, String canonicalRoot, List<String> tail) {
@@ -173,56 +168,46 @@ final class FabricCommandBridge {
     }
 
     private boolean canUse(Object source, String permission, PermissionDefault def) {
-        try {
-            CommandSender sender = new FabricCommandSender(source, permissions);
-            if (permission == null || permission.trim().isEmpty()) return true;
-            // Context-aware permission check (player/world)
-            PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
-                    .playerName(sender.name());
-            if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
-            if (source instanceof net.minecraft.commands.CommandSourceStack) {
-                net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
-                if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
-            }
-            PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
-            if (permissions != null) {
-                return permissions.check(b.build(), permission, effectiveDef);
-            }
-            return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
-        } catch (Throwable t) {
-            Logger.get("PML").warn("Permission check failed, denying access", t);
-            return false;
+        CommandSender sender = new FabricCommandSender(source, permissions);
+        if (permission == null || permission.trim().isEmpty()) return true;
+        // Context-aware permission check (player/world)
+        PermissionContext.Builder b = PermissionContext.builder(sender.nativeHandle() != null ? sender.nativeHandle() : sender)
+                .playerName(sender.name());
+        if (sender.uniqueId() != null) b.playerId(sender.uniqueId());
+        if (source instanceof net.minecraft.commands.CommandSourceStack) {
+            net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
+            if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
         }
+        PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
+        if (permissions != null) {
+            return permissions.check(b.build(), permission, effectiveDef);
+        }
+        return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
     }
 
     private int execute(CommandContext<Object> ctx, String commandName, List<String> args) {
-        try {
-            CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
-            String line = commandName + (args == null || args.isEmpty() ? "" : " " + String.join(" ", args));
-            if (context != null) {
-                EventBus bus = context.optionalService(EventBus.class).orElse(null);
-                if (bus != null) {
-                    CommandEvents.Dispatch ev = new CommandEvents.Dispatch(context, ctx.getSource(), sender.name(), line);
-                    bus.post(ev);
-                    if (ev.isCancelled()) return 0;
-                    // If command line changed, best-effort: re-dispatch through PML service.
-                    if (ev.commandLine() != null && !ev.commandLine().equals(line)) {
-                        List<String> parts = splitArgs(ev.commandLine());
-                        if (!parts.isEmpty()) {
-                            String newName = parts.get(0);
-                            List<String> newArgs = parts.size() > 1 ? parts.subList(1, parts.size()) : Collections.<String>emptyList();
-                            commands.dispatch(sender, newName, new ArrayList<String>(newArgs));
-                            return 1;
-                        }
+        CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
+        String line = commandName + (args == null || args.isEmpty() ? "" : " " + String.join(" ", args));
+        if (context != null) {
+            EventBus bus = context.optionalService(EventBus.class).orElse(null);
+            if (bus != null) {
+                CommandEvents.Dispatch ev = new CommandEvents.Dispatch(context, ctx.getSource(), sender.name(), line);
+                bus.post(ev);
+                if (ev.isCancelled()) return 0;
+                // If command line changed, best-effort: re-dispatch through PML service.
+                if (ev.commandLine() != null && !ev.commandLine().equals(line)) {
+                    List<String> parts = splitArgs(ev.commandLine());
+                    if (!parts.isEmpty()) {
+                        String newName = parts.get(0);
+                        List<String> newArgs = parts.size() > 1 ? parts.subList(1, parts.size()) : Collections.<String>emptyList();
+                        commands.dispatch(sender, newName, new ArrayList<String>(newArgs));
+                        return 1;
                     }
                 }
             }
-            commands.dispatch(sender, commandName, args);
-            return 1;
-        } catch (Throwable t) {
-            Logger.get("PML").error("Command bridge execution failed", t);
-            return 0;
         }
+        commands.dispatch(sender, commandName, args);
+        return 1;
     }
 
     private void attachArgs(LiteralArgumentBuilder<Object> node, CommandSpec spec, String canonicalRoot, String effectivePerm, PermissionDefault effectiveDef) {
@@ -309,16 +294,12 @@ final class FabricCommandBridge {
     }
 
     private CompletableFuture<Suggestions> suggest(CommandContext<Object> ctx, String commandName, SuggestionsBuilder builder) {
-        try {
-            CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
-            String input = ctx.getInput();
-            List<String> args = extractArgsForCompletion(input);
-            List<String> suggestions = commands.suggest(sender, commandName, args);
-            for (String s : suggestions) {
-                if (s != null) builder.suggest(s);
-            }
-        } catch (Throwable t) {
-            Logger.get("PML").warn("Command tab-completion failed", t);
+        CommandSender sender = new FabricCommandSender(ctx.getSource(), permissions);
+        String input = ctx.getInput();
+        List<String> args = extractArgsForCompletion(input);
+        List<String> suggestions = commands.suggest(sender, commandName, args);
+        for (String s : suggestions) {
+            if (s != null) builder.suggest(s);
         }
         return builder.buildFuture();
     }

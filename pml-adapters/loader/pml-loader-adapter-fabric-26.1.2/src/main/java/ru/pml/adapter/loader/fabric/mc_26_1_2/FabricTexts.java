@@ -74,43 +74,31 @@ final class FabricTexts {
     }
 
     private static Style applyClick(Style style, ru.pml.api.text.v1.ClickEvent click) {
-        try {
-            String v = click.value();
-            switch (click.action()) {
-                case OPEN_URL:
-                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(URI.create(v)));
-                case RUN_COMMAND:
-                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(v));
-                case SUGGEST_COMMAND:
-                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand(v));
-                case COPY_TO_CLIPBOARD:
-                    return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(v));
-                default:
-                    return style;
-            }
-        } catch (Throwable t) {
-            return style;
+        String v = click.value();
+        switch (click.action()) {
+            case OPEN_URL:
+                return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(URI.create(v)));
+            case RUN_COMMAND:
+                return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(v));
+            case SUGGEST_COMMAND:
+                return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand(v));
+            case COPY_TO_CLIPBOARD:
+                return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(v));
+            default:
+                return style;
         }
     }
 
     private static Style applyHover(Style style, ru.pml.api.text.v1.HoverEvent hover) {
-        try {
-            if (hover.action() == ru.pml.api.text.v1.HoverEvent.Action.SHOW_TEXT) {
-                return style.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(toMinecraft(hover.value())));
-            }
-            return style;
-        } catch (Throwable t) {
-            return style;
+        if (hover.action() == ru.pml.api.text.v1.HoverEvent.Action.SHOW_TEXT) {
+            return style.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(toMinecraft(hover.value())));
         }
+        return style;
     }
 
     static @NotNull Text fromMinecraft(@NotNull Component component) {
-        try {
-            // Best-effort: preserve visible text. (Full style round-trip is not required for item metadata.)
-            String s = component.getString();
-            return Text.literal(s == null ? "" : s);
-        } catch (Throwable t) {
-            return Text.empty();
-        }
+        // Best-effort: preserve visible text. (Full style round-trip is not required for item metadata.)
+        String s = component.getString();
+        return Text.literal(s == null ? "" : s);
     }
 }

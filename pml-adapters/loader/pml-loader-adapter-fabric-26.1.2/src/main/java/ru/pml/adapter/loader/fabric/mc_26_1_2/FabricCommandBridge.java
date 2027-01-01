@@ -110,7 +110,9 @@ final class FabricCommandBridge {
         // args
         try {
             for (CommandArg arg : child.args()) b.arg(arg);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to attach arg to alias node " + alias, t);
+        }
         if (child.handler() != null) b.executes(child.handler());
         return b.build();
     }
@@ -151,6 +153,7 @@ final class FabricCommandBridge {
             if (parts.size() == 1) return Collections.emptyList();
             return new ArrayList<String>(parts.subList(1, parts.size()));
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to extract command args from input", t);
             return Collections.emptyList();
         }
     }
@@ -186,13 +189,16 @@ final class FabricCommandBridge {
                     net.minecraft.server.level.ServerPlayer p = ((net.minecraft.commands.CommandSourceStack) source).getPlayer();
                     if (p != null) b.world(String.valueOf(((net.minecraft.server.level.ServerLevel) p.level()).dimension().identifier()));
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                Logger.get("PML").warn("Failed to resolve player world for permission check", t);
+            }
             PermissionDefault effectiveDef = def == null ? PermissionDefault.OP : def;
             if (permissions != null) {
                 return permissions.check(b.build(), permission, effectiveDef);
             }
             return effectiveDef == PermissionDefault.TRUE || effectiveDef == PermissionDefault.NOT_OP;
         } catch (Throwable t) {
+            Logger.get("PML").warn("Permission check failed, denying access", t);
             return false;
         }
     }
@@ -319,8 +325,8 @@ final class FabricCommandBridge {
             for (String s : suggestions) {
                 if (s != null) builder.suggest(s);
             }
-        } catch (Throwable ignored) {
-            // no-op
+        } catch (Throwable t) {
+            Logger.get("PML").warn("Command tab-completion failed", t);
         }
         return builder.buildFuture();
     }

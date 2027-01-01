@@ -32,11 +32,7 @@ class FabricEntity implements ru.pml.api.entity.v1.Entity {
 
     @Override
     public @NotNull Identifier typeId() {
-        try {
-            return FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-        } catch (IllegalArgumentException e) {
-            return Identifier.mc("unknown");
-        }
+        return FabricIdentifiers.fromMinecraft(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
     }
 
     @Override

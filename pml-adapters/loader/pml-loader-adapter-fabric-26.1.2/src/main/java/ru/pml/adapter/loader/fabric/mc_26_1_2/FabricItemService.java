@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.Identifier;
 import ru.pml.core.item.v1.AbstractItemService;
+import ru.pml.loader.api.Logger;
 
 import java.util.Optional;
 
@@ -29,6 +30,7 @@ final class FabricItemService extends AbstractItemService {
             ItemStack probe = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
             return probe.isEmpty() || super.isAir(itemId);
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to check air for item " + itemId, t);
             return super.isAir(itemId);
         }
     }
@@ -41,6 +43,7 @@ final class FabricItemService extends AbstractItemService {
             int m = probe.getMaxStackSize();
             return m > 0 ? m : 64;
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to get max stack size for item " + itemId, t);
             return 64;
         }
     }
@@ -53,6 +56,7 @@ final class FabricItemService extends AbstractItemService {
         try {
             return Optional.of(FabricInventoryService.fromNative(mc));
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to convert item to portable", t);
             return Optional.empty();
         }
     }
@@ -64,6 +68,7 @@ final class FabricItemService extends AbstractItemService {
             ItemStack mc = FabricInventoryService.toNative(stack);
             return mc.isEmpty() ? Optional.empty() : Optional.<Object>of(mc);
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to convert portable item to native", t);
             return Optional.empty();
         }
     }
@@ -77,6 +82,7 @@ final class FabricItemService extends AbstractItemService {
             Identifier id = FabricIdentifiers.fromMinecraft(BuiltInRegistries.ITEM.getKey(mc.getItem()));
             return id.equals(itemId);
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to compare item " + itemId, t);
             return false;
         }
     }
@@ -87,6 +93,7 @@ final class FabricItemService extends AbstractItemService {
         try {
             return Optional.<Object>of(((ItemStack) nativeStack).copy());
         } catch (Throwable t) {
+            Logger.get("PML").warn("Failed to copy item stack", t);
             return Optional.empty();
         }
     }

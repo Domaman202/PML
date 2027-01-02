@@ -30,6 +30,12 @@ class FoliaNetworkService extends BukkitNetworkService {
         super();
     }
 
+    /** Folia: используем региональный планировщик игрока вместо Bukkit scheduler. */
+    @Override
+    protected void scheduleHandshake(@NotNull Player player) {
+        FoliaCompat.runOnPlayerLater(plugin, player, () -> sendHandshake(player), 20L);
+    }
+
     @Override
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
         if (!PmlNetWire.WIRE_CHANNEL.toString().equals(channel)) return;

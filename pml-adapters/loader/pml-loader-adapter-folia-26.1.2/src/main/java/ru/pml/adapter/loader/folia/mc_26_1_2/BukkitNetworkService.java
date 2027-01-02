@@ -49,9 +49,7 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
             public void onJoin(PlayerJoinEvent event) {
                 final Player p = event.getPlayer();
                 LOG.info("Player joined: " + p.getName());
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    sendHandshake(p);
-                }, 20L);
+                scheduleHandshake(p);
             }
 
             @EventHandler(priority = EventPriority.MONITOR)
@@ -113,6 +111,11 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
             return;
         }
         Bukkit.getScheduler().runTask(plugin, work);
+    }
+
+    /** Планирует отправку handshake после входа игрока (Bukkit scheduler). */
+    protected void scheduleHandshake(@NotNull Player player) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> sendHandshake(player), 20L);
     }
 
     protected void sendHandshake(@NotNull Player player) {

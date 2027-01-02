@@ -72,11 +72,7 @@ public class SimpleNetworkService implements NetworkService {
         }
         NetworkHandler handler = handlers.get(message.channelId());
         if (handler == null) return false;
-        try {
-            handler.onMessage(message);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to handle network message on channel '" + message.channelId() + "'", e);
-        }
+        handler.onMessage(message);
         return true;
     }
 

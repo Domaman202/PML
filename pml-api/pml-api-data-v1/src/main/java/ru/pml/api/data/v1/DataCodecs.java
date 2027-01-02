@@ -94,12 +94,12 @@ public final class DataCodecs {
     public static <T> @NotNull DataCodec<List<T>> list(@NotNull final DataCodec<T> inner) {
         Objects.requireNonNull(inner, "inner");
         return new DataCodec<List<T>>() {
-            @Override public @NotNull DataElement encode(@NotNull List<T> value) throws Exception {
+            @Override public @NotNull DataElement encode(@NotNull List<T> value) {
                 List<DataElement> out = new ArrayList<DataElement>(value.size());
                 for (T v : value) out.add(inner.encode(Objects.requireNonNull(v, "list element")));
                 return DataElement.ofList(out);
             }
-            @Override public @NotNull List<T> decode(@NotNull DataElement element) throws Exception {
+            @Override public @NotNull List<T> decode(@NotNull DataElement element) {
                 List<DataElement> in = element.asList();
                 List<T> out = new ArrayList<T>(in.size());
                 for (DataElement e : in) out.add(inner.decode(e));
@@ -116,7 +116,7 @@ public final class DataCodecs {
     public static <V> @NotNull DataCodec<Map<String, V>> stringMap(@NotNull final DataCodec<V> valueCodec) {
         Objects.requireNonNull(valueCodec, "valueCodec");
         return new DataCodec<Map<String, V>>() {
-            @Override public @NotNull DataElement encode(@NotNull Map<String, V> value) throws Exception {
+            @Override public @NotNull DataElement encode(@NotNull Map<String, V> value) {
                 LinkedHashMap<String, DataElement> out = new LinkedHashMap<String, DataElement>();
                 for (Map.Entry<String, V> e : value.entrySet()) {
                     String k = Objects.requireNonNull(e.getKey(), "map key");
@@ -125,7 +125,7 @@ public final class DataCodecs {
                 }
                 return DataElement.ofMap(out);
             }
-            @Override public @NotNull Map<String, V> decode(@NotNull DataElement element) throws Exception {
+            @Override public @NotNull Map<String, V> decode(@NotNull DataElement element) {
                 Map<String, DataElement> in = element.asMap();
                 LinkedHashMap<String, V> out = new LinkedHashMap<String, V>();
                 for (Map.Entry<String, DataElement> e : in.entrySet()) out.put(e.getKey(), valueCodec.decode(e.getValue()));

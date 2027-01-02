@@ -17,7 +17,6 @@ public interface TypedNetworkHandler<T> {
      *
      * @param message входящее сообщение (не {@code null})
      * @param payload декодированный payload (не {@code null})
-     * @throws Exception при ошибке обработки
      */
-    void onMessage(@NotNull NetworkMessage message, @NotNull T payload) throws Exception;
+    void onMessage(@NotNull NetworkMessage message, @NotNull T payload);
 }

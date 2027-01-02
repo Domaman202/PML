@@ -121,7 +121,7 @@ public interface NetworkService {
         final TypedNetworkHandler<T> h = handler;
         register(channelId, new NetworkHandler() {
             @Override
-            public void onMessage(@NotNull NetworkMessage message) throws Exception {
+            public void onMessage(@NotNull NetworkMessage message) {
                 T value = c.decode(message.payload());
                 if (value == null) throw new IllegalArgumentException("codec.decode returned null");
                 h.onMessage(message, value);

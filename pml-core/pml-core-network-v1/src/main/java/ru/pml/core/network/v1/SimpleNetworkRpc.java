@@ -89,16 +89,8 @@ public final class SimpleNetworkRpc implements AutoCloseable {
             CompletableFuture<byte[]> f = pending.remove(Long.valueOf(id));
             if (f != null && !f.isDone()) f.completeExceptionally(new TimeoutException("RPC timeout: " + channel));
         }, Math.max(1L, timeout), unit);
-        try {
-            net.sendToPlayer(playerHandle, channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        } catch (Exception e) {
-            pending.remove(Long.valueOf(id));
-            throw new RuntimeException(e);
-        }
-        return raw.thenApply(bytes -> {
-            try { return resCodec.decode(bytes); }
-            catch (Exception e) { throw new RuntimeException(e); }
-        });
+        net.sendToPlayer(playerHandle, channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
+        return raw.thenApply(bytes -> resCodec.decode(bytes));
     }
 
     /** Отправляет запрос на сервер (client-side) и ждёт ответ. */
@@ -116,16 +108,8 @@ public final class SimpleNetworkRpc implements AutoCloseable {
             CompletableFuture<byte[]> f = pending.remove(Long.valueOf(id));
             if (f != null && !f.isDone()) f.completeExceptionally(new TimeoutException("RPC timeout: " + channel));
         }, Math.max(1L, timeout), unit);
-        try {
-            net.sendToServer(channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        } catch (Exception e) {
-            pending.remove(Long.valueOf(id));
-            throw new RuntimeException(e);
-        }
-        return raw.thenApply(bytes -> {
-            try { return resCodec.decode(bytes); }
-            catch (Exception e) { throw new RuntimeException(e); }
-        });
+        net.sendToServer(channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
+        return raw.thenApply(bytes -> resCodec.decode(bytes));
     }
 
     private void completePending(Envelope env) {
@@ -185,7 +169,7 @@ public final class SimpleNetworkRpc implements AutoCloseable {
     }
 
     public interface RequestHandler<Req, Res> {
-        @NotNull Res handle(@NotNull NetworkMessage message, @NotNull Req request) throws Exception;
+        @NotNull Res handle(@NotNull NetworkMessage message, @NotNull Req request);
     }
 
     private static final class Envelope {

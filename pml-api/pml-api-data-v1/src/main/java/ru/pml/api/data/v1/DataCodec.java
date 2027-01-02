@@ -15,17 +15,15 @@ public interface DataCodec<T> {
      *
      * @param value non-null значение
      * @return non-null data-элемент
-     * @throws Exception если кодирование невозможно
      */
-    @NotNull DataElement encode(@NotNull T value) throws Exception;
+    @NotNull DataElement encode(@NotNull T value);
 
     /**
      * Декодирует значение из переносимого элемента.
      *
      * @param element non-null data-элемент
      * @return non-null значение
-     * @throws Exception если элемент несовместим с кодеком
      */
-    @NotNull T decode(@NotNull DataElement element) throws Exception;
+    @NotNull T decode(@NotNull DataElement element);
 
 }

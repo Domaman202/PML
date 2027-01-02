@@ -11,7 +11,7 @@ import ru.pml.api.base.Stable;
 @Stable
 public interface PayloadCodec<T> {
 
-    byte @NotNull [] encode(@NotNull T value) throws Exception;
+    byte @NotNull [] encode(@NotNull T value);
 
-    @NotNull T decode(byte @NotNull [] payload) throws Exception;
+    @NotNull T decode(byte @NotNull [] payload);
 }

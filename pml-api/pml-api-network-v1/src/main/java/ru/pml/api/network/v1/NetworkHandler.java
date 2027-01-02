@@ -15,5 +15,5 @@ public interface NetworkHandler {
      *
      * @param message incoming message
      */
-    void onMessage(@NotNull NetworkMessage message) throws Exception;
+    void onMessage(@NotNull NetworkMessage message);
 }

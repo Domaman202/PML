@@ -9,6 +9,7 @@ import ru.pml.api.permission.v1.PermissionDefault;
 import ru.pml.api.permission.v1.PermissionNode;
 import ru.pml.api.permission.v1.PermissionService;
 import ru.pml.core.permission.v1.PermissionRegistry;
+import ru.pml.loader.api.Logger;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -92,16 +93,28 @@ final class FoliaPermissionService implements PermissionService {
     public @NotNull Collection<ru.pml.api.permission.v1.PermissionGroup> groups() { return registry.groups(); }
 
     @Override
-    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) throws java.io.IOException { registry.registerGroup(group); saveState(); }
+    public void defineGroup(@NotNull ru.pml.api.permission.v1.PermissionGroup group) {
+        registry.registerGroup(group);
+        try { saveState(); } catch (Exception e) { Logger.get("PML").warn("Failed to save permission state after defineGroup", e); }
+    }
 
     @Override
-    public void assignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.addSubjectGroup(subjectKey, group); saveState(); }
+    public void assignGroup(@NotNull String subjectKey, @NotNull String group) {
+        registry.addSubjectGroup(subjectKey, group);
+        try { saveState(); } catch (Exception e) { Logger.get("PML").warn("Failed to save permission state after assignGroup", e); }
+    }
 
     @Override
-    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) throws java.io.IOException { registry.unassignSubjectGroup(subjectKey, group); saveState(); }
+    public void unassignGroup(@NotNull String subjectKey, @NotNull String group) {
+        registry.unassignSubjectGroup(subjectKey, group);
+        try { saveState(); } catch (Exception e) { Logger.get("PML").warn("Failed to save permission state after unassignGroup", e); }
+    }
 
     @Override
-    public void removeGroup(@NotNull String name) throws java.io.IOException { registry.removeGroup(name); saveState(); }
+    public void removeGroup(@NotNull String name) {
+        registry.removeGroup(name);
+        try { saveState(); } catch (Exception e) { Logger.get("PML").warn("Failed to save permission state after removeGroup", e); }
+    }
 
     @Override
     public @NotNull Map<String, Set<String>> assignments() { return registry.assignments(); }

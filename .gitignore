@@ -15,3 +15,6 @@ PML-OLD-BROCKEN/
 
 # Local secrets
 .env
+
+# Local run guide (environment-specific, do not commit)
+docs/LOCAL-RUN-GUIDE.md

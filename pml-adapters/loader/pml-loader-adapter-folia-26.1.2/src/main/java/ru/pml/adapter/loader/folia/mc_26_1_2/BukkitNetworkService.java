@@ -17,8 +17,11 @@ import ru.pml.core.network.v1.PmlNetWire;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
 
+import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Базовая реализация сети для Bukkit/Paper (без Folia-only API). */
 class BukkitNetworkService extends SimpleNetworkService implements PluginMessageListener {
@@ -26,6 +29,8 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
     protected static final ru.pml.loader.api.Logger LOG = ru.pml.loader.api.Logger.get("NET/BUKKIT");
     protected final Plugin plugin;
     protected volatile boolean initialized;
+    /** Игроки, которым уже отправлен handshake в текущей сессии (избегаем дублей). */
+    protected final Set<UUID> handshakeSent = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
 
     BukkitNetworkService(Plugin plugin) {
         this.plugin = plugin;
@@ -62,6 +67,7 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
 
             @EventHandler(priority = EventPriority.MONITOR)
             public void onQuit(PlayerQuitEvent event) {
+                handshakeSent.remove(event.getPlayer().getUniqueId());
                 clearPeerCapabilities(event.getPlayer(), event.getPlayer().getUniqueId());
             }
         }, plugin);
@@ -120,6 +126,7 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
 
     protected void sendHandshake(@NotNull Player player) {
         if (player == null || plugin == null) return;
+        if (!handshakeSent.add(player.getUniqueId())) return;
         LOG.info("Sending handshake to " + player.getName());
         sendToPlayer(player, PmlNetWire.HANDSHAKE_CHANNEL, handshakePayload());
         LOG.info("Handshake sent to " + player.getName());
@@ -139,6 +146,7 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
         if (plugin == null) return;
         Bukkit.getMessenger().unregisterOutgoingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString());
         Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, PmlNetWire.WIRE_CHANNEL.toString(), this);
+        handshakeSent.clear();
         initialized = false;
     }
 }

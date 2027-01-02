@@ -18,3 +18,7 @@ PML-OLD-BROCKEN/
 
 # Local run guide (environment-specific, do not commit)
 docs/LOCAL-RUN-GUIDE.md
+
+# API docs (generated on demand, do not commit)
+docs/API-PERMISSION-V1.md
+docs/API-NETWORK-V1.md

@@ -89,8 +89,20 @@ public final class SimpleNetworkRpc implements AutoCloseable {
             CompletableFuture<byte[]> f = pending.remove(Long.valueOf(id));
             if (f != null && !f.isDone()) f.completeExceptionally(new TimeoutException("RPC timeout: " + channel));
         }, Math.max(1L, timeout), unit);
-        net.sendToPlayer(playerHandle, channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        return raw.thenApply(bytes -> resCodec.decode(bytes));
+        byte[] requestPayload;
+        try {
+            requestPayload = reqCodec.encode(request);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to encode RPC request on channel '" + channel + "'", e);
+        }
+        net.sendToPlayer(playerHandle, channel, encode(new Envelope(KIND_REQUEST, id, requestPayload)));
+        return raw.thenApply(bytes -> {
+            try {
+                return resCodec.decode(bytes);
+            } catch (IOException e) {
+                throw new RuntimeException("Failed to decode RPC response on channel '" + channel + "'", e);
+            }
+        });
     }
 
     /** Отправляет запрос на сервер (client-side) и ждёт ответ. */
@@ -108,8 +120,20 @@ public final class SimpleNetworkRpc implements AutoCloseable {
             CompletableFuture<byte[]> f = pending.remove(Long.valueOf(id));
             if (f != null && !f.isDone()) f.completeExceptionally(new TimeoutException("RPC timeout: " + channel));
         }, Math.max(1L, timeout), unit);
-        net.sendToServer(channel, encode(new Envelope(KIND_REQUEST, id, reqCodec.encode(request))));
-        return raw.thenApply(bytes -> resCodec.decode(bytes));
+        byte[] requestPayload;
+        try {
+            requestPayload = reqCodec.encode(request);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to encode RPC request on channel '" + channel + "'", e);
+        }
+        net.sendToServer(channel, encode(new Envelope(KIND_REQUEST, id, requestPayload)));
+        return raw.thenApply(bytes -> {
+            try {
+                return resCodec.decode(bytes);
+            } catch (IOException e) {
+                throw new RuntimeException("Failed to decode RPC response on channel '" + channel + "'", e);
+            }
+        });
     }
 
     private void completePending(Envelope env) {

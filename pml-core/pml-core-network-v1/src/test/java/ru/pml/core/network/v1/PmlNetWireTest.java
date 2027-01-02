@@ -42,7 +42,7 @@ class PmlNetWireTest {
     }
 
     @Test
-    void decodedMessageCanBeDispatchedToRegisteredHandler() {
+    void decodedMessageCanBeDispatchedToRegisteredHandler() throws Exception {
         // Simulates Folia inbound path: raw wire bytes -> decode -> dispatchIncoming -> handler.
         byte[] wire = PmlNetWire.encode(Identifier.of("pml:hello"), "Steve".getBytes(StandardCharsets.UTF_8));
         PmlNetWire.Decoded d = PmlNetWire.decode(wire);

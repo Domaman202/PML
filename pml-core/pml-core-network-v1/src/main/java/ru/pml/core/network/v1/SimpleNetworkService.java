@@ -9,6 +9,7 @@ import ru.pml.api.network.v1.NetworkMessage;
 import ru.pml.api.network.v1.NetworkService;
 import ru.pml.api.network.v1.NetworkSide;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,7 +65,7 @@ public class SimpleNetworkService implements NetworkService {
      *
      * @return {@code true} if a handler was found and invoked (or handshake consumed)
      */
-    public boolean dispatchIncoming(@NotNull NetworkMessage message) {
+    public boolean dispatchIncoming(@NotNull NetworkMessage message) throws IOException {
         if (message == null) throw new IllegalArgumentException("message must not be null");
         if (PmlNetWire.HANDSHAKE_CHANNEL.equals(message.channelId())) {
             handleHandshake(message);
@@ -81,7 +82,7 @@ public class SimpleNetworkService implements NetworkService {
      */
     public boolean dispatchIncoming(@NotNull Identifier channelId,
                                     byte @NotNull [] payload,
-                                    @NotNull NetworkSide side) {
+                                    @NotNull NetworkSide side) throws IOException {
         return dispatchIncoming(SimpleNetworkMessage.incoming(channelId, payload, side));
     }
 

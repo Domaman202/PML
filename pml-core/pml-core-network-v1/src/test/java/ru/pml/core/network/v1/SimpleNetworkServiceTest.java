@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SimpleNetworkServiceTest {
 
     @Test
-    void registerDispatchUnregister() {
+    void registerDispatchUnregister() throws Exception {
         SimpleNetworkService net = new SimpleNetworkService();
         AtomicReference<NetworkMessage> seen = new AtomicReference<NetworkMessage>();
 
@@ -44,7 +44,7 @@ class SimpleNetworkServiceTest {
     }
 
     @Test
-    void dispatchIncomingFullMessage() {
+    void dispatchIncomingFullMessage() throws Exception {
         SimpleNetworkService net = new SimpleNetworkService();
         AtomicReference<NetworkMessage> seen = new AtomicReference<NetworkMessage>();
         net.register(Identifier.of("pml:full"), seen::set);
@@ -70,7 +70,7 @@ class SimpleNetworkServiceTest {
     }
 
     @Test
-    void unregisterStopsDispatch() {
+    void unregisterStopsDispatch() throws Exception {
         SimpleNetworkService net = new SimpleNetworkService();
         final int[] calls = new int[] {0};
         net.register(Identifier.of("pml:once"), m -> calls[0]++);
@@ -137,7 +137,7 @@ class SimpleNetworkServiceTest {
     }
 
     @Test
-    void registerValidation() {
+    void registerValidation() throws Exception {
         SimpleNetworkService net = new SimpleNetworkService();
         assertThrows(IllegalArgumentException.class, () -> net.register((Identifier) null, m -> { }));
         assertThrows(IllegalArgumentException.class, () -> net.register(Identifier.of("pml:x"), null));

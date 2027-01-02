@@ -5,6 +5,8 @@ import org.jetbrains.annotations.Nullable;
 import ru.pml.api.base.AnyThread;
 import ru.pml.api.base.Stable;
 
+import java.io.IOException;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;

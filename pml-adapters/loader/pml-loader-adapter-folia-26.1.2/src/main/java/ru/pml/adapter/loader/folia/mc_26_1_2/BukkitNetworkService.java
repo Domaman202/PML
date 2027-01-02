@@ -1,6 +1,7 @@
 package ru.pml.adapter.loader.folia.mc_26_1_2;
 
 import org.bukkit.Bukkit;
+import java.io.IOException;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -106,7 +107,11 @@ class BukkitNetworkService extends SimpleNetworkService implements PluginMessage
         final UUID finalSenderId = senderId;
         final Runnable work = () -> {
             boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
-            dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, finalSenderName, finalSenderId, NetworkSide.SERVER));
+            try {
+                dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, finalSenderName, finalSenderId, NetworkSide.SERVER));
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
             if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
                 LOG.info("Received handshake from " + player.getName());
                 sendHandshake(player);

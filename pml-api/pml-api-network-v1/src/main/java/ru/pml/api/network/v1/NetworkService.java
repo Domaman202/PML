@@ -5,6 +5,8 @@ import ru.pml.api.base.Identifier;
 import ru.pml.api.base.Stable;
 import ru.pml.loader.api.PlatformContext;
 
+import java.io.IOException;
+
 import java.util.Optional;
 
 /**
@@ -114,14 +116,14 @@ public interface NetworkService {
      */
     default <T> void register(@NotNull Identifier channelId,
                               @NotNull PayloadCodec<T> codec,
-                              @NotNull TypedNetworkHandler<T> handler) {
+                              @NotNull TypedNetworkHandler<T> handler) throws IOException {
         if (codec == null) throw new IllegalArgumentException("codec must not be null");
         if (handler == null) throw new IllegalArgumentException("handler must not be null");
         final PayloadCodec<T> c = codec;
         final TypedNetworkHandler<T> h = handler;
         register(channelId, new NetworkHandler() {
             @Override
-            public void onMessage(@NotNull NetworkMessage message) {
+            public void onMessage(@NotNull NetworkMessage message) throws IOException {
                 T value = c.decode(message.payload());
                 if (value == null) throw new IllegalArgumentException("codec.decode returned null");
                 h.onMessage(message, value);
@@ -173,7 +175,7 @@ public interface NetworkService {
     }
 
     /** Регистрирует типизированный канал. */
-    default <T> void register(@NotNull NetworkChannel<T> channel, @NotNull TypedNetworkHandler<T> handler) {
+    default <T> void register(@NotNull NetworkChannel<T> channel, @NotNull TypedNetworkHandler<T> handler) throws IOException {
         if (channel == null) throw new IllegalArgumentException("channel must not be null");
         register(channel.id(), channel.codec(), handler);
     }

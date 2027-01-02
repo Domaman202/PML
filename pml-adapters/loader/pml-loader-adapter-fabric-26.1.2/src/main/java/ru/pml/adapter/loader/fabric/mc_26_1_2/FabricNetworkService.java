@@ -14,6 +14,7 @@ import ru.pml.core.network.v1.PmlNetWire;
 import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
 
+import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -68,7 +69,11 @@ final class FabricNetworkService extends SimpleNetworkService {
             context.server().execute(() -> {
                 boolean consumedHandshake = PmlNetWire.HANDSHAKE_CHANNEL.equals(channel);
                 boolean knownBefore = consumedHandshake && peerCapabilities(player.getUUID()).isPresent();
-                dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER));
+                try {
+                        dispatchIncoming(new SimpleNetworkMessage(channel, data, player, player.getGameProfile().name(), player.getUUID(), NetworkSide.SERVER));
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
                 if (consumedHandshake && !knownBefore) {
                     // Two-way exchange: respond with server capabilities once.
                     sendHandshakeToPlayer(player);
@@ -165,8 +170,11 @@ final class FabricNetworkService extends SimpleNetworkService {
                 CLIENT_LOG.info("Received packet channel=" + channel);
                 context.client().execute(() -> {
                     boolean hadServerCaps = service.serverCapabilities().isPresent();
-                    service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
-                    // If server sent handshake, reply once to complete two-way exchange.
+                    try {
+                        service.dispatchIncoming(new SimpleNetworkMessage(channel, data, null, "server", null, NetworkSide.CLIENT));
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
                     if (PmlNetWire.HANDSHAKE_CHANNEL.equals(channel) && !hadServerCaps) {
                         CLIENT_LOG.info("Got server handshake, replying");
                         sendToServer(new PmlNetPayload(PmlNetWire.HANDSHAKE_CHANNEL, service.handshakePayload()));

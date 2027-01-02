@@ -242,6 +242,7 @@ public final class SimpleCommandService implements CommandService {
                 try {
                     asyncTarget.handler().execute(ctx);
                 } catch (Throwable t) {
+                    t.printStackTrace();
                     try {
                         Map<String,String> a = new LinkedHashMap<String,String>();
                         a.put("reason", safeMessage(t));
@@ -254,10 +255,12 @@ public final class SimpleCommandService implements CommandService {
         try {
             target.handler().execute(ctx);
         } catch (Exception e) {
+            e.printStackTrace();
             Map<String,String> a = new LinkedHashMap<String,String>();
             a.put("reason", safeMessage(e));
             sender.sendMessage("§c" + messages.format("command.error.execution", a, "Ошибка выполнения команды: " + safeMessage(e)));
         } catch (Throwable t) {
+            t.printStackTrace();
             Map<String,String> a = new LinkedHashMap<String,String>();
             a.put("reason", String.valueOf(t));
             sender.sendMessage("§c" + messages.format("command.error.execution", a, "Ошибка выполнения команды: " + String.valueOf(t)));

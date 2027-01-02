@@ -18,6 +18,7 @@ import ru.pml.core.network.v1.SimpleNetworkMessage;
 import ru.pml.core.network.v1.SimpleNetworkService;
 
 import java.util.Optional;
+import java.io.IOException;
 import java.util.UUID;
 
 /** Folia-специфичная реализация сети. Использует региональный планировщик Folia для выполнения задач. */
@@ -46,7 +47,11 @@ class FoliaNetworkService extends BukkitNetworkService {
         final UUID finalSenderId = senderId;
         final Runnable work = () -> {
             boolean knownBefore = player != null && peerCapabilities(player.getUniqueId()).isPresent();
-            dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, finalSenderName, finalSenderId, NetworkSide.SERVER));
+            try {
+                dispatchIncoming(new SimpleNetworkMessage(decoded.channel(), decoded.payload(), player, finalSenderName, finalSenderId, NetworkSide.SERVER));
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
             if (PmlNetWire.HANDSHAKE_CHANNEL.equals(decoded.channel()) && player != null && !knownBefore) {
                 LOG.info("Received handshake from " + player.getName());
                 sendHandshake(player);

@@ -3,6 +3,8 @@ package ru.pml.api.network.v1;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Stable;
 
+import java.io.IOException;
+
 /**
  * Simple codec for typed payloads.
  *
@@ -11,7 +13,7 @@ import ru.pml.api.base.Stable;
 @Stable
 public interface PayloadCodec<T> {
 
-    byte @NotNull [] encode(@NotNull T value);
+    byte @NotNull [] encode(@NotNull T value) throws IOException;
 
-    @NotNull T decode(byte @NotNull [] payload);
+    @NotNull T decode(byte @NotNull [] payload) throws IOException;
 }

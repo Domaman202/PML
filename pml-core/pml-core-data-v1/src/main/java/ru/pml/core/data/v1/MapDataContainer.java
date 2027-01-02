@@ -6,6 +6,8 @@ import ru.pml.api.data.v1.DataElement;
 import ru.pml.api.data.v1.DataKey;
 import ru.pml.api.data.v1.PersistentDataContainer;
 
+import java.io.IOException;
+
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -26,14 +28,23 @@ final class MapDataContainer implements PersistentDataContainer {
         if (key == null) throw new IllegalArgumentException("key must not be null");
         DataElement el = map.get(key.id().toString());
         if (el == null || el.isNull()) return Optional.empty();
-        return Optional.of(key.codec().decode(el));
+        try {
+            return Optional.of(key.codec().decode(el));
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to decode value for key '" + key.id() + "'", e);
+        }
     }
 
     @Override
     public synchronized <T> void set(@NotNull DataKey<T> key, @NotNull T value) {
         if (key == null) throw new IllegalArgumentException("key must not be null");
         if (value == null) throw new IllegalArgumentException("value must not be null");
-        DataElement el = key.codec().encode(value);
+        DataElement el;
+        try {
+            el = key.codec().encode(value);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to encode value for key '" + key.id() + "'", e);
+        }
         map.put(key.id().toString(), el == null ? DataElement.ofNull() : el);
         dirty = true;
     }

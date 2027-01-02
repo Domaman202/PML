@@ -3,6 +3,8 @@ package ru.pml.api.network.v1;
 import org.jetbrains.annotations.NotNull;
 import ru.pml.api.base.Stable;
 
+import java.io.IOException;
+
 /**
  * Типизированный обработчик входящих сообщений канала.
  *
@@ -17,6 +19,7 @@ public interface TypedNetworkHandler<T> {
      *
      * @param message входящее сообщение (не {@code null})
      * @param payload декодированный payload (не {@code null})
+     * @throws IOException если декодирование payload не удалось
      */
-    void onMessage(@NotNull NetworkMessage message, @NotNull T payload);
+    void onMessage(@NotNull NetworkMessage message, @NotNull T payload) throws IOException;
 }

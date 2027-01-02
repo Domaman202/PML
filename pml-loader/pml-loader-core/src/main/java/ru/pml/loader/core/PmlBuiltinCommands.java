@@ -394,7 +394,7 @@ public final class PmlBuiltinCommands {
                                 .executes(ctx -> {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
-                                    try { ps.loadState(); } catch (Exception e) { ctx.reply("§cОшибка загрузки состояния прав: §7" + e.getMessage()); return; }
+                                    ps.loadState();
                                     String filter = ctx.getString("filter", null);
                                     ctx.reply("§6§lPML §8» §fНазначения групп:");
                                     int n=0;
@@ -411,7 +411,7 @@ public final class PmlBuiltinCommands {
                                 .executes(ctx -> {
                                     if (context == null || !context.optionalService(PermissionService.class).isPresent()) { ctx.reply("§cСервис прав недоступен"); return; }
                                     PermissionService ps = context.service(PermissionService.class);
-                                    try { ps.loadState(); } catch (Exception e) { ctx.reply("§cОшибка загрузки состояния прав: §7" + e.getMessage()); return; }
+                                    ps.loadState();
                                     ctx.reply("§6§lPML §8» §fГруппы прав:");
                                     int n=0;
                                     for (PermissionGroup g : ps.groups()) {
